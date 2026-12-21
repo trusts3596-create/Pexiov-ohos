@@ -21,111 +21,106 @@ export class Theme {
     return Theme.light;
   }
 
-  private static pick(dark: string, light: string): string {
-    return Theme.light ? light : dark;
+  // ---- Official system color resources (auto dark/light via application colorMode) ----
+
+  /** Page background: sys.color.ohos_id_color_background (pure black in dark mode). */
+  static get bgPrimary(): Resource {
+    return $r('sys.color.ohos_id_color_background');
   }
 
-  /** Page background: pure black immersive base (dark) / system grey-white (light). */
-  static get bgPrimary(): string {
-    return Theme.pick('#000000', '#F1F3F5');
-  }
-
-  static get bgTop(): string {
+  static get bgTop(): Resource {
     return Theme.bgPrimary;
   }
 
-  static get bgBottom(): string {
+  static get bgBottom(): Resource {
     return Theme.bgPrimary;
   }
 
-  /** Grouped card / list surface: #1A1A1D — hierarchy by surface tone, never by borders. */
-  static get bgCard(): string {
-    return Theme.pick('#1A1A1D', '#FFFFFF');
+  /** Grouped card surface: sys.color.ohos_id_color_card_bg. */
+  static get bgCard(): Resource {
+    return $r('sys.color.ohos_id_color_card_bg');
   }
 
-  /** Elevated / secondary controls: #262629 (chips, inner inputs, exit button, slider track). */
-  static get bgElevated(): string {
-    return Theme.pick('#262629', '#E6E8EC');
+  /** Elevated / secondary controls: sys.color.ohos_id_color_component_normal. */
+  static get bgElevated(): Resource {
+    return $r('sys.color.ohos_id_color_component_normal');
   }
 
-  /** In-group hairline divider: #1AFFFFFF, 0.5vp, 16vp start inset. */
-  static get divider(): string {
-    return Theme.pick('#1AFFFFFF', '#1A000000');
+  /** In-group hairline divider: sys.color.ohos_id_color_list_separator. */
+  static get divider(): Resource {
+    return $r('sys.color.ohos_id_color_list_separator');
   }
 
-  /** Legacy surface aliases used across pages — mapped to the new elevation steps. */
-  static get glass(): string {
+  /** Legacy surface aliases mapped to the official elevation colors. */
+  static get glass(): Resource {
     return Theme.bgCard;
   }
 
-  static get glassStrong(): string {
+  static get glassStrong(): Resource {
     return Theme.bgElevated;
   }
 
-  /** MD3-style 1px borders are retired; existing border modifiers become invisible. */
+  /** Old 1px border token retired: transparent placeholder for legacy border modifiers. */
   static get glassBorder(): string {
     return '#00000000';
   }
 
-  static get accent(): string {
-    return '#0A59F7';
+  /** Brand accent: sys.color.ohos_id_color_emphasize (HarmonyOS blue). */
+  static get accent(): Resource {
+    return $r('sys.color.ohos_id_color_emphasize');
   }
 
-  static get accentStrong(): string {
-    return '#0A59F7';
-  }
-
-  /** Muted accent for like/heart counters. */
-  static get accent2(): string {
-    return Theme.pick('#FF6B81', '#E5486B');
-  }
-
-  static get textPrimary(): string {
-    return Theme.pick('#E6FFFFFF', '#E6000000');
-  }
-
-  static get textSecondary(): string {
-    return Theme.pick('#99FFFFFF', '#99000000');
-  }
-
-  static get textMuted(): string {
-    return Theme.pick('#66FFFFFF', '#66000000');
-  }
-
-  static get danger(): string {
-    return Theme.pick('#FF6B6B', '#D93F3F');
-  }
-
-  static get success(): string {
-    return Theme.pick('#5BE49B', '#1F9D63');
-  }
-
-  /** Legacy dock tokens (dock now uses backgroundBlurStyle + accent slider). */
-  static get dock(): string {
-    return '#00000000';
-  }
-
-  static get dockActive(): string {
+  static get accentStrong(): Resource {
     return Theme.accent;
   }
 
-  /** Modal scrim and panel surface (bookmark editor, sheets). */
-  static get scrim(): string {
-    return Theme.pick('#99000000', '#66000000');
+  /** Heart / like counter accent: sys.color.ohos_id_color_alert. */
+  static get accent2(): Resource {
+    return $r('sys.color.ohos_id_color_alert');
   }
 
-  static get panel(): string {
+  static get textPrimary(): Resource {
+    return $r('sys.color.ohos_id_color_text_primary');
+  }
+
+  static get textSecondary(): Resource {
+    return $r('sys.color.ohos_id_color_text_secondary');
+  }
+
+  static get textMuted(): Resource {
+    return $r('sys.color.ohos_id_color_text_tertiary');
+  }
+
+  /** Contrary text color for content on colored (accent) surfaces. */
+  static get textContrary(): Resource {
+    return $r('sys.color.ohos_id_color_text_primary_contrary');
+  }
+
+  /** Warning / destructive action: sys.color.ohos_id_color_warning. */
+  static get danger(): Resource {
+    return $r('sys.color.ohos_id_color_warning');
+  }
+
+  /** Success / connected state: sys.color.ohos_id_color_connected. */
+  static get success(): Resource {
+    return $r('sys.color.ohos_id_color_connected');
+  }
+
+  /** Modal scrim (API has no system scrim token; semi-transparent mask is kept hardcoded). */
+  static get scrim(): string {
+    return Theme.light ? '#66000000' : '#99000000';
+  }
+
+  static get panel(): Resource {
     return Theme.bgCard;
   }
 
-  /** Solid placeholder behind covers while loading. */
-  static get placeholder(): string {
+  static get placeholder(): Resource {
     return Theme.bgElevated;
   }
 
-  /** Long-form reading surface (novel reader). */
-  static get readerBg(): string {
-    return Theme.pick('#000000', '#F7F8FA');
+  static get readerBg(): Resource {
+    return Theme.bgPrimary;
   }
 }
 
@@ -243,7 +238,7 @@ export struct IllustCard {
               .fontColor(Color.White)
               .backgroundColor('#CCFF5C7A')
               .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-              .borderRadius(Radius.capsule)
+              .borderRadius(Radius.badge)
           }
           if (this.illust.pageLabel !== null) {
             Text(this.illust.pageLabel)
@@ -251,7 +246,7 @@ export struct IllustCard {
               .fontColor(Color.White)
               .backgroundColor('#99000000')
               .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-              .borderRadius(Radius.capsule)
+              .borderRadius(Radius.badge)
           }
           if (this.illust.aiType === 2) {
             Text('AI')
@@ -259,7 +254,7 @@ export struct IllustCard {
               .fontColor(Color.White)
               .backgroundColor('#99B07CFF')
               .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-              .borderRadius(Radius.capsule)
+              .borderRadius(Radius.badge)
           }
         }
         .padding(6)

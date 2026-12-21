@@ -11,7 +11,7 @@ import { AuthService } from '../services/AuthService';
 import { DownloadManager } from '../services/DownloadManager';
 import { ImageLoader } from '../common/ImageLoader';
 import { Theme } from '../components/Glass';
-import { BackAction, Icon, ICON_CLOSE, ICON_DOWNLOAD, ICON_FAVORITES, ICON_FAVORITES_FILL } from '../components/Icon';
+import { Icon, ICON_CLOSE, ICON_DOWNLOAD, ICON_FAVORITES, ICON_FAVORITES_FILL } from '../components/Icon';
 import { core } from '../common/Bridge';
 
 /** 作品详情：原图查看、多图浏览、本地星标 + 账号收藏同步、下载、相关推荐、屏蔽。 */
@@ -327,7 +327,7 @@ export struct DetailPage {
             Row({ space: 8 }) {
               Text('私密')
                 .fontSize(13)
-                .fontColor(this.beVisibility === 'private' ? Color.White : Theme.textSecondary)
+                .fontColor(this.beVisibility === 'private' ? Theme.textContrary : Theme.textSecondary)
                 .backgroundColor(this.beVisibility === 'private' ? Theme.accentStrong : Theme.glass)
                 .padding({ left: 16, right: 16, top: 8, bottom: 8 })
                 .borderRadius(Radius.capsule)
@@ -336,7 +336,7 @@ export struct DetailPage {
                 })
               Text('公开')
                 .fontSize(13)
-                .fontColor(this.beVisibility === 'public' ? Color.White : Theme.textSecondary)
+                .fontColor(this.beVisibility === 'public' ? Theme.textContrary : Theme.textSecondary)
                 .backgroundColor(this.beVisibility === 'public' ? Theme.accentStrong : Theme.glass)
                 .padding({ left: 16, right: 16, top: 8, bottom: 8 })
                 .borderRadius(Radius.capsule)
@@ -422,7 +422,7 @@ export struct DetailPage {
                   .fontSize(13)
                   .layoutWeight(1)
                   .backgroundColor(Theme.danger)
-                  .fontColor(Color.White)
+                  .fontColor(Theme.textContrary)
                   .enabled(!this.beSaving)
                   .onClick(() => {
                     this.deleteAccountBookmark();
@@ -487,20 +487,6 @@ export struct DetailPage {
   build() {
     Stack() {
       Column() {
-        Row() {
-          BackAction({
-            onTap: () => {
-              this.onBack();
-            },
-          })
-        Blank()
-        Text(this.loading ? '详情加载中…' : this.illust.typeLabel)
-          .fontSize(13)
-          .fontColor(Theme.textSecondary)
-      }
-      .width('100%')
-      .padding({ left: 12, right: 16, top: 8, bottom: 4 })
-
       Scroll() {
         Column({ space: 12 }) {
           Stack({ alignContent: Alignment.BottomEnd }) {
@@ -533,11 +519,11 @@ export struct DetailPage {
               Row({ space: 6 }) {
                 if (this.illust.ratingLabel !== null) {
                   Text(this.illust.ratingLabel).fontSize(11).fontColor(Color.White)
-                    .backgroundColor('#CCFF5C7A').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(Radius.capsule)
+                    .backgroundColor('#CCFF5C7A').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(Radius.badge)
                 }
                 if (this.illust.pageLabel !== null) {
                   Text(this.illust.pageLabel).fontSize(11).fontColor(Color.White)
-                    .backgroundColor('#99000000').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(Radius.capsule)
+                    .backgroundColor('#99000000').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(Radius.badge)
                 }
               }
               .padding(10)

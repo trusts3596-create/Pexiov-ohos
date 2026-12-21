@@ -5,7 +5,7 @@ import { emptyNovel } from '../common/Defaults';
 import { Novel } from '../common/Types';
 import { PixivService } from '../services/PixivService';
 import { Theme } from '../components/Glass';
-import { BackAction, Icon, ICON_DOWNLOAD } from '../components/Icon';
+import { Icon, ICON_DOWNLOAD } from '../components/Icon';
 
 /** 小说阅读页：详情加载、字号调节、段落阅读、进度保存与续读。 */
 @Component
@@ -23,6 +23,10 @@ export struct NovelReaderPage {
   @State currentIndex: number = 0;
   @State savedIndex: number = 0;
   private scroller: Scroller = new Scroller();
+
+  aboutToDisappear(): void {
+    this.saveProgress();
+  }
 
   aboutToAppear(): void {
     this.novel = this.seed;
@@ -96,12 +100,6 @@ export struct NovelReaderPage {
   build() {
     Column() {
       Row() {
-        BackAction({
-          onTap: () => {
-            this.saveProgress();
-            this.onBack();
-          },
-        })
         Blank()
         Text('A-')
           .fontSize(14)

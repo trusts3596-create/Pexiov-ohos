@@ -503,7 +503,7 @@ export struct SettingsPage {
                 .height(40)
                 .layoutWeight(1)
                 .backgroundColor(Theme.accent)
-                .fontColor('#FFFFFFFF')
+                .fontColor(Theme.textContrary)
                 .onClick(() => {
                   this.saveAi();
                 })

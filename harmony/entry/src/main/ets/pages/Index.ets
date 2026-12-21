@@ -23,8 +23,11 @@ import {
   ICON_FAVORITES,
   ICON_FAVORITES_FILL,
   ICON_PROFILE,
+  ICON_PROFILE_FILL,
   ICON_RANKING,
+  ICON_RANKING_FILL,
   ICON_RECOMMEND,
+  ICON_RECOMMEND_FILL,
   ICON_SEARCH,
 } from '../components/Icon';
 import { RecommendPage } from './RecommendPage';
@@ -51,11 +54,11 @@ interface TabItem {
 // Dock icons mirror the upstream Android bottom bar (NexioIcons Promotions / Sort / Search /
 // FavoritesFill / ContactsCircle); 星标 uses the upstream Favorites -> FavoritesFill state pair.
 const TABS: TabItem[] = [
-  { id: 0, icon: ICON_RECOMMEND, iconSelected: ICON_RECOMMEND, label: '推荐' },
-  { id: 1, icon: ICON_RANKING, iconSelected: ICON_RANKING, label: '排行' },
+  { id: 0, icon: ICON_RECOMMEND, iconSelected: ICON_RECOMMEND_FILL, label: '推荐' },
+  { id: 1, icon: ICON_RANKING, iconSelected: ICON_RANKING_FILL, label: '排行' },
   { id: 2, icon: ICON_SEARCH, iconSelected: ICON_SEARCH, label: '搜索' },
   { id: 3, icon: ICON_FAVORITES, iconSelected: ICON_FAVORITES_FILL, label: '星标' },
-  { id: 4, icon: ICON_PROFILE, iconSelected: ICON_PROFILE, label: '我的' },
+  { id: 4, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
 ];
 
 const TAB_SEARCH: number = 2;
@@ -145,7 +148,7 @@ struct Index {
     if (this.mainWindow === undefined) {
       return;
     }
-    const content = Theme.isLight() ? '#E6000000' : '#E6FFFFFF';
+    const content = Theme.isLight() ? '#000000' : '#FFFFFF';
     try {
       await this.mainWindow.setWindowSystemBarProperties({
         statusBarColor: '#00000000',
@@ -156,7 +159,7 @@ struct Index {
     } catch (e) {
     }
     try {
-      this.mainWindow.setWindowBackgroundColor(Theme.bgPrimary);
+      this.mainWindow.setWindowBackgroundColor(Theme.isLight() ? '#F1F3F5' : '#000000');
     } catch (e) {
     }
   }
@@ -226,7 +229,7 @@ struct Index {
 
   private hapticLight(): void {
     try {
-      vibrator.startVibration({ type: 'time', duration: 12 }, { id: 0, usage: 'touch' }).catch((err: Error) => {
+      vibrator.startVibration({ type: 'preset', effectId: 'ohos.vibrator.preset.impact', count: 1 }, { id: 0, usage: 'touch' }).catch((err: Error) => {
       });
     } catch (e) {
     }
@@ -423,6 +426,34 @@ struct Index {
     return param as Route;
   }
 
+  private titleFor(name: string): string {
+    if (name === ROUTE_SETTINGS) {
+      return '设置';
+    }
+    if (name === ROUTE_DETAIL) {
+      return '作品详情';
+    }
+    if (name === ROUTE_VIEWER) {
+      return '看图';
+    }
+    if (name === ROUTE_ACTOR) {
+      return '画师主页';
+    }
+    if (name === ROUTE_NOVEL_READER) {
+      return '小说阅读';
+    }
+    if (name === ROUTE_DOWNLOADS) {
+      return '下载队列';
+    }
+    if (name === ROUTE_LOGIN) {
+      return '登录 pixiv';
+    }
+    if (name === ROUTE_HIDDEN) {
+      return '隐藏媒体';
+    }
+    return '';
+  }
+
   @Builder
   destinationBuilder(name: string, param: object) {
     NavDestination() {
@@ -432,8 +463,8 @@ struct Index {
       .width('100%')
       .height('100%')
     }
-    .hideTitleBar(name !== ROUTE_SETTINGS)
-    .title(name === ROUTE_SETTINGS ? '设置' : '')
+    .hideTitleBar(false)
+    .title(this.titleFor(name))
     .backgroundColor(Theme.bgPrimary)
     .onBackPressed(() => {
       if (NavManager.closeTopOverlay()) {
@@ -629,12 +660,12 @@ struct Index {
             Icon({
               name: this.highlightTab() === item.id ? item.iconSelected : item.icon,
               iconSize: 21,
-              color: this.highlightTab() === item.id ? '#FFFFFFFF' : Theme.textSecondary,
+              color: this.highlightTab() === item.id ? Theme.textContrary : Theme.textSecondary,
             })
             Text(item.label)
               .fontSize(10)
               .fontWeight(this.highlightTab() === item.id ? FontWeight.Medium : FontWeight.Regular)
-              .fontColor(this.highlightTab() === item.id ? '#FFFFFFFF' : Theme.textSecondary)
+              .fontColor(this.highlightTab() === item.id ? Theme.textContrary : Theme.textSecondary)
           }
           .layoutWeight(1)
           .height(DOCK_HEIGHT)

@@ -3,7 +3,6 @@ import { Radius } from '../common/Radius';
 import { webview } from '@kit.ArkWeb';
 import { AuthService } from '../services/AuthService';
 import { Theme } from '../components/Glass';
-import { BackAction } from '../components/Icon';
 
 /**
  * 登录页：WebView + PKCE（与上游一致，网页授权走系统 WebView），
@@ -75,16 +74,6 @@ export struct LoginPage {
   build() {
     Column() {
       Row() {
-        BackAction({
-          onTap: () => {
-            this.onBack();
-          },
-        })
-        Text('登录 pixiv')
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Theme.textPrimary)
-          .margin({ left: 8 })
         Blank()
         Text(this.showTokenLogin ? '网页授权' : '用 Token 登录')
           .fontSize(13)

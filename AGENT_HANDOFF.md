@@ -2,7 +2,7 @@
 
 - 交接时间：2026-12-21（Asia/Shanghai）
 - 原 Agent 平台：TraeCode（本地 Windows 开发环境，模型 DeepSeek-V4.1-Flash-1214）
-- 当前完成阶段（2026-12-21 22:20 更新，第八轮）：**纯血 HarmonyOS NEXT 风格重构**——新色板（`#000000` / `#1A1A1D` / `#262629` / divider / `#0A59F7` / 三级文字，glassBorder 透明全局停用 1px 描边）；圆角 Token 改为 24/20/16/12 + capsule/circle；「我的」「设置」重写为原生 `List + ListItemGroup`（下载+设置同组、历史整组平铺 0.5vp 缩进分割线）；设置页由 **`Navigation + NavPathStack + NavDestination`** 承载（系统标题栏/返回按钮）；Dock 改为 `backgroundBlurStyle(COMPONENT_THICK)` 毛玻璃浮动栏 + `PanGesture` 拖动 `curves.springMotion()` 滑块 + `vibrator` 轻震（VIBRATE 权限）；`EntryAbility` 写 `AppStorage('bottomIndicatorHeight')`，Dock 底部间距 `max(ind-8,12)`，一级/二级列表 `contentEndOffset` + Spring。构建成功、模拟器实测排行/我的/Dock 拖动；详见 `docs/harmonyos-next-style-refactor.md`
+- 当前完成阶段（2026-12-21 22:35 更新，第九轮）：**纯官方原生化收敛**——颜色全部换 sys.color.*（bg/card/component_normal/divider/emphasize/text_primary·secondary·tertiary/text_primary_contrary/warning/connected/alert；applyTheme 同步 setColorMode 跟随深浅色）、圆角换 sys.float.corner_radius_level12/10/8/6/4、图标全部换官方 SymbolGlyph + sys.symbol.*（删除自绘 SVG/BackAction）、全部二级页启用 NavDestination 系统标题栏与圆形返回按钮（移除手写返回头部）、震动改官方 preset、onConfigurationUpdate 同步状态栏反色；详见 docs/official-native-convergence.md。构建通过，模拟器实测排行/我的/设置(NavDestination 标题栏+返回)/搜索；待复核浅色/拖动/其余二级页标题栏
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 
@@ -85,7 +85,13 @@
 - 模拟器已验证截图：`37_ohos_ranking_dock_glass.jpeg`（排行/Dock/黑底/蓝强调）、`38_ohos_profile_grouped_list.jpeg`（我的 Grouped List）；日志确认 Dock 拖动连续震动、NavDestination 已创建、无 JS 错误。**待复核**：设置页标题栏/返回按钮与返回栈交互、滑块弹簧逐帧、浅色模式、键盘态（用户同时占用模拟器未补拍）。
 - HAP：新包 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`（16,684,955 B，sha256 `490cc6fa…`，已安装模拟器）；上一轮保留为 `…-signed-20261221-2205.hap`（`84f30897…`）。
 
-### 尚未开始（详见 `docs/migration-status.md`）
+### 2026-12-21 第九轮已完成（纯官方原生化收敛，详见 docs/official-native-convergence.md）
+- 官方资源清单（SDK sysResource.js 实查）：sys.color（background/card_bg/component_normal/list_separator/emphasize/text_primary·secondary·tertiary/text_primary_contrary/warning/connected/alert）、sys.float.corner_radius_level12/10/8/6/4、sys.symbol（house/ranking/magnifyingglass/heart/person/gearshape/download/eye_slash/slider_horizontal_2/arrow_clockwise/xmark/chevron_*/play_fill 及 _fill）。
+- 代码：Radius/Theme 改资源 getter；AppState.applyTheme 同步 applicationContext.setColorMode；Icon.ets/HdIcon.ets 改 SymbolGlyph；Index destinationBuilder 全量 NavDestination 标题栏（titleFor）；Detail/Viewer/Actor/NovelReader/Downloads/Login/HiddenMediaHome 去掉手写返回头部；NovelReader aboutToDisappear 保存进度；vibrator 改 preset(ohos.vibrator.preset.impact)；EntryAbility onConfigurationUpdate 同步系统栏反色；删除 rawfile SVG 图标与 BackAction。
+- 模拟器实测：39_official_symbols_dock.jpeg（系统符号 Dock）、40_official_profile.jpeg、41_official_settings_nav_bar.jpeg（NavDestination 系统标题栏/圆形毛玻璃返回按钮）、42_official_search.jpeg；系统返回键从设置页正确弹回上一页。
+- HAP：artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap（16,653,462 B，sha256 08020281…）；上一版保留 …-signed-20261221-2216.hap（490cc6fa…）。
+
+### 尚未开始（详见 docs/migration-status.md）
 - 🟡/⬜ 项：热门标签墙封面补齐与 UI、在线标签联想、页面切换动画、连续竖读漫画、动图 ugoira 逐帧播放、关注列表/分组、通知/画师新作提醒、小说导出 TXT、AI 批量翻译/漫画气泡回填/翻译缓存、主题/壁纸取色/模糊顶栏、图片缓存管理、检查更新、多语言 I18n、首次引导、后台下载/断点续传、ECH、系统分享/链接接管、x86_64 模拟器产物
 
 ### 最近一次成功编译 / 测试状态（2026-12-21，本机）

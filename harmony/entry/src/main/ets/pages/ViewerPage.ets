@@ -5,7 +5,7 @@ import { Illust } from '../common/Types';
 import { ImageLoader } from '../common/ImageLoader';
 import { DownloadManager } from '../services/DownloadManager';
 import { Theme } from '../components/Glass';
-import { BackAction, Icon, ICON_DOWNLOAD } from '../components/Icon';
+import { Icon, ICON_DOWNLOAD } from '../components/Icon';
 
 /** 看图页：多图翻页、双指缩放、原图候选下载、漫画阅读（连续竖读 / 左右翻页）。 */
 @Component
@@ -73,11 +73,6 @@ export struct ViewerPage {
   build() {
     Column() {
       Row() {
-        BackAction({
-          onTap: () => {
-            this.onBack();
-          },
-        })
         Blank()
         Text((this.index + 1) + ' / ' + this.pageCount())
           .fontSize(13)

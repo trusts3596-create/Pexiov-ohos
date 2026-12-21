@@ -1,22 +1,64 @@
-/** Shared liquid-glass style tokens for the hidden media extension (kept independent from main app theme). */
+/** Hidden media HAR tokens backed by official system color / float resources. */
 export class HiddenTheme {
-  static readonly bgTop: string = '#0F1117';
-  static readonly bgBottom: string = '#1A1E2A';
-  static readonly card: string = '#22FFFFFF';
-  static readonly cardBorder: string = '#33FFFFFF';
-  static readonly accent: string = '#8AB4FF';
-  static readonly accentStrong: string = '#5B8DEF';
-  static readonly textPrimary: string = '#F5F7FA';
-  static readonly textSecondary: string = '#B8C0CC';
-  static readonly danger: string = '#FF6B6B';
+  static get bgTop(): Resource {
+    return $r('sys.color.ohos_id_color_background');
+  }
+
+  static get bgBottom(): Resource {
+    return $r('sys.color.ohos_id_color_background');
+  }
+
+  static get card(): Resource {
+    return $r('sys.color.ohos_id_color_card_bg');
+  }
+
+  static get cardBorder(): string {
+    return '#00000000';
+  }
+
+  static get accent(): Resource {
+    return $r('sys.color.ohos_id_color_emphasize');
+  }
+
+  static get accentStrong(): Resource {
+    return HiddenTheme.accent;
+  }
+
+  static get textPrimary(): Resource {
+    return $r('sys.color.ohos_id_color_text_primary');
+  }
+
+  static get textSecondary(): Resource {
+    return $r('sys.color.ohos_id_color_text_secondary');
+  }
+
+  static get danger(): Resource {
+    return $r('sys.color.ohos_id_color_warning');
+  }
 }
 
-/** Global corner-radius tokens for the hidden-media HAR (mirror of main app Radius). */
+/** Hidden-media corner radius tokens mirroring main app Radius (official system float resources). */
 export class HiddenRadius {
-  static readonly large: number = 24;
-  static readonly group: number = 20;
-  static readonly medium: number = 16;
-  static readonly small: number = 12;
+  static get large(): Resource {
+    return $r('sys.float.corner_radius_level12');
+  }
+
+  static get group(): Resource {
+    return $r('sys.float.corner_radius_level10');
+  }
+
+  static get medium(): Resource {
+    return $r('sys.float.corner_radius_level8');
+  }
+
+  static get small(): Resource {
+    return $r('sys.float.corner_radius_level6');
+  }
+
+  static get badge(): Resource {
+    return $r('sys.float.corner_radius_level4');
+  }
+
   static readonly capsule: number = 999;
   static readonly circle: number = 999;
 }

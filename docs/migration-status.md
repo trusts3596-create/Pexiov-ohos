@@ -1,6 +1,6 @@
 # 迁移状态与阶段记录
 
-- 最近更新：2026-12-21（第八轮：纯血 HarmonyOS NEXT 风格重构——新色板去描边、4 档圆角 Token、我的/设置原生 Grouped List、设置页 Navigation+NavDestination、毛玻璃可滑动 Dock+震动、`bottomIndicatorHeight` 与列表 Spring/contentEndOffset；详见 `docs/harmonyos-next-style-refactor.md`）
+- 最近更新：2026-12-21（第九轮：纯官方原生化收敛——sys.color/sys.float/sys.symbol 官方资源、SymbolGlyph、全量 NavDestination 标题栏；详见 docs/official-native-convergence.md）
 - 上游基线：`Rinrroy/Pexiov` `2f335c9`（v1.6.119）
 - 当前分支：`harmony`
 

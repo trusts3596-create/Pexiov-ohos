@@ -6,6 +6,8 @@ import { AppState } from '../common/AppState';
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
+  private mainWindow: window.Window | undefined = undefined;
+
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
@@ -27,6 +29,7 @@ export default class EntryAbility extends UIAbility {
       // navigation area, so the app gradient can paint there instead of the system's black band.
       // ArkUI's safe-area machinery keeps interactive content (and the dock) clear of the system bars.
       const mainWindow = windowStage.getMainWindowSync();
+      this.mainWindow = mainWindow;
       mainWindow.setWindowLayoutFullScreen(true).catch((err: Error) => {
         hilog.warn(DOMAIN, 'testTag', 'Failed to set full screen layout: %{public}s', JSON.stringify(err));
       });
@@ -60,8 +63,24 @@ export default class EntryAbility extends UIAbility {
   }
 
   onConfigurationUpdate(newConfig: Configuration): void {
-    // Re-resolve the theme when the app follows the system color mode.
+    // Re-resolve the theme when the app follows the system color mode, then sync the status bar
+    // content color so it stays legible against the official sys.color background.
     AppState.get().refreshSystemTheme();
+    this.applyStatusBarContentColor(AppState.get().isEffectiveLight());
+  }
+
+  private applyStatusBarContentColor(light: boolean): void {
+    if (this.mainWindow === undefined) {
+      return;
+    }
+    const content = light ? '#000000' : '#FFFFFF';
+    this.mainWindow.setWindowSystemBarProperties({
+      statusBarContentColor: content,
+      navigationBarContentColor: content,
+      statusBarColor: '#00000000',
+      navigationBarColor: '#00000000',
+    }).catch((err: Error) => {
+    });
   }
 
   /** Publishes the gesture-navigation-indicator height (vp) to AppStorage for the floating Dock. */

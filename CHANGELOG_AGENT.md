@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-21（第九轮）— 纯官方原生化规范收敛
+- 全部颜色改官方 sys.color（background / card_bg / component_normal / list_separator / emphasize / text_primary·secondary·tertiary / text_primary_contrary / warning / connected / alert），AppState.applyTheme 同步 setColorMode 使系统资源跟随深浅色；HiddenTheme 同步。
+- 圆角改官方 sys.float.corner_radius_level12/10/8/6/4（24/20/16/12/8）。
+- 图标全部改官方 SymbolGlyph + sys.symbol（house/ranking/magnifyingglass/heart/person/gearshape/download/eye_slash/slider_horizontal_2/arrow_clockwise/xmark/chevron_*/play_fill 及 _fill 对）；删除自绘 SVG rawfile 与 BackAction。
+- 所有二级页启用 NavDestination 系统标题栏（圆形毛玻璃返回按钮），移除 Detail/Viewer/Actor/Novel/Downloads/Login/HiddenHome 手写返回头部；隐藏媒体内页返回改圆形图标按钮。
+- 触感改官方 preset（ohos.vibrator.preset.impact, count 1）；EntryAbility.onConfigurationUpdate 同步 setWindowSystemBarProperties 状态栏反色。
+- 文档 docs/official-native-convergence.md（含官方资源清单与保留手写项）；HAP 08020281…；截图 39–42。
+
 ## 2026-12-21（第八轮）— 纯血 HarmonyOS NEXT 风格重构
 - 色板：`Theme` 去灰去描边（bgPrimary `#000000`、bgCard `#1A1A1D`、bgElevated `#262629`、divider `#1AFFFFFF`、accent `#0A59F7`、文字 `#E6/99/66FFFFFF`；glassBorder 透明全局停用 1px 描边；`GlassBackground` 纯黑 + expandSafeArea）。
 - 圆角：`Radius` 改为 24/20/16/12 + capsule/circle（HiddenRadius 同步）；63+ 处引用已用 Token。

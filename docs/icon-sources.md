@@ -1,5 +1,7 @@
 # 图标体系与上游溯源（icon-sources）
 
+> **2026-12-21 第九轮更新**：按「纯官方原生化」最新要求，应用内部图标已统一改为 HarmonyOS 官方 SymbolGlyph + $r('sys.symbol.*')（清单见 docs/official-native-convergence.md §3）；本文件转换的 SVG（resources/rawfile/icons/）已从工程移除，以下内容仅作为历史记录与上游备选素材保留（tools/convert-nexioui-icons.js 仍可复现）。
+
 本文件记录 HarmonyOS 端内部图标的来源、转换方式与使用位置。原则：**不自行设计新图标**
 （修正此前用字符/Emoji 代替图标的做法），全部复用 Pexiov Android 上游使用的图标定义并转换为 HarmonyOS 可用的 SVG。
 

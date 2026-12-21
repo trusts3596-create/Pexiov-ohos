@@ -926,7 +926,7 @@ export struct SearchPage {
           ForEach(CATEGORIES, (m: string) => {
             Text(m === 'works' ? '作品' : (m === 'users' ? '画师' : '小说'))
               .fontSize(12)
-              .fontColor(this.mode === m ? Color.White : Theme.textSecondary)
+              .fontColor(this.mode === m ? Theme.textContrary : Theme.textSecondary)
               .backgroundColor(this.mode === m ? Theme.accent : Theme.bgCard)
               .padding({ left: 12, right: 12, top: 6, bottom: 6 })
               .borderRadius(Radius.capsule)

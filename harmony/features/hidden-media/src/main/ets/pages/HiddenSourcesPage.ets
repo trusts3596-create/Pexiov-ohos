@@ -175,19 +175,20 @@ export struct HiddenSourcesPage {
   build() {
     Column() {
       Row() {
-        Row({ space: 2 }) {
-          HdIcon({ name: HD_ICON_BACK, iconSize: 18, color: HiddenTheme.accent })
-          Text('返回')
-            .fontSize(16)
-            .fontColor(HiddenTheme.accent)
+        Row() {
+          HdIcon({ name: HD_ICON_BACK, iconSize: 18, color: HiddenTheme.textPrimary })
         }
-        .padding({ left: 2, right: 8, top: 6, bottom: 6 })
+        .width(36)
+        .height(36)
+        .borderRadius(HiddenRadius.circle)
+        .backgroundColor(HiddenTheme.card)
+        .justifyContent(FlexAlign.Center)
         .onClick(() => this.onBack())
         Text('媒体源管理')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
           .fontColor(HiddenTheme.textPrimary)
-          .margin({ left: 4 })
+          .margin({ left: 8 })
         Blank()
         Button(this.checking ? '检查中…' : '检查可用性')
           .fontSize(13)

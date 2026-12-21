@@ -119,7 +119,7 @@ export struct RankingPage {
             ForEach(CHIPS, (chip: RankingChip) => {
               Text(chip.label)
                 .fontSize(12)
-                .fontColor(this.mode === chip.value ? Color.White : (chip.r18 && !this.r18Allowed ? Theme.textMuted : Theme.textSecondary))
+                .fontColor(this.mode === chip.value ? Theme.textContrary : (chip.r18 && !this.r18Allowed ? Theme.textMuted : Theme.textSecondary))
                 .backgroundColor(this.mode === chip.value ? Theme.accentStrong : Theme.glass)
                 .padding({ left: 12, right: 12, top: 6, bottom: 6 })
                 .borderRadius(Radius.capsule)

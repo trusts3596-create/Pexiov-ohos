@@ -1,7 +1,7 @@
 import { promptAction } from '@kit.ArkUI';
 import { HiddenRadius } from '../components/HiddenMediaWidgets';
 import { HiddenTheme } from '../components/HiddenMediaWidgets';
-import { HdIcon, HD_ICON_BACK, HD_ICON_CLOSE, HD_ICON_FAVORITES, HD_ICON_FAVORITES_FILL } from '../components/HdIcon';
+import { HdIcon, HD_ICON_CLOSE, HD_ICON_FAVORITES, HD_ICON_FAVORITES_FILL } from '../components/HdIcon';
 import { HistoryEntry, MediaItem, MediaSourceConfig, mediaItemKey } from '../model/Models';
 import { HiddenMediaStore } from '../store/HiddenMediaStore';
 import { registerBuiltinMediaSources } from '../source/MediaSourceRegistry';
@@ -166,19 +166,6 @@ export struct HiddenMediaHome {
       } else {
         Column() {
           Row() {
-            Row({ space: 2 }) {
-              HdIcon({ name: HD_ICON_BACK, iconSize: 18, color: HiddenTheme.accent })
-              Text('返回')
-                .fontSize(16)
-                .fontColor(HiddenTheme.accent)
-            }
-            .padding({ left: 2, right: 8, top: 6, bottom: 6 })
-            .onClick(() => this.onBack())
-            Text('隐藏媒体')
-              .fontSize(20)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(HiddenTheme.textPrimary)
-              .margin({ left: 4 })
             Blank()
             Button('媒体源 ' + this.enabledSources + '/' + this.sourceCount)
               .fontSize(12)

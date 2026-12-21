@@ -1,24 +1,35 @@
 /**
- * Icons for the isolated hidden-media HAR. Same upstream-converted SVG assets as the main app
- * (see docs/icon-sources.md); kept local so the HAR never couples to entry's components.
+ * Icons for the isolated hidden-media HAR: HarmonyOS official SymbolGlyph + sys.symbol resources
+ * (same symbol set as the main app Icon component; kept local so the HAR never couples to entry).
  */
-export const HD_ICON_FAVORITES: string = 'ic_favorites';
-export const HD_ICON_FAVORITES_FILL: string = 'ic_favorites_fill';
-export const HD_ICON_CLOSE: string = 'ic_close';
-export const HD_ICON_BACK: string = 'ic_chevron_backward';
+export const HD_ICON_FAVORITES: string = 'heart';
+export const HD_ICON_FAVORITES_FILL: string = 'heart_fill';
+export const HD_ICON_CLOSE: string = 'xmark';
+export const HD_ICON_BACK: string = 'chevron_backward';
+
+function hdSymbolOf(name: string): Resource {
+  switch (name) {
+    case HD_ICON_FAVORITES:
+      return $r('sys.symbol.heart');
+    case HD_ICON_FAVORITES_FILL:
+      return $r('sys.symbol.heart_fill');
+    case HD_ICON_BACK:
+      return $r('sys.symbol.chevron_backward');
+    default:
+      return $r('sys.symbol.xmark');
+  }
+}
 
 @Component
 export struct HdIcon {
   @Prop name: string = HD_ICON_CLOSE;
   @Prop iconSize: number = 18;
-  @Prop color: string = '#B8C0CC';
+  @Prop color: ResourceColor = '#99FFFFFF';
 
   build() {
-    Image($rawfile('icons/' + this.name + '.svg'))
-      .width(this.iconSize)
-      .height(this.iconSize)
-      .objectFit(ImageFit.Contain)
-      .fillColor(this.color)
-      .draggable(false)
+    SymbolGlyph(hdSymbolOf(this.name))
+      .fontSize(this.iconSize)
+      .fontColor([this.color])
+      .fontWeight(FontWeight.Regular)
   }
 }

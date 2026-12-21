@@ -8,7 +8,6 @@ import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { ImageLoader } from '../common/ImageLoader';
 import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
-import { BackAction } from '../components/Icon';
 
 /** 画师主页：资料、关注/取关（需登录）、公开作品列表。 */
 @Component
@@ -84,20 +83,6 @@ export struct ActorPage {
     Stack() {
       GlassBackground()
       Column() {
-        Row() {
-          BackAction({
-            onTap: () => {
-              this.onBack();
-            },
-          })
-          Blank()
-          Text('画师主页')
-            .fontSize(15)
-            .fontColor(Theme.textSecondary)
-        }
-        .width('100%')
-        .padding({ left: 12, right: 16, top: 8, bottom: 4 })
-
         if (this.loading && this.profile === undefined) {
           StatusHint({ text: '正在加载画师资料…', loading: true })
         } else if (this.profile === undefined) {
@@ -144,7 +129,7 @@ export struct ActorPage {
                   .fontSize(13)
                   .layoutWeight(1)
                   .backgroundColor(this.followed ? Theme.glassStrong : Theme.accentStrong)
-                  .fontColor(this.followed ? Theme.textPrimary : Color.White)
+                  .fontColor(this.followed ? Theme.textPrimary : Theme.textContrary)
                   .enabled(!this.followBusy)
                   .onClick(() => {
                     this.toggleFollow();

@@ -176,8 +176,32 @@ export class AppState {
     return true;
   }
 
-  /** Apply the current theme to the Theme tokens and bump the shell's remount tick. */
+  /** Whether the effective theme is light (used for system bar content color). */
+  isEffectiveLight(): boolean {
+    return !this.resolveIsDark();
+  }
+
+  /** Keep the application resource color mode in sync so sys.color.* resources follow the app theme. */
+  private applyResourceColorMode(): void {
+    if (this.appContext === undefined) {
+      return;
+    }
+    try {
+      const app = this.appContext.getApplicationContext();
+      if (this.theme === 'light') {
+        app.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+      } else if (this.theme === 'dark') {
+        app.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
+      } else {
+        app.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+      }
+    } catch (e) {
+    }
+  }
+
+  /** Apply the current theme to the Theme tokens, resource color mode and bump the remount tick. */
   applyTheme(): void {
+    this.applyResourceColorMode();
     Theme.setLight(!this.resolveIsDark());
     const current = AppStorage.get<number>('themeTick');
     AppStorage.setOrCreate('themeTick', (current === undefined ? 0 : current) + 1);

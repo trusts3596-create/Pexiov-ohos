@@ -227,7 +227,7 @@ export struct ProfilePage {
                     .height(32)
                     .padding({ left: 16, right: 16 })
                     .backgroundColor(Theme.accent)
-                    .fontColor('#FFFFFFFF')
+                    .fontColor(Theme.textContrary)
                     .onClick(() => {
                       this.onOpen(new Route(ROUTE_LOGIN));
                     })
