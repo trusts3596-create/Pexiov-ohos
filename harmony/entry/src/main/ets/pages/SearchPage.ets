@@ -173,7 +173,7 @@ struct TagTile {
         .height('100%')
         .linearGradient({
           angle: 180,
-          colors: [['#00000000', 0.4], ['#B3000000', 1.0]],
+          colors: [['#00000000', 0.35], ['#99000000', 1.0]],
         })
       Text(this.item.tag)
         .fontSize(13)
@@ -209,6 +209,7 @@ struct TagTile {
  */
 @Component
 export struct SearchPage {
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   onOpen: (route: Route) => void = () => {
   };
   /** Notifies the host shell when the search box enters/leaves editing (dock hides while editing). */
@@ -856,7 +857,7 @@ export struct SearchPage {
         if (!this.editing) {
           Row() {
             Text('搜索')
-              .fontSize(24)
+              .fontSize(30)
               .fontWeight(FontWeight.Bold)
               .fontColor(Theme.textPrimary)
           }
@@ -871,10 +872,8 @@ export struct SearchPage {
           Search({ value: $$this.query, placeholder: '搜索作品、画师或小说', controller: this.searchController })
             .layoutWeight(1)
             .height(44)
-            .backgroundColor(Theme.glass)
+            .backgroundColor(Theme.bgCard)
             .borderRadius(Radius.capsule)
-            .border({ width: this.editing ? 1.5 : 1, color: this.editing ? Theme.accent : Theme.glassBorder })
-            .animation({ duration: 180, curve: Curve.EaseOut })
             .placeholderColor(Theme.textMuted)
             .placeholderFont({ size: 15 })
             .textFont({ size: 15, weight: FontWeight.Regular })
@@ -903,8 +902,7 @@ export struct SearchPage {
               .fontColor(Theme.accent)
               .padding({ left: 12, right: 12, top: 9, bottom: 9 })
               .borderRadius(Radius.capsule)
-              .backgroundColor(Theme.glass)
-              .border({ width: 1, color: Theme.glassBorder })
+              .backgroundColor(Theme.bgElevated)
               .opacity(this.cancelPressed ? 0.55 : 1)
               .onTouch((event: TouchEvent) => {
                 if (event.type === TouchType.Down) {
@@ -929,8 +927,7 @@ export struct SearchPage {
             Text(m === 'works' ? '作品' : (m === 'users' ? '画师' : '小说'))
               .fontSize(12)
               .fontColor(this.mode === m ? Color.White : Theme.textSecondary)
-              .backgroundColor(this.mode === m ? Theme.accentStrong : Theme.glass)
-              .border({ width: 1, color: this.mode === m ? Theme.accentStrong : Theme.glassBorder })
+              .backgroundColor(this.mode === m ? Theme.accent : Theme.bgCard)
               .padding({ left: 12, right: 12, top: 6, bottom: 6 })
               .borderRadius(Radius.capsule)
               .onClick(() => {
@@ -1035,7 +1032,7 @@ export struct SearchPage {
           Column() {
             this.resultArea()
           }
-          .padding({ left: 16, right: 16, bottom: 20 })
+          .padding({ left: 16, right: 16, bottom: 80 + this.bottomIndicatorHeight })
           .width('100%')
         }
         .layoutWeight(1)

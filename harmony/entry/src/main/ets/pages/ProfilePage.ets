@@ -1,17 +1,29 @@
 import { promptAction } from '@kit.ArkUI';
-import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { Illust } from '../common/Types';
 import { Route, ROUTE_DOWNLOADS, ROUTE_HIDDEN, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
 import { Icon, ICON_DOWNLOAD, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_SETTINGS } from '../components/Icon';
+import { Radius } from '../common/Radius';
 import { HiddenMediaStore } from 'hidden_media';
 
+interface ProfileEntry {
+  icon: string;
+  title: string;
+  subtitle: string;
+  action: string;
+}
+
+/**
+ * 「我的」页 — HarmonyOS Grouped List：大资料卡（24vp）、下载/设置同组（20vp + 0.5vp 分割线）、
+ * 浏览历史整组平铺（仅组首尾 20vp 圆角，无逐条胶囊背景与描边）。
+ */
 @Component
 export struct ProfilePage {
   onOpen: (route: Route) => void = () => {
   };
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @State loggedIn: boolean = false;
   @State userName: string = '';
   @State userId: number = 0;
@@ -44,6 +56,34 @@ export struct ProfilePage {
     this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
   }
 
+  private entries(): ProfileEntry[] {
+    const list: ProfileEntry[] = [];
+    const download: ProfileEntry = { icon: ICON_DOWNLOAD, title: '下载队列', subtitle: '批量保存原图、暂停与重试', action: ROUTE_DOWNLOADS };
+    const settings: ProfileEntry = { icon: ICON_SETTINGS, title: '设置', subtitle: '内容过滤、外观、下载、AI 翻译', action: ROUTE_SETTINGS };
+    list.push(download);
+    list.push(settings);
+    if (this.hiddenUnlocked) {
+      const hidden: ProfileEntry = {
+        icon: ICON_HIDE,
+        title: '隐藏媒体',
+        subtitle: this.hiddenEnabled ? '已启用 · 独立媒体库与播放器' : '已解锁但未启用',
+        action: ROUTE_HIDDEN,
+      };
+      list.push(hidden);
+    }
+    return list;
+  }
+
+  private openEntry(action: string): void {
+    if (action === ROUTE_DOWNLOADS) {
+      this.onOpen(new Route(ROUTE_DOWNLOADS));
+    } else if (action === ROUTE_SETTINGS) {
+      this.onOpen(new Route(ROUTE_SETTINGS));
+    } else if (action === ROUTE_HIDDEN) {
+      this.onOpen(new Route(ROUTE_HIDDEN));
+    }
+  }
+
   private confirmLogout(): void {
     AlertDialog.show({
       title: '退出登录',
@@ -65,30 +105,70 @@ export struct ProfilePage {
     });
   }
 
+  private confirmClearHistory(): void {
+    AlertDialog.show({
+      title: '清空历史',
+      message: '清空浏览历史与小说阅读进度（不影响本地星标）。',
+      primaryButton: {
+        value: '取消',
+        action: () => {
+        },
+      },
+      secondaryButton: {
+        value: '清空',
+        fontColor: Theme.danger,
+        action: async () => {
+          await AppState.get().clearHistory();
+          this.reload();
+        },
+      },
+    });
+  }
+
+  private groupDivider(): ListDividerOptions {
+    const opt: ListDividerOptions = { strokeWidth: 0.5, color: Theme.divider, startMargin: 16, endMargin: 0 };
+    return opt;
+  }
+
   @Builder
-  entry(icon: string, title: string, subtitle: string, onTap: () => void) {
-    Row() {
-      Column() {
-        Icon({ name: icon, iconSize: 18, color: Theme.textSecondary })
-      }
-      .width(28)
+  entryRow(item: ProfileEntry) {
+    Row({ space: 12 }) {
+      Icon({ name: item.icon, iconSize: 20, color: Theme.textSecondary })
       Column({ space: 2 }) {
-        Text(title).fontSize(15).fontColor(Theme.textPrimary)
-        if (subtitle.length > 0) {
-          Text(subtitle).fontSize(11).fontColor(Theme.textMuted)
+        Text(item.title).fontSize(15).fontColor(Theme.textPrimary)
+        if (item.subtitle.length > 0) {
+          Text(item.subtitle).fontSize(12).fontColor(Theme.textMuted)
         }
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Icon({ name: ICON_FORWARD, iconSize: 18, color: Theme.textMuted })
+      Icon({ name: ICON_FORWARD, iconSize: 16, color: Theme.textMuted })
     }
     .width('100%')
-    .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-    .borderRadius(Radius.medium)
-    .backgroundColor(Theme.glass)
-    .border({ width: 1, color: Theme.glassBorder })
+    .padding({ left: 16, right: 14, top: 13, bottom: 13 })
     .onClick(() => {
-      onTap();
+      this.openEntry(item.action);
+    })
+  }
+
+  @Builder
+  historyRow(item: Illust) {
+    Row({ space: 10 }) {
+      Text(item.title.length > 0 ? item.title : '未命名作品')
+        .fontSize(14)
+        .fontColor(Theme.textPrimary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+      Text(item.userName)
+        .fontSize(12)
+        .fontColor(Theme.textMuted)
+        .maxLines(1)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 13, bottom: 13 })
+    .onClick(() => {
+      this.onOpen(new Route('detail', item));
     })
   }
 
@@ -97,35 +177,34 @@ export struct ProfilePage {
       GlassBackground()
       Column() {
         Text('我的')
-          .fontSize(24)
+          .fontSize(30)
           .fontWeight(FontWeight.Bold)
           .fontColor(Theme.textPrimary)
           .width('100%')
-          .padding({ left: 16, right: 16, top: 14, bottom: 8 })
+          .padding({ left: 16, right: 16, top: 12, bottom: 8 })
 
-        Scroll() {
-          Column({ space: 10 }) {
-            // Account card
-            Column({ space: 8 }) {
+        List() {
+          // ---- Large user profile card (24vp) ----
+          ListItem() {
+            Column({ space: 12 }) {
               Row({ space: 12 }) {
                 Column() {
                   if (this.loggedIn) {
                     Icon({ name: ICON_PROFILE, iconSize: 24, color: Theme.textPrimary })
                   } else {
-                    Text('?')
-                      .fontSize(20)
-                      .fontColor(Theme.textPrimary)
+                    Text('?').fontSize(20).fontColor(Theme.textPrimary)
                   }
                 }
                 .width(48)
                 .height(48)
                 .borderRadius(Radius.circle)
-                .backgroundColor(Theme.glassStrong)
+                .backgroundColor(Theme.bgElevated)
                 .justifyContent(FlexAlign.Center)
 
                 Column({ space: 2 }) {
                   Text(this.loggedIn ? (this.userName.length > 0 ? this.userName : '已登录') : '未登录')
-                    .fontSize(16)
+                    .fontSize(17)
+                    .fontWeight(FontWeight.Medium)
                     .fontColor(Theme.textPrimary)
                   Text(this.loggedIn ? 'UID ' + this.userId + (this.premium ? ' · 会员' : '') : '登录后可推荐、关注、收藏同步')
                     .fontSize(12)
@@ -135,17 +214,20 @@ export struct ProfilePage {
                 .layoutWeight(1)
 
                 if (this.loggedIn) {
-                  Button('退出')
+                  Button('退出', { type: ButtonType.Capsule })
                     .fontSize(12)
-                    .height(30)
-                    .backgroundColor(Theme.glassStrong)
+                    .height(32)
+                    .padding({ left: 14, right: 14 })
+                    .backgroundColor(Theme.bgElevated)
                     .fontColor(Theme.textSecondary)
                     .onClick(() => this.confirmLogout())
                 } else {
-                  Button('登录')
+                  Button('登录', { type: ButtonType.Capsule })
                     .fontSize(13)
                     .height(32)
-                    .backgroundColor(Theme.accentStrong)
+                    .padding({ left: 16, right: 16 })
+                    .backgroundColor(Theme.accent)
+                    .fontColor('#FFFFFFFF')
                     .onClick(() => {
                       this.onOpen(new Route(ROUTE_LOGIN));
                     })
@@ -153,32 +235,36 @@ export struct ProfilePage {
               }
               .width('100%')
 
-              Row({ space: 20 }) {
+              Row({ space: 18 }) {
                 Text('本地星标 ' + this.favoriteCount).fontSize(12).fontColor(Theme.textSecondary)
                 Text('浏览历史 ' + AppState.get().history.length).fontSize(12).fontColor(Theme.textSecondary)
                 Text('版本 ' + this.version).fontSize(12).fontColor(Theme.textSecondary)
               }
               .width('100%')
             }
-            .padding(14)
-            .borderRadius(Radius.medium)
-            .backgroundColor(Theme.glass)
-            .border({ width: 1, color: Theme.glassBorder })
+            .padding(16)
+            .width('100%')
+            .borderRadius(Radius.large)
+            .backgroundColor(Theme.bgCard)
+          }
 
-            // Entries
-            this.entry(ICON_DOWNLOAD, '下载队列', '批量保存原图、暂停与重试', () => {
-              this.onOpen(new Route(ROUTE_DOWNLOADS));
-            })
-            this.entry(ICON_SETTINGS, '设置', '内容过滤、外观、下载、AI 翻译', () => {
-              this.onOpen(new Route(ROUTE_SETTINGS));
-            })
-            if (this.hiddenUnlocked) {
-              this.entry(ICON_HIDE, '隐藏媒体', this.hiddenEnabled ? '已启用 · 独立媒体库与播放器' : '已解锁但未启用', () => {
-                this.onOpen(new Route(ROUTE_HIDDEN));
-              })
-            }
+          // ---- 下载队列 + 设置 in ONE ListItemGroup (20vp shell, hairline dividers) ----
+          ListItemGroup() {
+            ForEach(this.entries(), (item: ProfileEntry) => {
+              ListItem() {
+                this.entryRow(item)
+              }
+            }, (item: ProfileEntry) => item.action)
+          }
+          .width('100%')
+          .margin({ top: 12 })
+          .borderRadius(Radius.group)
+          .backgroundColor(Theme.bgCard)
+          .clip(true)
+          .divider(this.groupDivider())
 
-            // History
+          // ---- 浏览历史 header + one flat ListItemGroup ----
+          ListItem() {
             Row() {
               Text('浏览历史')
                 .fontSize(15)
@@ -189,72 +275,56 @@ export struct ProfilePage {
                 Text('清空')
                   .fontSize(12)
                   .fontColor(Theme.danger)
+                  .padding({ left: 10, top: 4, bottom: 4 })
                   .onClick(() => {
-                    AlertDialog.show({
-                      title: '清空历史',
-                      message: '清空浏览历史与小说阅读进度（不影响本地星标）。',
-                      primaryButton: {
-                        value: '取消',
-                        action: () => {
-                        },
-                      },
-                      secondaryButton: {
-                        value: '清空',
-                        fontColor: Theme.danger,
-                        action: async () => {
-                          await AppState.get().clearHistory();
-                          this.reload();
-                        },
-                      },
-                    });
+                    this.confirmClearHistory();
                   })
               }
             }
             .width('100%')
-            .margin({ top: 6 })
+            .padding({ left: 4, right: 4, top: 16, bottom: 8 })
+          }
 
-            if (this.history.length === 0) {
+          if (this.history.length === 0) {
+            ListItem() {
               Text('暂无浏览历史')
-                .fontSize(12)
+                .fontSize(13)
                 .fontColor(Theme.textMuted)
                 .width('100%')
-                .padding({ top: 6, bottom: 6 })
-            } else {
+                .padding({ left: 16, right: 16, top: 16, bottom: 16 })
+                .borderRadius(Radius.group)
+                .backgroundColor(Theme.bgCard)
+            }
+          } else {
+            ListItemGroup() {
               ForEach(this.history, (item: Illust) => {
-                Row({ space: 8 }) {
-                  Text('•').fontSize(14).fontColor(Theme.accent)
-                  Text(item.title)
-                    .fontSize(13)
-                    .fontColor(Theme.textPrimary)
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .layoutWeight(1)
-                  Text(item.userName)
-                    .fontSize(11)
-                    .fontColor(Theme.textSecondary)
+                ListItem() {
+                  this.historyRow(item)
                 }
-                .width('100%')
-                .padding({ left: 12, right: 12, top: 9, bottom: 9 })
-                .borderRadius(Radius.medium)
-                .backgroundColor(Theme.glass)
-                .onClick(() => {
-                  this.onOpen(new Route('detail', item));
-                })
               }, (item: Illust) => '' + item.id)
             }
+            .width('100%')
+            .borderRadius(Radius.group)
+            .backgroundColor(Theme.bgCard)
+            .clip(true)
+            .divider(this.groupDivider())
           }
-          .padding({ left: 16, right: 16, bottom: 20 })
+
+          ListItem() {
+            Column().width('100%').height(8)
+          }
         }
         .layoutWeight(1)
+        .width('100%')
+        .padding({ left: 16, right: 16 })
         .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
+        .contentEndOffset(80 + this.bottomIndicatorHeight)
       }
       .width('100%')
       .height('100%')
     }
     .width('100%')
     .height('100%')
-    .onAppear(() => {
-      this.reload();
-    })
   }
 }

@@ -17,6 +17,7 @@ import { core } from '../common/Bridge';
 /** 作品详情：原图查看、多图浏览、本地星标 + 账号收藏同步、下载、相关推荐、屏蔽。 */
 @Component
 export struct DetailPage {
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   seed: Illust = emptyIllust();
   onOpen: (route: Route) => void = () => {
   };
@@ -470,13 +471,14 @@ export struct DetailPage {
         }
         .padding(16)
         .width('100%')
-        .borderRadius(Radius.large)
+        .borderRadius(Radius.medium)
         .backgroundColor(Theme.panel)
         .border({ width: 1, color: Theme.glassBorder })
       }
       .width('88%')
       .constraintSize({ maxHeight: '78%' })
       .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
     }
     .width('100%')
     .height('100%')
@@ -531,11 +533,11 @@ export struct DetailPage {
               Row({ space: 6 }) {
                 if (this.illust.ratingLabel !== null) {
                   Text(this.illust.ratingLabel).fontSize(11).fontColor(Color.White)
-                    .backgroundColor('#CCFF5C7A').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(Radius.badge)
+                    .backgroundColor('#CCFF5C7A').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(Radius.capsule)
                 }
                 if (this.illust.pageLabel !== null) {
                   Text(this.illust.pageLabel).fontSize(11).fontColor(Color.White)
-                    .backgroundColor('#99000000').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(Radius.badge)
+                    .backgroundColor('#99000000').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(Radius.capsule)
                 }
               }
               .padding(10)
@@ -712,11 +714,12 @@ export struct DetailPage {
             .width('100%')
           }
         }
-        .padding({ left: 16, right: 16, bottom: 24 })
+        .padding({ left: 16, right: 16, bottom: 24 + this.bottomIndicatorHeight })
         .width('100%')
       }
       .layoutWeight(1)
       .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
     }
     .width('100%')
     .height('100%')

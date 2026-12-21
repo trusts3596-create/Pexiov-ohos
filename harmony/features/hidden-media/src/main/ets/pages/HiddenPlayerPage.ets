@@ -272,7 +272,7 @@ export struct HiddenPlayerPage {
             }
           }
           .padding(20)
-          .borderRadius(HiddenRadius.large)
+          .borderRadius(HiddenRadius.medium)
           .backgroundColor('#CC000000')
           .width('80%')
         }

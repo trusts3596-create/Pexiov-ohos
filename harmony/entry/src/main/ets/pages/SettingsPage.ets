@@ -2,23 +2,26 @@ import { promptAction } from '@kit.ArkUI';
 import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { Route, ROUTE_HIDDEN } from '../common/Router';
-import { AuthService } from '../services/AuthService';
 import { postJson } from '../common/Http';
 import { core, parseEngineInfo, sharedCoreVersion } from '../common/Bridge';
 import { TranslationEngineInfo, MuteEntryJson } from '../common/Types';
 import { Theme } from '../components/Glass';
-import { BackAction, Icon, ICON_FORWARD } from '../components/Icon';
+import { Icon, ICON_FORWARD } from '../components/Icon';
 import { HiddenMediaStore } from 'hidden_media';
 
 const VERSION_TAPS_TO_UNLOCK: number = 7;
 
-/** 设置页：内容过滤、外观、下载、AI 翻译、隐藏媒体入口（版本号连点 7 次解锁）、关于。 */
+/**
+ * 设置页 — HarmonyOS Grouped List（ListItemGroup 20vp 圆角 + 0.5vp 缩进分割线）。
+ * 由 Index 的 NavDestination 承载：系统默认圆形毛玻璃返回按钮 + 标题栏，页面不再绘制自定义返回行。
+ */
 @Component
 export struct SettingsPage {
   onOpen: (route: Route) => void = () => {
   };
   onBack: () => void = () => {
   };
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   private state: AppState = AppState.get();
 
   @State r18: boolean = false;
@@ -107,6 +110,12 @@ export struct SettingsPage {
     this.r18 = this.state.r18;
     this.r18g = this.state.r18g;
     this.showAi = this.state.showAi;
+  }
+
+  private async applyColumns(delta: number): Promise<void> {
+    await this.state.updateAppearance(this.columns + delta, this.theme);
+    this.columns = this.state.columns;
+    promptAction.showToast({ message: '列数：' + this.columns + '（重新进入列表页生效）' });
   }
 
   private async saveAi(): Promise<void> {
@@ -198,139 +207,184 @@ export struct SettingsPage {
     promptAction.showToast({ message: enabled ? '已启用隐藏媒体扩展' : '已关闭隐藏媒体扩展（数据保留）' });
   }
 
+  private groupDivider(): ListDividerOptions {
+    const opt: ListDividerOptions = { strokeWidth: 0.5, color: Theme.divider, startMargin: 16, endMargin: 0 };
+    return opt;
+  }
+
   @Builder
   sectionTitle(title: string) {
     Text(title)
-      .fontSize(14)
-      .fontWeight(FontWeight.Medium)
-      .fontColor(Theme.accent)
+      .fontSize(13)
+      .fontColor(Theme.textSecondary)
       .width('100%')
-      .margin({ top: 10, bottom: 4 })
+      .padding({ left: 4, top: 16, bottom: 8 })
   }
 
   @Builder
   switchRow(title: string, subtitle: string, value: boolean, enabled: boolean, onChange: (v: boolean) => void) {
     Row() {
       Column({ space: 2 }) {
-        Text(title).fontSize(14).fontColor(Theme.textPrimary)
+        Text(title).fontSize(15).fontColor(Theme.textPrimary)
         if (subtitle.length > 0) {
-          Text(subtitle).fontSize(11).fontColor(Theme.textMuted)
+          Text(subtitle).fontSize(12).fontColor(Theme.textMuted)
         }
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       Toggle({ type: ToggleType.Switch, isOn: value })
+        .selectedColor(Theme.accent)
         .enabled(enabled)
         .onChange((isOn: boolean) => {
           onChange(isOn);
         })
     }
     .width('100%')
-    .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-    .borderRadius(Radius.medium)
-    .backgroundColor(Theme.glass)
-    .border({ width: 1, color: Theme.glassBorder })
+    .padding({ left: 16, right: 14, top: 11, bottom: 11 })
+  }
+
+  @Builder
+  linkRow(title: string, subtitle: string, onTap: () => void) {
+    Row({ space: 8 }) {
+      Column({ space: 2 }) {
+        Text(title).fontSize(15).fontColor(Theme.textPrimary)
+        if (subtitle.length > 0) {
+          Text(subtitle).fontSize(12).fontColor(Theme.textMuted)
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      Icon({ name: ICON_FORWARD, iconSize: 16, color: Theme.textMuted })
+    }
+    .width('100%')
+    .padding({ left: 16, right: 14, top: 13, bottom: 13 })
+    .onClick(() => {
+      onTap();
+    })
+  }
+
+  @Builder
+  aiInput(placeholder: string, value: string, password: boolean, onChange: (v: string) => void) {
+    TextInput({ placeholder: placeholder, text: value })
+      .type(password ? InputType.Password : InputType.Normal)
+      .height(44)
+      .fontSize(14)
+      .fontColor(Theme.textPrimary)
+      .placeholderColor(Theme.textMuted)
+      .backgroundColor(Theme.bgElevated)
+      .borderRadius(Radius.small)
+      .border({ width: 0 })
+      .padding({ left: 12, right: 12 })
+      .onChange((v: string) => {
+        onChange(v);
+      })
   }
 
   build() {
-    Column() {
-      Row() {
-        BackAction({
-          onTap: () => {
-            this.onBack();
-          },
-        })
-        Text('设置')
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Theme.textPrimary)
-          .margin({ left: 8 })
+    List() {
+      // ================= 内容过滤 =================
+      ListItem() {
+        this.sectionTitle('内容过滤')
       }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 6 })
-
-      Scroll() {
-        Column({ space: 8 }) {
-          this.sectionTitle('内容过滤')
+      ListItemGroup() {
+        ListItem() {
           this.switchRow('显示 R-18 内容', '默认关闭；成人排行需登录并手动开启', this.r18, true, (v: boolean) => {
             this.applyContent(v, v ? this.r18g : false, this.showAi);
           })
+        }
+        ListItem() {
           this.switchRow('显示 R-18G 内容', '开启 G 会自动开启 R-18；关闭 R-18 会自动关闭 G', this.r18g, this.r18, (v: boolean) => {
             this.applyContent(this.r18 || v, v, this.showAi);
           })
+        }
+        ListItem() {
           this.switchRow('显示 AI 生成内容', '关闭后过滤 AI 标记作品', this.showAi, true, (v: boolean) => {
             this.applyContent(this.r18, this.r18g, v);
           })
+        }
+      }
+      .width('100%')
+      .borderRadius(Radius.group)
+      .backgroundColor(Theme.bgCard)
+      .clip(true)
+      .divider(this.groupDivider())
 
-          this.sectionTitle('外观')
+      // ================= 外观 =================
+      ListItem() {
+        this.sectionTitle('外观')
+      }
+      ListItemGroup() {
+        ListItem() {
           Row() {
-            Text('作品列数').fontSize(14).fontColor(Theme.textPrimary)
+            Text('作品列数').fontSize(15).fontColor(Theme.textPrimary)
             Blank()
-            Text('−').fontSize(18).fontColor(Theme.accent).padding({ left: 12, right: 12 })
-              .onClick(async () => {
-                await this.state.updateAppearance(this.columns - 1, this.theme);
-                this.columns = this.state.columns;
-                promptAction.showToast({ message: '列数：' + this.columns + '（重新进入列表页生效）' });
+            Text('−')
+              .fontSize(20)
+              .fontColor(Theme.accent)
+              .padding({ left: 14, right: 14, top: 4, bottom: 4 })
+              .onClick(() => {
+                this.applyColumns(-1);
               })
-            Text('' + this.columns).fontSize(14).fontColor(Theme.textPrimary)
-            Text('+').fontSize(18).fontColor(Theme.accent).padding({ left: 12, right: 12 })
-              .onClick(async () => {
-                await this.state.updateAppearance(this.columns + 1, this.theme);
-                this.columns = this.state.columns;
-                promptAction.showToast({ message: '列数：' + this.columns + '（重新进入列表页生效）' });
+            Text('' + this.columns).fontSize(15).fontColor(Theme.textPrimary)
+            Text('+')
+              .fontSize(20)
+              .fontColor(Theme.accent)
+              .padding({ left: 14, right: 14, top: 4, bottom: 4 })
+              .onClick(() => {
+                this.applyColumns(1);
               })
           }
           .width('100%')
-          .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-          .borderRadius(Radius.medium)
-          .backgroundColor(Theme.glass)
-
-          Row() {
-            Column({ space: 2 }) {
-              Text('主题').fontSize(14).fontColor(Theme.textPrimary)
-              Text('点击切换：深色 → 浅色 → 跟随系统').fontSize(11).fontColor(Theme.textMuted)
-            }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1)
-            Row({ space: 2 }) {
-              Text(this.state.themeLabel()).fontSize(12).fontColor(Theme.accent)
-              Icon({ name: ICON_FORWARD, iconSize: 14, color: Theme.accent })
-            }
-          }
-          .width('100%')
-          .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-          .borderRadius(Radius.medium)
-          .backgroundColor(Theme.glass)
-          .border({ width: 1, color: Theme.glassBorder })
-          .onClick(() => {
+          .padding({ left: 16, right: 10, top: 11, bottom: 11 })
+        }
+        ListItem() {
+          this.linkRow('主题', '点击切换：深色 → 浅色 → 跟随系统', () => {
             this.cycleTheme();
           })
+        }
+      }
+      .width('100%')
+      .margin({ top: 2 })
+      .borderRadius(Radius.group)
+      .backgroundColor(Theme.bgCard)
+      .clip(true)
+      .divider(this.groupDivider())
 
-          this.sectionTitle('屏蔽管理')
-          if (this.muteList.length === 0) {
-            Text('暂无屏蔽条目。在作品详情长按标签、点击「屏蔽画师」或在画师主页屏蔽后会出现在这里。')
-              .fontSize(12)
-              .fontColor(Theme.textMuted)
-              .width('100%')
-          } else {
-            ForEach(this.muteList, (entry: MuteEntryJson) => {
+      // ================= 屏蔽管理 =================
+      ListItem() {
+        this.sectionTitle('屏蔽管理')
+      }
+      if (this.muteList.length === 0) {
+        ListItem() {
+          Text('暂无屏蔽条目。在作品详情长按标签、点击「屏蔽画师」或在画师主页屏蔽后会出现在这里。')
+            .fontSize(13)
+            .fontColor(Theme.textMuted)
+            .width('100%')
+            .padding({ left: 16, right: 16, top: 14, bottom: 14 })
+        }
+        .borderRadius(Radius.group)
+        .backgroundColor(Theme.bgCard)
+      } else {
+        ListItemGroup() {
+          ForEach(this.muteList, (entry: MuteEntryJson) => {
+            ListItem() {
               Row({ space: 8 }) {
                 Column({ space: 2 }) {
                   Text(this.muteKindLabel(entry.kind) + '：' + entry.label)
-                    .fontSize(13)
+                    .fontSize(15)
                     .fontColor(Theme.textPrimary)
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                     .width('100%')
                   Text(entry.kind + ':' + entry.value)
-                    .fontSize(10)
+                    .fontSize(11)
                     .fontColor(Theme.textMuted)
                     .width('100%')
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
                 Text('解除')
-                  .fontSize(12)
+                  .fontSize(13)
                   .fontColor(Theme.accent)
                   .padding({ left: 10, right: 4, top: 6, bottom: 6 })
                   .onClick(() => {
@@ -338,79 +392,126 @@ export struct SettingsPage {
                   })
               }
               .width('100%')
-              .padding({ left: 14, right: 10, top: 8, bottom: 8 })
-              .borderRadius(Radius.medium)
-              .backgroundColor(Theme.glass)
-              .border({ width: 1, color: Theme.glassBorder })
-            }, (entry: MuteEntryJson) => entry.kind + ':' + entry.value)
-            Button('全部解除')
-              .fontSize(12)
-              .width('100%')
-              .backgroundColor(Theme.glass)
-              .fontColor(Theme.danger)
-              .onClick(() => {
-                this.liftAllMute();
-              })
+              .padding({ left: 16, right: 12, top: 10, bottom: 10 })
+            }
+          }, (entry: MuteEntryJson) => entry.kind + ':' + entry.value)
+          ListItem() {
+            Row() {
+              Text('全部解除')
+                .fontSize(14)
+                .fontColor(Theme.danger)
+                .width('100%')
+                .textAlign(TextAlign.Center)
+                .padding({ top: 13, bottom: 13 })
+                .onClick(() => {
+                  this.liftAllMute();
+                })
+            }
+            .width('100%')
           }
+        }
+        .width('100%')
+        .borderRadius(Radius.group)
+        .backgroundColor(Theme.bgCard)
+        .clip(true)
+        .divider(this.groupDivider())
+      }
 
-          this.sectionTitle('下载')
+      // ================= 下载 =================
+      ListItem() {
+        this.sectionTitle('下载')
+      }
+      ListItemGroup() {
+        ListItem() {
           this.switchRow('按「画师 - 标题 - id_p页」命名', '关闭时使用 pixiv_{id}_p{页} 命名', this.downloadRenamed, true, async (v: boolean) => {
             await this.state.updateDownloadSettings(v, this.downloadByType);
             this.downloadRenamed = this.state.downloadRenamed;
           })
+        }
+        ListItem() {
           this.switchRow('按类型分目录（插画 / 漫画 / 动图）', '关闭后直接保存到 Pexiov 目录', this.downloadByType, true, async (v: boolean) => {
             await this.state.updateDownloadSettings(this.downloadRenamed, v);
             this.downloadByType = this.state.downloadByType;
           })
+        }
+      }
+      .width('100%')
+      .borderRadius(Radius.group)
+      .backgroundColor(Theme.bgCard)
+      .clip(true)
+      .divider(this.groupDivider())
 
-          this.sectionTitle('AI 翻译')
+      // ================= AI 翻译 =================
+      ListItem() {
+        this.sectionTitle('AI 翻译')
+      }
+      ListItemGroup() {
+        ListItem() {
           this.switchRow('启用翻译', '翻译时原文会发送到你配置的服务', this.aiEnabled, true, (v: boolean) => {
             this.aiEnabled = v;
           })
+        }
+        ListItem() {
           this.switchRow('Ollama 本地服务', '开启后按 Ollama /api/chat 协议请求', this.aiOllama, true, (v: boolean) => {
             this.aiOllama = v;
           })
+        }
+        ListItem() {
           Column({ space: 8 }) {
-            TextInput({ placeholder: '服务地址（OpenAI 兼容 chat/completions）', text: this.aiEndpoint })
-              .onChange((value: string) => {
-                this.aiEndpoint = value;
-              })
-            TextInput({ placeholder: '模型名', text: this.aiModel })
-              .onChange((value: string) => {
-                this.aiModel = value;
-              })
-            TextInput({ placeholder: 'API Key（加密保存到 Asset Store）', text: this.aiKey })
-              .type(InputType.Password)
-              .onChange((value: string) => {
-                this.aiKey = value;
-              })
-            TextInput({ placeholder: '目标语言（默认 简体中文）', text: this.aiTargetLang })
-              .onChange((value: string) => {
-                this.aiTargetLang = value;
-              })
-            this.switchRow('关闭思考模式（no_thinking / think=false）', '', this.aiNoThinking, true, (v: boolean) => {
-              this.aiNoThinking = v;
+            this.aiInput('服务地址（OpenAI 兼容 chat/completions）', this.aiEndpoint, false, (v: string) => {
+              this.aiEndpoint = v;
             })
-            this.switchRow('启用附加翻译规则', '', this.aiRulesEnabled, true, (v: boolean) => {
-              this.aiRulesEnabled = v;
+            this.aiInput('模型名', this.aiModel, false, (v: string) => {
+              this.aiModel = v;
+            })
+            this.aiInput('API Key（加密保存到 Asset Store）', this.aiKey, true, (v: string) => {
+              this.aiKey = v;
+            })
+            this.aiInput('目标语言（默认 简体中文）', this.aiTargetLang, false, (v: string) => {
+              this.aiTargetLang = v;
             })
             TextArea({ placeholder: '翻译规则（prompt-inject / override 纯文本）', text: this.aiRules })
-              .height(90)
-              .onChange((value: string) => {
-                this.aiRules = value;
+              .height(84)
+              .fontSize(14)
+              .fontColor(Theme.textPrimary)
+              .placeholderColor(Theme.textMuted)
+              .backgroundColor(Theme.bgElevated)
+              .borderRadius(Radius.small)
+              .border({ width: 0 })
+              .onChange((v: string) => {
+                this.aiRules = v;
               })
-            Row({ space: 8 }) {
-              Button('保存')
-                .fontSize(13)
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 10, bottom: 12 })
+        }
+        ListItem() {
+          this.switchRow('关闭思考模式（no_thinking / think=false）', '', this.aiNoThinking, true, (v: boolean) => {
+            this.aiNoThinking = v;
+          })
+        }
+        ListItem() {
+          this.switchRow('启用附加翻译规则', '', this.aiRulesEnabled, true, (v: boolean) => {
+            this.aiRulesEnabled = v;
+          })
+        }
+        ListItem() {
+          Column({ space: 8 }) {
+            Row({ space: 10 }) {
+              Button('保存', { type: ButtonType.Capsule })
+                .fontSize(14)
+                .height(40)
                 .layoutWeight(1)
-                .backgroundColor(Theme.accentStrong)
+                .backgroundColor(Theme.accent)
+                .fontColor('#FFFFFFFF')
                 .onClick(() => {
                   this.saveAi();
                 })
-              Button(this.aiTesting ? '测试中…' : '测试翻译')
-                .fontSize(13)
+              Button(this.aiTesting ? '测试中…' : '测试翻译', { type: ButtonType.Capsule })
+                .fontSize(14)
+                .height(40)
                 .layoutWeight(1)
-                .backgroundColor(Theme.glassStrong)
+                .backgroundColor(Theme.bgElevated)
                 .fontColor(Theme.textPrimary)
                 .enabled(!this.aiTesting)
                 .onClick(() => {
@@ -425,74 +526,113 @@ export struct SettingsPage {
                 .width('100%')
             }
           }
-          .padding(12)
-          .borderRadius(Radius.medium)
-          .backgroundColor(Theme.glass)
-          .border({ width: 1, color: Theme.glassBorder })
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 12, bottom: 14 })
+        }
+      }
+      .width('100%')
+      .borderRadius(Radius.group)
+      .backgroundColor(Theme.bgCard)
+      .clip(true)
+      .divider(this.groupDivider())
 
-          this.sectionTitle('隐藏媒体')
-          if (this.hiddenUnlocked) {
+      // ================= 隐藏媒体 =================
+      ListItem() {
+        this.sectionTitle('隐藏媒体')
+      }
+      ListItemGroup() {
+        if (this.hiddenUnlocked) {
+          ListItem() {
             this.switchRow('启用隐藏媒体扩展', '独立媒体库 / AVPlayer 播放器 / 媒体源管理；数据与 Pixiv 隔离', this.hiddenEnabled, true, (v: boolean) => {
               this.setHiddenEnabled(v);
             })
-            Button('进入隐藏媒体')
-              .fontSize(13)
-              .width('100%')
-              .backgroundColor(Theme.accentStrong)
-              .onClick(() => {
-                this.onOpen(new Route(ROUTE_HIDDEN));
-              })
-            Button('关闭并保留数据')
-              .fontSize(12)
-              .width('100%')
-              .backgroundColor(Theme.glass)
-              .fontColor(Theme.textSecondary)
-              .onClick(async () => {
-                await HiddenMediaStore.get().disableAndReset();
-                this.hiddenEnabled = false;
-                promptAction.showToast({ message: '已关闭隐藏媒体扩展' });
-              })
-          } else {
-            Text('隐藏入口：连续点击下方版本号 ' + VERSION_TAPS_TO_UNLOCK + ' 次（已点击 ' + this.versionTaps + ' 次）')
-              .fontSize(12)
-              .fontColor(Theme.textMuted)
-              .width('100%')
           }
-
-          this.sectionTitle('关于')
-          Column({ space: 6 }) {
-            Row() {
-              Text('版本').fontSize(14).fontColor(Theme.textPrimary)
-              Blank()
-              Text('1.6.119（跟随上游 v1.6.119）').fontSize(12).fontColor(Theme.textSecondary)
-            }
-            .width('100%')
-            .onClick(() => {
-              this.onVersionTap();
+          ListItem() {
+            this.linkRow('进入隐藏媒体', '', () => {
+              this.onOpen(new Route(ROUTE_HIDDEN));
             })
+          }
+          ListItem() {
             Row() {
-              Text('共享核心').fontSize(14).fontColor(Theme.textPrimary)
-              Blank()
-              Text(this.coreVersion).fontSize(12).fontColor(Theme.textSecondary)
+              Text('关闭并保留数据')
+                .fontSize(14)
+                .fontColor(Theme.danger)
+                .width('100%')
+                .textAlign(TextAlign.Center)
+                .padding({ top: 13, bottom: 13 })
+                .onClick(async () => {
+                  await HiddenMediaStore.get().disableAndReset();
+                  this.hiddenEnabled = false;
+                  promptAction.showToast({ message: '已关闭隐藏媒体扩展' });
+                })
             }
             .width('100%')
-            Text('Pexiov HarmonyOS 客户端：ArkTS + ArkUI 原生界面，业务逻辑由 Kotlin Multiplatform 共享层提供。非官方客户端，与 pixiv 官方无关。')
-              .fontSize(11)
+          }
+        } else {
+          ListItem() {
+            Text('隐藏入口：在下方「关于 → 版本」连续点击 ' + VERSION_TAPS_TO_UNLOCK + ' 次解锁（已点击 ' + this.versionTaps + ' 次）')
+              .fontSize(13)
               .fontColor(Theme.textMuted)
               .width('100%')
+              .padding({ left: 16, right: 16, top: 14, bottom: 14 })
           }
-          .padding(14)
-          .borderRadius(Radius.medium)
-          .backgroundColor(Theme.glass)
-          .border({ width: 1, color: Theme.glassBorder })
         }
-        .padding({ left: 16, right: 16, bottom: 28 })
       }
-      .layoutWeight(1)
-      .scrollBar(BarState.Off)
+      .width('100%')
+      .borderRadius(Radius.group)
+      .backgroundColor(Theme.bgCard)
+      .clip(true)
+      .divider(this.groupDivider())
+
+      // ================= 关于 =================
+      ListItem() {
+        this.sectionTitle('关于')
+      }
+      ListItemGroup() {
+        ListItem() {
+          Row() {
+            Text('版本').fontSize(15).fontColor(Theme.textPrimary)
+            Blank()
+            Text('1.6.119（跟随上游 v1.6.119）').fontSize(13).fontColor(Theme.textSecondary)
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 13, bottom: 13 })
+          .onClick(() => {
+            this.onVersionTap();
+          })
+        }
+        ListItem() {
+          Row() {
+            Text('共享核心').fontSize(15).fontColor(Theme.textPrimary)
+            Blank()
+            Text(this.coreVersion).fontSize(13).fontColor(Theme.textSecondary)
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 13, bottom: 13 })
+        }
+        ListItem() {
+          Text('Pexiov HarmonyOS 客户端：ArkTS + ArkUI 原生界面，业务逻辑由 Kotlin Multiplatform 共享层提供。非官方客户端，与 pixiv 官方无关。')
+            .fontSize(12)
+            .fontColor(Theme.textMuted)
+            .width('100%')
+            .padding({ left: 16, right: 16, top: 12, bottom: 14 })
+        }
+      }
+      .width('100%')
+      .borderRadius(Radius.group)
+      .backgroundColor(Theme.bgCard)
+      .clip(true)
+      .divider(this.groupDivider())
+
+      ListItem() {
+        Column().width('100%').height(8)
+      }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(Theme.bgTop)
+    .padding({ left: 16, right: 16 })
+    .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
+    .contentEndOffset(this.bottomIndicatorHeight + 24)
   }
 }

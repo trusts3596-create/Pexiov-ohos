@@ -2,7 +2,7 @@
 
 - 交接时间：2026-12-21（Asia/Shanghai）
 - 原 Agent 平台：TraeCode（本地 Windows 开发环境，模型 DeepSeek-V4.1-Flash-1214）
-- 当前完成阶段（2026-12-21 22:10 更新，第七轮）：**圆角规范统一 + 底部黑边修复 + 原生能力审计**——新增 `common/Radius.ets` 等 6 个语义 Token（63 处硬编码圆角全部替换，隐藏媒体用 `HiddenRadius`）；`EntryAbility` 开启 `setWindowLayoutFullScreen(true)` + `GlassBackground.expandSafeArea` + `Index` 基于 `getWindowAvoidArea(TYPE_SYSTEM/TYPE_NAVIGATION_INDICATOR)`/`avoidAreaChange` 动态 insets + 主题同步系统栏前景色，底部纯黑断层消失、渐变延伸至手势条下方、Dock 位于安全区（模拟器验证）；新增 `NATIVE_CAPABILITY_AUDIT.md`（实查：当前 SDK 无 UIDesignKit/HDS、无 ShareKit；PhotoViewPicker/pasteboard/Refresh 可用未接入）、`CHANGELOG_AGENT.md`、`docs/radius-and-window-fix.md`。第六轮：搜索页专项优化 + 图标体系上游化（NexioUI 转换 17 SVG + `Icon/IconButton/BackAction`，已实测）
+- 当前完成阶段（2026-12-21 22:20 更新，第八轮）：**纯血 HarmonyOS NEXT 风格重构**——新色板（`#000000` / `#1A1A1D` / `#262629` / divider / `#0A59F7` / 三级文字，glassBorder 透明全局停用 1px 描边）；圆角 Token 改为 24/20/16/12 + capsule/circle；「我的」「设置」重写为原生 `List + ListItemGroup`（下载+设置同组、历史整组平铺 0.5vp 缩进分割线）；设置页由 **`Navigation + NavPathStack + NavDestination`** 承载（系统标题栏/返回按钮）；Dock 改为 `backgroundBlurStyle(COMPONENT_THICK)` 毛玻璃浮动栏 + `PanGesture` 拖动 `curves.springMotion()` 滑块 + `vibrator` 轻震（VIBRATE 权限）；`EntryAbility` 写 `AppStorage('bottomIndicatorHeight')`，Dock 底部间距 `max(ind-8,12)`，一级/二级列表 `contentEndOffset` + Spring。构建成功、模拟器实测排行/我的/Dock 拖动；详见 `docs/harmonyos-next-style-refactor.md`
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 
@@ -78,6 +78,12 @@
 - 窗口：`EntryAbility.onWindowStageCreate` `setWindowLayoutFullScreen(true)`；`GlassBackground` `.expandSafeArea([SYSTEM],[TOP,BOTTOM])`；`Index` 新增 `topInset/bottomInset`（`getWindowAvoidArea(TYPE_SYSTEM)` top/bottom、`TYPE_NAVIGATION_INDICATOR` bottom，`avoidAreaChange` 实时更新，仅对内容容器统一 padding；`applySystemBarStyle()` 按主题设置系统栏前景色/透明背景 + 窗口背景色，`@StorageProp('themeTick') @Watch('onThemeTick')` 触发）。模拟器实测：推荐/排行页黑带消失、渐变延伸至手势条下、Dock 与手势条间距正常；`bb_fix2_search_kb` 因用户占用模拟器未采到本轮键盘弹出截图（待复核）。
 - 审计结论：当前 SDK（HarmonyOS 26.0.1 / API 26）无 `@kit.UIDesignKit`、无 HdsNavigation/HdsTabs/hdsMaterial、无 `@kit.ShareKit`/systemShare；ArkUI 原生能力已用（Search/Scroll/ImageKit/AVPlayer/ArkWeb/AssetStore/IMEKit/TransitionEffect/expandSafeArea/Refresh 可用未接）；PhotoViewPicker、pasteboard 可用未接；完整表见 `NATIVE_CAPABILITY_AUDIT.md` 并严格区分已实现/已编译/模拟器验证/真机验证。
 - HAP：新包 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`（16,608,840 B，sha256 `84f30897…`，已安装模拟器）；旧包保留为 `…-signed-20261221-2159.hap`（第六轮 `2eb64ae1…`）、`…-2145.hap`（第五轮 `3bb0ad6e…`）、`…-2118.hap`（第四轮 `09e40ba7…`）及对应 unsigned。
+
+### 2026-12-21 第八轮已完成（纯血 HarmonyOS NEXT 风格重构，详见 `docs/harmonyos-next-style-refactor.md`）
+- 色板/圆角：见文档 §1/§2；`Theme.glassBorder` 设为透明即全局停用旧 1px 描边，卡片处已移除 border 语句；`Radius` = large 24 / group 20 / medium 16 / small 12 / capsule 999 / circle 999。
+- 页面：`ProfilePage`、`SettingsPage` 重写为 Grouped List；`SearchPage` 净化（大标题 30fp、Search 44/胶囊/`#1A1A1D` 无边框、分类 chip 无边框选中 `#0A59F7`、标签卡 16vp + `#99000000` 蒙层）；`Index` 路由改 `Navigation(navStack)+NavDestination`（设置页系统标题栏/圆形返回按钮），Dock 毛玻璃 + 可拖动 `#0A59F7` 滑块（`curves.springMotion`）+ 震动；`EntryAbility` 写 `AppStorage('bottomIndicatorHeight')` + `avoidAreaChange`；一级列表 `contentEndOffset 80+indicator`、二级 `indicator+24` + `EdgeEffect.Spring`。
+- 模拟器已验证截图：`37_ohos_ranking_dock_glass.jpeg`（排行/Dock/黑底/蓝强调）、`38_ohos_profile_grouped_list.jpeg`（我的 Grouped List）；日志确认 Dock 拖动连续震动、NavDestination 已创建、无 JS 错误。**待复核**：设置页标题栏/返回按钮与返回栈交互、滑块弹簧逐帧、浅色模式、键盘态（用户同时占用模拟器未补拍）。
+- HAP：新包 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`（16,684,955 B，sha256 `490cc6fa…`，已安装模拟器）；上一轮保留为 `…-signed-20261221-2205.hap`（`84f30897…`）。
 
 ### 尚未开始（详见 `docs/migration-status.md`）
 - 🟡/⬜ 项：热门标签墙封面补齐与 UI、在线标签联想、页面切换动画、连续竖读漫画、动图 ugoira 逐帧播放、关注列表/分组、通知/画师新作提醒、小说导出 TXT、AI 批量翻译/漫画气泡回填/翻译缓存、主题/壁纸取色/模糊顶栏、图片缓存管理、检查更新、多语言 I18n、首次引导、后台下载/断点续传、ECH、系统分享/链接接管、x86_64 模拟器产物

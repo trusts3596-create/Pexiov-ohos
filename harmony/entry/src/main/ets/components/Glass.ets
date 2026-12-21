@@ -5,9 +5,10 @@ import { Illust } from '../common/Types';
 import { Icon, ICON_FAVORITES, ICON_PLAY } from './Icon';
 
 /**
- * Pexiov HarmonyOS visual tokens (liquid glass direction: translucent cards, soft borders, blur),
- * with paired dark / light palettes. Theme.setLight() flips the active palette; pages read these
- * getters at build time and are remounted by the shell when the theme changes.
+ * HarmonyOS NEXT style design tokens (pure OHOS dark palette; paired light palette for the theme
+ * switch). Hierarchy comes from surface elevation steps (bgPrimary → bgCard → bgElevated) and
+ * 0.5vp hairline dividers — no 1px grey borders on cards, no blue-grey background, no gradients
+ * on brand accents.
  */
 export class Theme {
   private static light: boolean = false;
@@ -24,48 +25,71 @@ export class Theme {
     return Theme.light ? light : dark;
   }
 
+  /** Page background: pure black immersive base (dark) / system grey-white (light). */
+  static get bgPrimary(): string {
+    return Theme.pick('#000000', '#F1F3F5');
+  }
+
   static get bgTop(): string {
-    return Theme.pick('#0B0E15', '#F2F5FB');
+    return Theme.bgPrimary;
   }
 
   static get bgBottom(): string {
-    return Theme.pick('#131824', '#E4EBF6');
+    return Theme.bgPrimary;
   }
 
+  /** Grouped card / list surface: #1A1A1D — hierarchy by surface tone, never by borders. */
+  static get bgCard(): string {
+    return Theme.pick('#1A1A1D', '#FFFFFF');
+  }
+
+  /** Elevated / secondary controls: #262629 (chips, inner inputs, exit button, slider track). */
+  static get bgElevated(): string {
+    return Theme.pick('#262629', '#E6E8EC');
+  }
+
+  /** In-group hairline divider: #1AFFFFFF, 0.5vp, 16vp start inset. */
+  static get divider(): string {
+    return Theme.pick('#1AFFFFFF', '#1A000000');
+  }
+
+  /** Legacy surface aliases used across pages — mapped to the new elevation steps. */
   static get glass(): string {
-    return Theme.pick('#1FFFFFFF', '#B8FFFFFF');
+    return Theme.bgCard;
   }
 
   static get glassStrong(): string {
-    return Theme.pick('#33FFFFFF', '#8CFFFFFF');
+    return Theme.bgElevated;
   }
 
+  /** MD3-style 1px borders are retired; existing border modifiers become invisible. */
   static get glassBorder(): string {
-    return Theme.pick('#2AFFFFFF', '#22000000');
+    return '#00000000';
   }
 
   static get accent(): string {
-    return Theme.pick('#8AB4FF', '#2F6FED');
+    return '#0A59F7';
   }
 
   static get accentStrong(): string {
-    return Theme.pick('#5B8DEF', '#2F6FED');
+    return '#0A59F7';
   }
 
+  /** Muted accent for like/heart counters. */
   static get accent2(): string {
-    return Theme.pick('#FF8FB1', '#D9507C');
+    return Theme.pick('#FF6B81', '#E5486B');
   }
 
   static get textPrimary(): string {
-    return Theme.pick('#F5F7FA', '#151B26');
+    return Theme.pick('#E6FFFFFF', '#E6000000');
   }
 
   static get textSecondary(): string {
-    return Theme.pick('#B4BDCC', '#4A5568');
+    return Theme.pick('#99FFFFFF', '#99000000');
   }
 
   static get textMuted(): string {
-    return Theme.pick('#7D8798', '#7C8798');
+    return Theme.pick('#66FFFFFF', '#66000000');
   }
 
   static get danger(): string {
@@ -76,13 +100,13 @@ export class Theme {
     return Theme.pick('#5BE49B', '#1F9D63');
   }
 
-  /** Bottom dock glass background and active-tab highlight. */
+  /** Legacy dock tokens (dock now uses backgroundBlurStyle + accent slider). */
   static get dock(): string {
-    return Theme.pick('#22FFFFFF', '#E8FFFFFF');
+    return '#00000000';
   }
 
   static get dockActive(): string {
-    return Theme.pick('#225B8DEF', '#262F6FED');
+    return Theme.accent;
   }
 
   /** Modal scrim and panel surface (bookmark editor, sheets). */
@@ -91,17 +115,17 @@ export class Theme {
   }
 
   static get panel(): string {
-    return Theme.pick('#F5161B26', '#F7FFFFFF');
+    return Theme.bgCard;
   }
 
   /** Solid placeholder behind covers while loading. */
   static get placeholder(): string {
-    return Theme.pick('#1A2233', '#DCE4F0');
+    return Theme.bgElevated;
   }
 
   /** Long-form reading surface (novel reader). */
   static get readerBg(): string {
-    return Theme.pick('#10141D', '#F7F9FC');
+    return Theme.pick('#000000', '#F7F8FA');
   }
 }
 
@@ -111,11 +135,8 @@ export struct GlassBackground {
     Column()
       .width('100%')
       .height('100%')
-      .linearGradient({
-        angle: 160,
-        colors: [[Theme.bgTop, 0.0], [Theme.bgBottom, 1.0]],
-      })
-      // Extend the gradient drawing into the system status bar / gesture-navigation areas
+      .backgroundColor(Theme.bgPrimary)
+      // Extend the page background into the system status bar / gesture-navigation areas
       // (immersive layout); layout of interactive content stays inside the safe area.
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
@@ -222,7 +243,7 @@ export struct IllustCard {
               .fontColor(Color.White)
               .backgroundColor('#CCFF5C7A')
               .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-              .borderRadius(Radius.badge)
+              .borderRadius(Radius.capsule)
           }
           if (this.illust.pageLabel !== null) {
             Text(this.illust.pageLabel)
@@ -230,7 +251,7 @@ export struct IllustCard {
               .fontColor(Color.White)
               .backgroundColor('#99000000')
               .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-              .borderRadius(Radius.badge)
+              .borderRadius(Radius.capsule)
           }
           if (this.illust.aiType === 2) {
             Text('AI')
@@ -238,7 +259,7 @@ export struct IllustCard {
               .fontColor(Color.White)
               .backgroundColor('#99B07CFF')
               .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-              .borderRadius(Radius.badge)
+              .borderRadius(Radius.capsule)
           }
         }
         .padding(6)
@@ -279,7 +300,6 @@ export struct IllustCard {
     .width('100%')
     .backgroundColor(Theme.glass)
     .borderRadius(Radius.medium)
-    .border({ width: 1, color: Theme.glassBorder })
     .clip(true)
     .onClick(() => {
       this.onTap(this.illust);

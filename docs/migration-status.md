@@ -1,6 +1,6 @@
 # 迁移状态与阶段记录
 
-- 最近更新：2026-12-21（第七轮：全局圆角 Token 统一 + 底部黑边（Window Navigation Area）修复 + `NATIVE_CAPABILITY_AUDIT.md` 原生能力审计、`CHANGELOG_AGENT.md`；详见 `docs/radius-and-window-fix.md`）
+- 最近更新：2026-12-21（第八轮：纯血 HarmonyOS NEXT 风格重构——新色板去描边、4 档圆角 Token、我的/设置原生 Grouped List、设置页 Navigation+NavDestination、毛玻璃可滑动 Dock+震动、`bottomIndicatorHeight` 与列表 Spring/contentEndOffset；详见 `docs/harmonyos-next-style-refactor.md`）
 - 上游基线：`Rinrroy/Pexiov` `2f335c9`（v1.6.119）
 - 当前分支：`harmony`
 

@@ -1,6 +1,6 @@
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { window } from '@kit.ArkUI';
+import { display, window } from '@kit.ArkUI';
 import { AppState } from '../common/AppState';
 
 const DOMAIN = 0x0000;
@@ -30,6 +30,7 @@ export default class EntryAbility extends UIAbility {
       mainWindow.setWindowLayoutFullScreen(true).catch((err: Error) => {
         hilog.warn(DOMAIN, 'testTag', 'Failed to set full screen layout: %{public}s', JSON.stringify(err));
       });
+      this.trackBottomIndicator(mainWindow);
     } catch (err) {
       hilog.error(DOMAIN, 'testTag', 'Failed to get main window. Cause: %{public}s', JSON.stringify(err));
     }
@@ -61,5 +62,26 @@ export default class EntryAbility extends UIAbility {
   onConfigurationUpdate(newConfig: Configuration): void {
     // Re-resolve the theme when the app follows the system color mode.
     AppState.get().refreshSystemTheme();
+  }
+
+  /** Publishes the gesture-navigation-indicator height (vp) to AppStorage for the floating Dock. */
+  private trackBottomIndicator(win: window.Window): void {
+    try {
+      const density = display.getDefaultDisplaySync().densityPixels;
+      const toVp = (px: number): number => {
+        return density > 0 ? Math.round(px / density) : px;
+      };
+      const update = (px: number): void => {
+        AppStorage.setOrCreate('bottomIndicatorHeight', toVp(px));
+      };
+      update(win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR).bottomRect.height);
+      win.on('avoidAreaChange', (options: window.AvoidAreaOptions) => {
+        if (options.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
+          update(options.area.bottomRect.height);
+        }
+      });
+    } catch (err) {
+      hilog.warn(DOMAIN, 'testTag', 'Failed to track navigation indicator: %{public}s', JSON.stringify(err));
+    }
   }
 }

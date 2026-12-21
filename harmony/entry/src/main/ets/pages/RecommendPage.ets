@@ -10,6 +10,7 @@ import { Icon, ICON_REFRESH } from '../components/Icon';
 /** 首页推荐（对应上游推荐页：登录后按账号口味推荐，支持游标翻页）。 */
 @Component
 export struct RecommendPage {
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   onOpen: (route: Route) => void = () => {
   };
   @State items: Illust[] = [];
@@ -174,10 +175,11 @@ export struct RecommendPage {
                   .margin({ top: 4, bottom: 8 })
               }
             }
-            .padding({ left: 16, right: 16, bottom: 16 })
+            .padding({ left: 16, right: 16, bottom: 80 + this.bottomIndicatorHeight })
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
         }
       }
       .width('100%')

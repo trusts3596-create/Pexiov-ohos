@@ -1,19 +1,22 @@
 /**
- * Global corner-radius tokens — the single source of truth for every rounded surface.
- *
- * Semantic scale (do not hardcode numeric radii in pages; pick the token by component role):
- * - capsule : Dock shell + active tab highlight, Search bar, category/filter/action chips, pill buttons
- * - large   : dialogs, modal panels, bottom-sheet-like containers
- * - medium  : content cards, list rows, panels, menu rows, large covers
- * - small   : compact inner elements — inputs, thumbnails, small in-card blocks
- * - circle  : round avatars and circular icon buttons (component width === height)
- * - badge   : tiny rating / page-count / AI badges on cover corners
+ * Global corner-radius tokens — pure HarmonyOS NEXT scale:
+ * 24 (dock shell / large profile card, or full capsule) · 20 (ListItemGroup container;
+ * dock slider = 24 − 4 inner padding, concentric rule) · 16 (image cards / inputs / popups)
+ * · 12 (nested inputs inside a group / small thumbnails) — plus the two semantic shapes:
+ * capsule (chips, switches, pill buttons) and circle (avatars / round icon buttons).
+ * Never hardcode numeric radii in pages.
  */
 export class Radius {
-  static readonly capsule: number = 999;
+  /** 24vp — floating Dock shell, large user profile card (or full capsule). */
   static readonly large: number = 24;
+  /** 20vp — ListItemGroup container shell; Dock slider (24 − 4 padding). */
+  static readonly group: number = 20;
+  /** 16vp — image cards, inputs, popups / dialogs. */
   static readonly medium: number = 16;
+  /** 12vp — nested inputs inside a group card, small thumbnails. */
   static readonly small: number = 12;
+  /** Full pill: switches, filter chips, capsule buttons, cover badges. */
+  static readonly capsule: number = 999;
+  /** Circle: round avatars and circular icon buttons (width === height). */
   static readonly circle: number = 999;
-  static readonly badge: number = 8;
 }

@@ -2,6 +2,16 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-21（第八轮）— 纯血 HarmonyOS NEXT 风格重构
+- 色板：`Theme` 去灰去描边（bgPrimary `#000000`、bgCard `#1A1A1D`、bgElevated `#262629`、divider `#1AFFFFFF`、accent `#0A59F7`、文字 `#E6/99/66FFFFFF`；glassBorder 透明全局停用 1px 描边；`GlassBackground` 纯黑 + expandSafeArea）。
+- 圆角：`Radius` 改为 24/20/16/12 + capsule/circle（HiddenRadius 同步）；63+ 处引用已用 Token。
+- 原生 Grouped List：`ProfilePage` 重写（24vp 资料卡、下载+设置同组 20vp、浏览历史整组平铺 + 0.5vp 缩进分割线）；`SettingsPage` 重写为 ListItemGroup（内容过滤/外观/屏蔽/下载/AI/隐藏媒体/关于）并由 `Navigation + NavDestination` 承载（系统标题栏/返回按钮，AI 输入框 12vp `#262629` 无描边）。
+- Index：路由栈迁移到 ArkUI 原生 `Navigation(this.navStack)` + `NavDestination`（mirror routes + onPop 同步）；Dock 改为 `backgroundBlurStyle(COMPONENT_THICK)` 毛玻璃浮动栏 + `Stack` 分离的 `#0A59F7` 高亮滑块 + `PanGesture` 拖动/`curves.springMotion()` 吸附 + `vibrator.startVibration` 轻震（新增 VIBRATE 权限）；底部间距 `Math.max(bottomIndicatorHeight-8,12)`。
+- EntryAbility：全屏布局 + `TYPE_NAVIGATION_INDICATOR` 高度写入 `AppStorage('bottomIndicatorHeight')` + `avoidAreaChange` 更新。
+- 搜索页：Search 44/胶囊/`#1A1A1D` 无边框；分类 chip 无边框（选中 `#0A59F7`）；标签卡 16vp + `#99000000` 蒙层；大标题 30fp。
+- 列表：推荐/排行/星标/搜索/详情/画师/小说/下载/我的/设置 全部补 `edgeEffect(Spring)` 与底部偏移（一级 `80+indicator`，二级 `indicator+24`）。
+- 构建成功；HAP `490cc6fa…`；文档 `docs/harmonyos-next-style-refactor.md`；截图 `37`–`38`。
+
 ## 2026-12-21（第七轮）— 圆角规范统一 + 底部黑边修复 + 原生能力审计
 - 新增 `common/Radius.ets`（capsule/large/medium/small/circle/badge）与隐藏媒体 `HiddenRadius`；全工程 **63 处** `borderRadius` 硬编码全部替换为语义 Token（entry 12 文件 + hidden-media 4 文件）。
 - 修复窗口底部黑边：`EntryAbility` 启用 `setWindowLayoutFullScreen(true)`；`GlassBackground` `expandSafeArea(SYSTEM, TOP|BOTTOM)`；`Index` 以 `getWindowAvoidArea(TYPE_SYSTEM/TYPE_NAVIGATION_INDICATOR)` + `avoidAreaChange` 动态计算 `topInset/bottomInset` 并仅对内容容器统一 padding；`applySystemBarStyle` 按主题设置系统栏前景/背景色（`themeTick` 驱动）。

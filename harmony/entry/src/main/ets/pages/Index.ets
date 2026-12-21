@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
+import { curves, KeyboardAvoidMode, window } from '@kit.ArkUI';
+import { vibrator } from '@kit.SensorServiceKit';
 import { Radius } from '../common/Radius';
-import { KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { AppState } from '../common/AppState';
 import { NavManager, routeIdentity } from '../common/NavManager';
 import {
@@ -58,23 +59,27 @@ const TABS: TabItem[] = [
 ];
 
 const TAB_SEARCH: number = 2;
+const DOCK_HEIGHT: number = 60;
+const DOCK_SLIDER_INSET: number = 4;
 
 /**
  * Pexiov HarmonyOS root page (ArkUI).
  *
  * Navigation model:
- * - Five dock tabs are kept mounted (lazy on first visit) in a visibility stack so list scroll
- *   positions and results survive page pushes and tab switches.
- * - Pushed routes (detail / viewer / actor / novel / settings / login / downloads / hidden) are
- *   also kept mounted in a ForEach stack; only the top route is visible.
- * - System back (gesture / key) is handled in onBackPress with the priority:
- *   overlay -> keyboard -> top page interceptor (search editing/results, hidden sub-pages) ->
- *   route stack pop -> tab history -> return false so the system moves the task to background.
+ * - Root content: five dock tabs kept mounted (lazy on first visit) in a visibility stack so
+ *   tab state survives page pushes and tab switches; a floating frosted-glass Dock sits above
+ *   the gesture indicator (bottom spacing = max(indicatorHeight - 8, 12)).
+ * - Secondary pages are real `NavDestination`s pushed onto an ArkUI `NavPathStack` through the
+ *   native `Navigation` component (native back gesture / transitions); the `routes` array mirrors
+ *   the stack for back-priority logic and is kept in sync by the push `onPop` callback.
+ * - System back priority: overlay -> keyboard -> NavDestination (hidden sub-pages, route
+ *   interceptors) -> search editing/results -> tab visit history -> system background.
  */
 @Entry
 @Component
 struct Index {
   @StorageProp('themeTick') @Watch('onThemeTick') themeTick: number = 0;
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @State ready: boolean = false;
   @State initError: string = '';
   @State tab: number = 0;
@@ -83,16 +88,21 @@ struct Index {
   @State visibleTick: number = 0;
   @State keyboardShown: boolean = false;
   @State searchEditing: boolean = false;
-  // Safe-area insets (vp) derived from the system AvoidArea while in immersive full-screen layout.
+  // Status-bar inset (vp) while in immersive full-screen layout.
   @State topInset: number = 0;
-  @State bottomInset: number = 0;
+  // Floating dock slider state.
+  @State dockWidth: number = 0;
+  @State dockTabWidth: number = 0;
+  @State sliderX: number = 0;
+  @State dragHover: number = -1;
+  private dragging: boolean = false;
+  private dragStartX: number = 0;
   private topInsetPx: number = 0;
-  private bottomSysPx: number = 0;
-  private bottomIndPx: number = 0;
   private tabHistory: number[] = [];
   private hiddenBackHandler: (() => boolean) | undefined = undefined;
   private context: common.UIAbilityContext | undefined = undefined;
   private mainWindow: window.Window | undefined = undefined;
+  private navStack: NavPathStack = new NavPathStack();
 
   async aboutToAppear(): Promise<void> {
     try {
@@ -104,7 +114,8 @@ struct Index {
       this.setupKeyboardObserver();
       await AppState.get().init(this.context);
       AppState.get().applyTheme();
-      await DownloadManager.init(this.context);      await HiddenMediaStore.get().init(this.context);
+      await DownloadManager.init(this.context);
+      await HiddenMediaStore.get().init(this.context);
       await AuthService.init();
       // Resume waiting download tasks persisted from a previous run.
       DownloadManager.run();
@@ -125,7 +136,7 @@ struct Index {
     }
   }
 
-  /** Keep system bar foreground (status icons / gesture indicator) and window background in sync with the theme. */
+  /** Keep system bar foreground and window background in sync with the theme. */
   onThemeTick(): void {
     this.applySystemBarStyle();
   }
@@ -134,7 +145,7 @@ struct Index {
     if (this.mainWindow === undefined) {
       return;
     }
-    const content = Theme.isLight() ? '#FF151B26' : '#FFFFFFFF';
+    const content = Theme.isLight() ? '#E6000000' : '#E6FFFFFF';
     try {
       await this.mainWindow.setWindowSystemBarProperties({
         statusBarColor: '#00000000',
@@ -145,30 +156,9 @@ struct Index {
     } catch (e) {
     }
     try {
-      this.mainWindow.setWindowBackgroundColor(Theme.bgBottom);
+      this.mainWindow.setWindowBackgroundColor(Theme.bgPrimary);
     } catch (e) {
     }
-  }
-
-  private recomputeInsets(): void {
-    const ui = this.getUIContext();
-    this.topInset = ui.px2vp(this.topInsetPx);
-    this.bottomInset = ui.px2vp(Math.max(this.bottomSysPx, this.bottomIndPx));
-  }
-
-  private readAvoidAreas(win: window.Window): void {
-    try {
-      const sys = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
-      this.topInsetPx = sys.topRect.height;
-      this.bottomSysPx = sys.bottomRect.height;
-    } catch (e) {
-    }
-    try {
-      const ind = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
-      this.bottomIndPx = ind.bottomRect.height;
-    } catch (e) {
-    }
-    this.recomputeInsets();
   }
 
   private setupKeyboardObserver(): void {
@@ -179,7 +169,12 @@ struct Index {
       window.getLastWindow(this.context).then((win: window.Window) => {
         this.mainWindow = win;
         this.applySystemBarStyle();
-        this.readAvoidAreas(win);
+        try {
+          const sys = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+          this.topInsetPx = sys.topRect.height;
+          this.topInset = this.getUIContext().px2vp(this.topInsetPx);
+        } catch (e) {
+        }
         try {
           const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_KEYBOARD);
           const shown = area.bottomRect.height > 0;
@@ -195,11 +190,7 @@ struct Index {
               this.keyboardShown = shown;
             } else if (options.type === window.AvoidAreaType.TYPE_SYSTEM) {
               this.topInsetPx = options.area.topRect.height;
-              this.bottomSysPx = options.area.bottomRect.height;
-              this.recomputeInsets();
-            } else if (options.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
-              this.bottomIndPx = options.area.bottomRect.height;
-              this.recomputeInsets();
+              this.topInset = this.getUIContext().px2vp(this.topInsetPx);
             }
           });
         } catch (e) {
@@ -210,8 +201,13 @@ struct Index {
     }
   }
 
+  // ---------- tab switching / dock slider ----------
+
   private switchTab(id: number): void {
     if (id === this.tab) {
+      return;
+    }
+    if (id < 0 || id >= TABS.length) {
       return;
     }
     const hist = this.tabHistory.filter((t: number) => t !== id);
@@ -224,6 +220,109 @@ struct Index {
     this.visibleTick++;
   }
 
+  private highlightTab(): number {
+    return this.dragHover >= 0 ? this.dragHover : this.tab;
+  }
+
+  private hapticLight(): void {
+    try {
+      vibrator.startVibration({ type: 'time', duration: 12 }, { id: 0, usage: 'touch' }).catch((err: Error) => {
+      });
+    } catch (e) {
+    }
+  }
+
+  private animateSliderTo(id: number): void {
+    if (this.dockTabWidth <= 0) {
+      return;
+    }
+    const targetX = id * this.dockTabWidth;
+    this.getUIContext().animateTo({
+      duration: 320,
+      curve: curves.springMotion(0.32, 0.9),
+    }, () => {
+      this.sliderX = targetX;
+    });
+  }
+
+  private onDockTap(id: number): void {
+    if (id === this.tab) {
+      return;
+    }
+    this.hapticLight();
+    this.dragging = false;
+    this.dragHover = -1;
+    this.animateSliderTo(id);
+    this.switchTab(id);
+  }
+
+  private onDockAreaChange(width: number): void {
+    if (width <= 0) {
+      return;
+    }
+    if (Math.abs(width - this.dockWidth) > 0.5) {
+      this.dockWidth = width;
+      this.dockTabWidth = width / TABS.length;
+      if (!this.dragging) {
+        this.sliderX = this.tab * this.dockTabWidth;
+      }
+    }
+  }
+
+  private onDockPanStart(): void {
+    if (this.dockTabWidth <= 0) {
+      return;
+    }
+    this.dragging = true;
+    this.dragStartX = this.tab * this.dockTabWidth;
+    this.dragHover = this.tab;
+  }
+
+  private onDockPanUpdate(offsetX: number): void {
+    if (this.dockTabWidth <= 0) {
+      return;
+    }
+    const maxX = this.dockTabWidth * (TABS.length - 1);
+    let x = this.dragStartX + offsetX;
+    if (x < 0) {
+      x = 0;
+    }
+    if (x > maxX) {
+      x = maxX;
+    }
+    this.sliderX = x;
+    const hover = Math.round(x / this.dockTabWidth);
+    if (hover !== this.dragHover) {
+      this.dragHover = hover;
+      this.hapticLight();
+    }
+  }
+
+  private onDockPanEnd(): void {
+    if (!this.dragging) {
+      return;
+    }
+    const target = this.dragHover >= 0 ? this.dragHover : this.tab;
+    this.dragging = false;
+    this.dragHover = -1;
+    if (this.dockTabWidth <= 0) {
+      return;
+    }
+    const targetX = target * this.dockTabWidth;
+    this.getUIContext().animateTo({
+      duration: 360,
+      curve: curves.springMotion(0.32, 0.9),
+    }, () => {
+      this.sliderX = targetX;
+    });
+    if (target !== this.tab) {
+      this.switchTab(target);
+    }
+    this.hapticLight();
+  }
+
+  // ---------- navigation (ArkUI Navigation + NavPathStack) ----------
+
   private open(route: Route): void {
     if (this.routes.length > 0) {
       const top = this.routes[this.routes.length - 1];
@@ -232,15 +331,29 @@ struct Index {
       }
     }
     this.routes = this.routes.concat([route]);
+    this.navStack.pushPathByName(route.name, route, (info: PopInfo) => {
+      this.onRoutePopped();
+    });
+  }
+
+  private onRoutePopped(): void {
+    if (this.routes.length === 0) {
+      return;
+    }
+    this.routes = this.routes.slice(0, this.routes.length - 1);
+    if (this.routes.length === 0) {
+      this.visibleTick++;
+    }
   }
 
   private popRoute(): boolean {
     if (this.routes.length === 0) {
       return false;
     }
-    this.routes = this.routes.slice(0, this.routes.length - 1);
-    if (this.routes.length === 0) {
-      this.visibleTick++;
+    if (this.navStack.size() > 0) {
+      this.navStack.pop();
+    } else {
+      this.onRoutePopped();
     }
     return true;
   }
@@ -249,7 +362,7 @@ struct Index {
     this.popRoute();
   }
 
-  /** System back (gesture / button) handler for the only entry page. */
+  /** System back (gesture / key) handler for the root entry page. */
   onBackPress(): boolean {
     if (!this.ready) {
       return true;
@@ -266,7 +379,7 @@ struct Index {
       }
       return true;
     }
-    // 3. Pushed secondary pages: internal back handler (hidden media sub-pages), route interceptor, then pop.
+    // 3. Secondary pages: hidden-media sub-pages, route interceptors, then pop.
     if (this.routes.length > 0) {
       const top = this.routes[this.routes.length - 1];
       if (top.name === ROUTE_HIDDEN && this.hiddenBackHandler !== undefined) {
@@ -295,6 +408,7 @@ struct Index {
       this.tabHistory = this.tabHistory.slice(0, this.tabHistory.length - 1);
       this.tab = prev;
       this.visibleTick++;
+      this.animateSliderTo(prev);
       return true;
     }
     // 6. Root page: let the system handle it (moves the task to background).
@@ -303,6 +417,47 @@ struct Index {
 
   private activeTickFor(tabId: number): number {
     return this.tab === tabId && this.routes.length === 0 ? this.visibleTick : 0;
+  }
+
+  private routeOf(param: object): Route {
+    return param as Route;
+  }
+
+  @Builder
+  destinationBuilder(name: string, param: object) {
+    NavDestination() {
+      Column() {
+        this.routeView(this.routeOf(param))
+      }
+      .width('100%')
+      .height('100%')
+    }
+    .hideTitleBar(name !== ROUTE_SETTINGS)
+    .title(name === ROUTE_SETTINGS ? '设置' : '')
+    .backgroundColor(Theme.bgPrimary)
+    .onBackPressed(() => {
+      if (NavManager.closeTopOverlay()) {
+        return true;
+      }
+      if (NavManager.isKeyboardVisible()) {
+        NavManager.hideKeyboard();
+        return true;
+      }
+      if (name === ROUTE_HIDDEN && this.hiddenBackHandler !== undefined) {
+        let handled = false;
+        try {
+          handled = this.hiddenBackHandler();
+        } catch (e) {
+        }
+        if (handled) {
+          return true;
+        }
+      }
+      if (NavManager.runInterceptor('route:' + routeIdentity(this.routeOf(param)))) {
+        return true;
+      }
+      return false;
+    })
   }
 
   @Builder
@@ -379,7 +534,7 @@ struct Index {
       .width('100%')
       .height('100%')
       .justifyContent(FlexAlign.Center)
-      .backgroundColor(Theme.bgTop)
+      .backgroundColor(Theme.bgPrimary)
     }
   }
 
@@ -457,6 +612,70 @@ struct Index {
     .height('100%')
   }
 
+  /** Floating frosted-glass dock: pan-draggable slider + spring snap + haptic ticks. */
+  @Builder
+  dockBar() {
+    Stack({ alignContent: Alignment.Start }) {
+      Row()
+        .width(Math.max(this.dockTabWidth - DOCK_SLIDER_INSET * 2, 0))
+        .height(DOCK_HEIGHT - 12)
+        .borderRadius(Radius.group)
+        .backgroundColor(Theme.accent)
+        .translate({ x: this.sliderX + DOCK_SLIDER_INSET })
+        .margin({ top: 6 })
+      Row() {
+        ForEach(TABS, (item: TabItem) => {
+          Column({ space: 3 }) {
+            Icon({
+              name: this.highlightTab() === item.id ? item.iconSelected : item.icon,
+              iconSize: 21,
+              color: this.highlightTab() === item.id ? '#FFFFFFFF' : Theme.textSecondary,
+            })
+            Text(item.label)
+              .fontSize(10)
+              .fontWeight(this.highlightTab() === item.id ? FontWeight.Medium : FontWeight.Regular)
+              .fontColor(this.highlightTab() === item.id ? '#FFFFFFFF' : Theme.textSecondary)
+          }
+          .layoutWeight(1)
+          .height(DOCK_HEIGHT)
+          .justifyContent(FlexAlign.Center)
+          .onClick(() => {
+            this.onDockTap(item.id);
+          })
+        }, (item: TabItem) => '' + item.id)
+      }
+      .width('100%')
+      .height(DOCK_HEIGHT)
+      .onAreaChange((oldValue: Area, newValue: Area) => {
+        this.onDockAreaChange(Number(newValue.width));
+      })
+      .gesture(
+        PanGesture({ direction: PanDirection.Horizontal, distance: 2 })
+          .onActionStart(() => {
+            this.onDockPanStart();
+          })
+          .onActionUpdate((event: GestureEvent) => {
+            this.onDockPanUpdate(event.offsetX);
+          })
+          .onActionEnd(() => {
+            this.onDockPanEnd();
+          })
+          .onActionCancel(() => {
+            this.onDockPanEnd();
+          }),
+      )
+    }
+    .width('94%')
+    .height(DOCK_HEIGHT)
+    .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
+    .borderRadius(Radius.large)
+    .backgroundBlurStyle(BlurStyle.COMPONENT_THICK)
+    .border({ width: 0.5, color: Theme.isLight() ? '#33000000' : '#40FFFFFF' })
+    .clip(true)
+    .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
+      .animation({ duration: 180, curve: Curve.EaseOut }))
+  }
+
   build() {
     Stack() {
       ForEach([this.themeTick], (tick: number) => {
@@ -471,74 +690,39 @@ struct Index {
             .height('100%')
             .justifyContent(FlexAlign.Center)
           } else {
-            Stack() {
-              // Base shell: kept mounted so tab pages keep their list state and scroll position.
-              Column() {
-                if (this.initError.length > 0) {
-                  Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
-                }
+            Navigation(this.navStack) {
+              Stack({ alignContent: Alignment.Bottom }) {
                 Column() {
-                  this.tabContent()
-                }
-                .layoutWeight(1)
-                .width('100%')
-
-                // Liquid glass bottom dock. Hidden while the search box is being edited or the soft
-                // keyboard is up, so it is never squeezed, covered, or floating above the keyboard.
-                if (!this.searchEditing && !this.keyboardShown) {
-                  Row() {
-                    ForEach(TABS, (item: TabItem) => {
-                      Column({ space: 3 }) {
-                        Icon({
-                          name: this.tab === item.id ? item.iconSelected : item.icon,
-                          iconSize: 21,
-                          color: this.tab === item.id ? Theme.accent : Theme.textMuted,
-                        })
-                        Text(item.label)
-                          .fontSize(10)
-                          .fontColor(this.tab === item.id ? Theme.accent : Theme.textMuted)
-                      }
-                      .layoutWeight(1)
-                      .padding({ top: 8, bottom: 6 })
-                      .borderRadius(Radius.capsule)
-                      .backgroundColor(this.tab === item.id ? Theme.dockActive : Color.Transparent)
-                      .onClick(() => {
-                        this.switchTab(item.id);
-                      })
-                    }, (item: TabItem) => '' + item.id)
+                  if (this.initError.length > 0) {
+                    Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
                   }
-                  .width('94%')
-                  .margin({ bottom: 8, top: 4 })
-                  .padding({ left: 6, right: 6 })
-                  .borderRadius(Radius.capsule)
-                  .backgroundColor(Theme.dock)
-                  .border({ width: 1, color: Theme.glassBorder })
-                  .backdropBlur(18)
-                  .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
-                    .animation({ duration: 180, curve: Curve.EaseOut }))
+                  Column() {
+                    this.tabContent()
+                  }
+                  .layoutWeight(1)
+                  .width('100%')
+                }
+                .width('100%')
+                .height('100%')
+
+                if (!this.searchEditing && !this.keyboardShown) {
+                  this.dockBar()
                 }
               }
               .width('100%')
               .height('100%')
-              .visibility(this.routes.length === 0 ? Visibility.Visible : Visibility.Hidden)
-
-              // Pushed pages: all kept mounted, only the top-most one is visible.
-              ForEach(this.routes, (route: Route, index: number) => {
-                Column() {
-                  this.routeView(route)
-                }
-                .width('100%')
-                .height('100%')
-                .visibility(index === this.routes.length - 1 ? Visibility.Visible : Visibility.Hidden)
-              }, (route: Route, index: number) => index + '_' + routeIdentity(route))
             }
+            .mode(NavigationMode.Stack)
+            .hideTitleBar(true)
+            .navDestination(this.destinationBuilder)
+            .backgroundColor(Theme.bgPrimary)
             .width('100%')
             .height('100%')
-            .padding({ top: this.topInset, bottom: this.bottomInset })
           }
         }
         .width('100%')
         .height('100%')
+        .padding({ top: this.topInset })
       }, (tick: number) => 'theme_' + tick)
     }
     .width('100%')

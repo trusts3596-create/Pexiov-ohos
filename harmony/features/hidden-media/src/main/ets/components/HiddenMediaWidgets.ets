@@ -11,12 +11,12 @@ export class HiddenTheme {
   static readonly danger: string = '#FF6B6B';
 }
 
-/** Global corner-radius tokens for the hidden-media HAR (same scale as main app Radius). */
+/** Global corner-radius tokens for the hidden-media HAR (mirror of main app Radius). */
 export class HiddenRadius {
-  static readonly capsule: number = 999;
   static readonly large: number = 24;
+  static readonly group: number = 20;
   static readonly medium: number = 16;
   static readonly small: number = 12;
+  static readonly capsule: number = 999;
   static readonly circle: number = 999;
-  static readonly badge: number = 8;
 }

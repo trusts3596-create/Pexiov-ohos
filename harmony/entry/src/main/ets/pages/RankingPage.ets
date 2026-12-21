@@ -30,6 +30,7 @@ const CHIPS: RankingChip[] = [
 /** 排行榜（对应上游排行页：网页排行 + 登录后的 app-api R18 排行）。 */
 @Component
 export struct RankingPage {
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   onOpen: (route: Route) => void = () => {
   };
   @State mode: string = 'daily';
@@ -132,6 +133,7 @@ export struct RankingPage {
         }
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
         .width('100%')
         .margin({ bottom: 8 })
 
@@ -173,10 +175,11 @@ export struct RankingPage {
                   this.load(false);
                 })
             }
-            .padding({ left: 16, right: 16, bottom: 16 })
+            .padding({ left: 16, right: 16, bottom: 80 + this.bottomIndicatorHeight })
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
         }
       }
       .width('100%')

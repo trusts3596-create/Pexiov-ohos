@@ -10,6 +10,7 @@ import { BackAction, Icon, ICON_DOWNLOAD } from '../components/Icon';
 /** 小说阅读页：详情加载、字号调节、段落阅读、进度保存与续读。 */
 @Component
 export struct NovelReaderPage {
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   seed: Novel = emptyNovel();
   onBack: () => void = () => {
   };
@@ -200,6 +201,8 @@ export struct NovelReaderPage {
         }
         .layoutWeight(1)
         .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
+        .contentEndOffset(this.bottomIndicatorHeight + 24)
         .onScrollIndex((start: number) => {
           this.currentIndex = start;
         })

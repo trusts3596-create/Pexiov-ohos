@@ -11,6 +11,7 @@ import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Gl
  */
 @Component
 export struct FavoritesPage {
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   onOpen: (route: Route) => void = () => {
   };
   @State favorites: Illust[] = [];
@@ -120,10 +121,11 @@ export struct FavoritesPage {
                 },
               })
             }
-            .padding({ left: 16, right: 16, bottom: 16 })
+            .padding({ left: 16, right: 16, bottom: 80 + this.bottomIndicatorHeight })
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
         }
       }
       .width('100%')

@@ -13,6 +13,7 @@ import { BackAction } from '../components/Icon';
 /** 画师主页：资料、关注/取关（需登录）、公开作品列表。 */
 @Component
 export struct ActorPage {
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   userId: number = 0;
   onOpen: (route: Route) => void = () => {
   };
@@ -174,10 +175,11 @@ export struct ActorPage {
                 })
               }
             }
-            .padding({ left: 16, right: 16, bottom: 20 })
+            .padding({ left: 16, right: 16, bottom: 24 + this.bottomIndicatorHeight })
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
         }
       }
       .width('100%')

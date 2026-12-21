@@ -7,6 +7,7 @@ import { BackAction } from '../components/Icon';
 /** 下载队列：暂停/继续、单项或批量重试、清理已完成记录（保留沙箱与相册文件）。 */
 @Component
 export struct DownloadsPage {
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   onBack: () => void = () => {
   };
   @State view: DownloadStateView = { version: 1, paused: false, pages: [], waiting: 0, savedCount: 0, failedCount: 0 };
@@ -149,6 +150,8 @@ export struct DownloadsPage {
         .width('100%')
         .padding({ left: 16, right: 16, bottom: 12 })
         .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
+        .contentEndOffset(this.bottomIndicatorHeight + 24)
       }
     }
     .width('100%')
