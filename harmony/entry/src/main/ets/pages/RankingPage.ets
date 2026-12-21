@@ -3,9 +3,10 @@ import { Radius } from '../common/Radius';
 import { Illust } from '../common/Types';
 import { Route } from '../common/Router';
 import { heroIdFor } from '../common/Hero';
+import { Haptics } from '../common/Haptics';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
-import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GlassBackground, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { Icon, ICON_REFRESH } from '../components/Icon';
@@ -112,11 +113,12 @@ export struct RankingPage {
           }
           .padding({ left: 6, top: 4, bottom: 4 })
           .onClick(() => {
+            Haptics.light();
             this.load(true);
           })
         }
         .width('100%')
-        .padding({ left: GRID_MARGIN, right: GRID_MARGIN, top: 14, bottom: 6 })
+        .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 6 })
 
         Scroll() {
           Row({ space: 8 }) {
@@ -133,7 +135,7 @@ export struct RankingPage {
                 })
             }, (chip: RankingChip) => chip.value)
           }
-          .padding({ left: GRID_MARGIN, right: GRID_MARGIN })
+          .padding({ left: gridMargin(), right: gridMargin() })
         }
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
@@ -181,7 +183,7 @@ export struct RankingPage {
                   this.load(false);
                 })
             }
-            .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: dockContentInset(this.bottomIndicatorHeight) })
+            .padding({ left: gridMargin(), right: gridMargin(), bottom: dockContentInset(this.bottomIndicatorHeight) })
             .width('100%')
           }
           .layoutWeight(1)

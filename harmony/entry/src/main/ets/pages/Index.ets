@@ -153,6 +153,24 @@ struct Index {
     }
   }
 
+  /** 横竖屏 / 折叠切换后重读系统避让区：顶栏安全区与手势条高度同步，避免白条回流。 */
+  private syncInsets(): void {
+    if (this.mainWindow === undefined) {
+      return;
+    }
+    try {
+      const sys = this.mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      this.topInsetPx = sys.topRect.height;
+      this.topInset = this.getUIContext().px2vp(this.topInsetPx);
+    } catch (e) {
+    }
+    try {
+      const nav = this.mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
+      AppStorage.setOrCreate('bottomIndicatorHeight', this.getUIContext().px2vp(nav.bottomRect.height));
+    } catch (e) {
+    }
+  }
+
   /** 折叠态变化：同步展开标记并重读手势指示条避让（窗口尺寸另由根容器 onAreaChange 同步）。 */
   private setupFoldObserver(): void {
     try {
@@ -548,7 +566,7 @@ struct Index {
     .backgroundColor(Theme.bgPrimary)
     .customTransition((operation: NavigationOperation, isEnter: boolean): Array<NavDestinationTransition> | undefined => {
       const r = this.routeOf(param);
-      if (r.name !== ROUTE_DETAIL || r.heroId.length === 0) {
+      if ((r.name !== ROUTE_DETAIL && r.name !== ROUTE_VIEWER) || r.heroId.length === 0) {
         return undefined;
       }
       if (isEnter) {
@@ -607,6 +625,7 @@ struct Index {
     } else if (route.name === ROUTE_VIEWER) {
       ViewerPage({
         illust: route.illust,
+        heroId: route.heroId,
         onBack: () => {
           this.back();
         },
@@ -868,6 +887,7 @@ struct Index {
               .onAreaChange((oldValue: Area, newValue: Area) => {
                 AppStorage.setOrCreate('windowWidthVp', Number(newValue.width));
                 AppStorage.setOrCreate('windowHeightVp', Number(newValue.height));
+                this.syncInsets();
               })
             }
             .mode(NavigationMode.Stack)

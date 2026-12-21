@@ -356,6 +356,17 @@ export struct IllustCard {
 export const GRID_MARGIN: number = 16;
 export const GRID_GAP: number = 16;
 
+/** 断点联动的页边距与网格间距：宽度 ≥840vp（横屏/折叠展开/平板）放大一档。 */
+export function gridMargin(): number {
+  const w = AppStorage.get<number>('windowWidthVp');
+  return w !== undefined && w >= 840 ? 24 : GRID_MARGIN;
+}
+
+export function gridGap(): number {
+  const w = AppStorage.get<number>('windowWidthVp');
+  return w !== undefined && w >= 840 ? 24 : GRID_GAP;
+}
+
 /** 横屏/宽屏断点列数：对齐官方 GridRow 默认断点 ["320vp","600vp","840vp"]（WindowSize 参考）。
  * sm(<600) 保持用户设置；md(600–840，折叠展开) ≥3 列；lg/xl(≥840) 高视口（平板）≥4 列，
  * 矮视口（手机横屏，高<500vp）保持 3 列保证可读性；上限 4。 */
@@ -388,6 +399,7 @@ export struct IllustGrid {
   columns: number = 2;
   /** 来源板块标识（recommend/ranking/favorites/search），用于生成带前缀的共享元素 ID。 */
   heroTab: string = '';
+  @StorageProp('windowWidthVp') windowWidthVp: number = 0;
   onTap: (illust: Illust) => void = () => {
   };
   onLongPress: (illust: Illust) => void = () => {
@@ -429,9 +441,9 @@ export struct IllustGrid {
   }
 
   build() {
-    Column({ space: GRID_GAP }) {
+    Column({ space: this.windowWidthVp >= 840 ? 24 : GRID_GAP }) {
       ForEach(this.rows(), (row: Illust[], rowIndex: number) => {
-        Row({ space: GRID_GAP }) {
+        Row({ space: this.windowWidthVp >= 840 ? 24 : GRID_GAP }) {
           ForEach(row, (item: Illust) => {
             Column() {
               IllustCard({

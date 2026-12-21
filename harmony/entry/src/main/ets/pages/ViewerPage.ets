@@ -1,28 +1,56 @@
 import { image } from '@kit.ImageKit';
+import { common } from '@kit.AbilityKit';
+import { systemShare } from '@kit.ShareKit';
 import { emptyIllust } from '../common/Defaults';
 import { Illust } from '../common/Types';
 import { ImageLoader } from '../common/ImageLoader';
 import { DownloadManager } from '../services/DownloadManager';
+import { Radius } from '../common/Radius';
+import { HeroAnchor } from '../common/Hero';
 import { Theme } from '../components/Glass';
 import { Icon, ICON_DOWNLOAD } from '../components/Icon';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
-/** 看图页：多图翻页、双指缩放、原图候选下载、漫画阅读（连续竖读 / 左右翻页）。 */
+/** 看图页：多图翻页、双指缩放、下滑退场、系统分享/下载、原图候选下载、漫画阅读。 */
 @Component
 export struct ViewerPage {
   illust: Illust = emptyIllust();
+  /** 共享元素锚点：与详情封面/来源卡片同 ID 时，退场几何回退；否则淡出降级。 */
+  heroId: string = '';
   onBack: () => void = () => {
   };
+  @StorageProp('heroExitDim') @Watch('onHeroExit') heroExitDim: number = 1;
   @State index: number = 0;
   @State pixel: image.PixelMap | undefined = undefined;
   @State loadingImage: boolean = false;
   @State imageError: string = '';
   @State zoom: number = 1.0;
   @State saving: boolean = false;
+  @State dragY: number = 0;
+  @State dragDim: number = 1;
+  @State heroDim: number = 1;
+  @State heroScale: number = 1;
   private baseScale: number = 1.0;
 
   aboutToAppear(): void {
-    this.loadPage(0);
+    // 状态恢复兜底：恢复上次页码并在越界时回落到首页。
+    const saved = AppStorage.get<number>('viewerIdx_' + this.illust.id);
+    const total = this.pageCount();
+    const start = saved !== undefined && saved >= 0 && saved < total ? saved : 0;
+    if (this.heroId.length > 0 && !HeroAnchor.isAlive(this.heroId)) {
+      this.heroDim = 0;
+      this.heroScale = 0.92;
+    }
+    this.loadPage(start);
+  }
+
+  onHeroExit(): void {
+    this.heroDim = this.heroExitDim;
+    this.heroScale = 0.92 + 0.08 * this.heroExitDim;
+  }
+
+  private geoId(): string {
+    return this.heroId.length > 0 ? this.heroId : 'viewer_solo_' + this.illust.id;
   }
 
   private pageUrl(index: number): string {
@@ -36,6 +64,7 @@ export struct ViewerPage {
 
   private async loadPage(index: number): Promise<void> {
     this.index = index;
+    AppStorage.setOrCreate('viewerIdx_' + this.illust.id, index);
     this.zoom = 1.0;
     this.pixel = undefined;
     this.imageError = '';
@@ -64,6 +93,43 @@ export struct ViewerPage {
     } finally {
       this.saving = false;
     }
+  }
+
+  /** 系统分享面板（纯文本作品链接；无法调起时给出提示，不影响其它功能）。 */
+  private async shareCurrent(): Promise<void> {
+    try {
+      const url = 'https://www.pixiv.net/artworks/' + this.illust.id;
+      const data = new systemShare.SharedData({
+        utd: 'general.plain-text',
+        content: url,
+        title: this.illust.title.length > 0 ? this.illust.title : 'Pixiv 作品',
+      });
+      const controller = new systemShare.ShareController(data);
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      await controller.show(ctx, {
+        previewMode: systemShare.SharePreviewMode.DEFAULT,
+        selectionMode: systemShare.SelectionMode.SINGLE,
+      });
+    } catch (e) {
+      safeToast(this.getUIContext(), '无法调起系统分享');
+    }
+  }
+
+  private springBack(): void {
+    this.getUIContext().animateTo({ duration: 240, curve: Curve.EaseOut }, () => {
+      this.dragY = 0;
+      this.dragDim = 1;
+    });
+  }
+
+  private finishDismiss(): void {
+    this.getUIContext().animateTo({ duration: 200, curve: Curve.EaseIn }, () => {
+      this.dragY = 700;
+      this.dragDim = 0;
+    });
+    setTimeout(() => {
+      this.onBack();
+    }, 210);
   }
 
   private pageCount(): number {
@@ -98,7 +164,17 @@ export struct ViewerPage {
             .width('100%')
             .height('100%')
             .objectFit(ImageFit.Contain)
-            .scale({ x: this.zoom, y: this.zoom })
+            .geometryTransition(this.geoId(), { follow: true })
+            .opacity(this.heroDim)
+            .scale({ x: this.zoom * this.heroScale, y: this.zoom * this.heroScale })
+            .onAppear(() => {
+              if (this.heroDim < 1) {
+                this.getUIContext().animateTo({ duration: 260, curve: Curve.EaseOut }, () => {
+                  this.heroDim = 1;
+                  this.heroScale = 1;
+                });
+              }
+            })
             .gesture(
               PinchGesture({ fingers: 2, distance: 1 })
                 .onActionStart(() => {
@@ -137,10 +213,60 @@ export struct ViewerPage {
           }
           .padding(20)
         }
+        // 分享入口悬浮在看图区右下角，不改动顶栏页码与下载入口布局。
+        Row() {
+          Text('分享')
+            .fontSize(13)
+            .fontColor(Color.White)
+            .padding({ left: 14, right: 14, top: 7, bottom: 7 })
+        }
+        .backgroundColor('#80000000')
+        .borderRadius(Radius.capsule)
+        .position({ right: 12, bottom: 12 })
+        .onClick(() => {
+          this.shareCurrent();
+        })
       }
       .layoutWeight(1)
       .width('100%')
       .backgroundColor(Color.Black)
+      .gesture(
+        PanGesture({ direction: PanDirection.Vertical, distance: 8 })
+          .onActionStart(() => {
+            if (this.zoom > 1.05) {
+              this.dragY = 0;
+              this.dragDim = 1;
+            }
+          })
+          .onActionUpdate((event: GestureEvent) => {
+            if (this.zoom > 1.05) {
+              return;
+            }
+            const dy = event.offsetY;
+            if (dy <= 0) {
+              this.dragY = 0;
+              this.dragDim = 1;
+            } else {
+              this.dragY = dy;
+              this.dragDim = Math.max(0.35, 1 - dy / 700);
+            }
+          })
+          .onActionEnd((event: GestureEvent) => {
+            if (this.zoom > 1.05) {
+              return;
+            }
+            if (this.dragY > 140 || Math.abs(event.velocityY) > 900) {
+              this.finishDismiss();
+            } else {
+              this.springBack();
+            }
+          })
+          .onActionCancel(() => {
+            if (this.zoom <= 1.05) {
+              this.springBack();
+            }
+          }),
+      )
 
       Row({ space: 12 }) {
         Button('上一页')
@@ -180,5 +306,7 @@ export struct ViewerPage {
     .width('100%')
     .height('100%')
     .backgroundColor(Theme.bgTop)
+    .translate({ y: this.dragY })
+    .opacity(this.dragDim)
   }
 }

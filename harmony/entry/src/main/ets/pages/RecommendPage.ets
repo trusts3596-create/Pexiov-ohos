@@ -3,9 +3,10 @@ import { Radius } from '../common/Radius';
 import { Illust } from '../common/Types';
 import { Route, ROUTE_LOGIN } from '../common/Router';
 import { heroIdFor } from '../common/Hero';
+import { Haptics } from '../common/Haptics';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
-import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GlassBackground, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { Icon, ICON_REFRESH } from '../components/Icon';
@@ -106,12 +107,13 @@ export struct RecommendPage {
             }
             .padding({ left: 6, top: 4, bottom: 4 })
             .onClick(() => {
+              Haptics.light();
               this.reload();
             })
           }
         }
         .width('100%')
-        .padding({ left: GRID_MARGIN, right: GRID_MARGIN, top: 14, bottom: 8 })
+        .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 8 })
 
         if (!this.loggedIn) {
           Column({ space: 12 }) {
@@ -180,7 +182,7 @@ export struct RecommendPage {
                   .margin({ top: 4, bottom: 8 })
               }
             }
-            .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: dockContentInset(this.bottomIndicatorHeight) })
+            .padding({ left: gridMargin(), right: gridMargin(), bottom: dockContentInset(this.bottomIndicatorHeight) })
             .width('100%')
           }
           .layoutWeight(1)

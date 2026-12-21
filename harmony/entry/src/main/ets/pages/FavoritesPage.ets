@@ -4,7 +4,7 @@ import { Route } from '../common/Router';
 import { heroIdFor } from '../common/Hero';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
-import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GlassBackground, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
@@ -101,13 +101,13 @@ export struct FavoritesPage {
           }
         }
         .width('100%')
-        .padding({ left: GRID_MARGIN, right: GRID_MARGIN, top: 14, bottom: 4 })
+        .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 4 })
 
         Text('本地星标（长按卡片可移除）· 共 ' + this.favorites.length + ' 条')
           .fontSize(12)
           .fontColor(Theme.textMuted)
           .width('100%')
-          .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: 8 })
+          .padding({ left: gridMargin(), right: gridMargin(), bottom: 8 })
 
         if (this.favorites.length === 0) {
           StatusHint({ text: '还没有星标作品。\n在作品详情点「收藏」即可加入本地星标。', loading: false })
@@ -126,7 +126,7 @@ export struct FavoritesPage {
                 },
               })
             }
-            .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: dockContentInset(this.bottomIndicatorHeight) })
+            .padding({ left: gridMargin(), right: gridMargin(), bottom: dockContentInset(this.bottomIndicatorHeight) })
             .width('100%')
           }
           .layoutWeight(1)

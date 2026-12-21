@@ -6,6 +6,7 @@ import { NavManager } from '../common/NavManager';
 import { Illust } from '../common/Types';
 import { Route, ROUTE_ACTOR, ROUTE_VIEWER } from '../common/Router';
 import { HeroAnchor } from '../common/Hero';
+import { Haptics } from '../common/Haptics';
 import { PixivService, BookmarkTagState } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { DownloadManager } from '../services/DownloadManager';
@@ -56,9 +57,13 @@ export struct DetailPage {
     this.illust = this.seed;
     this.favorite = AppState.get().isFavorite(this.seed.id);
     // 源封面已被回收时，进入改用淡入 + 轻微放大兜底。
-    if (this.heroId.length > 0 && !HeroAnchor.isAlive(this.heroId)) {
-      this.heroDim = 0;
-      this.heroScale = 0.92;
+    if (this.heroId.length > 0) {
+      const anchored = HeroAnchor.isAlive(this.heroId);
+      HeroAnchor.enter(this.geoId());
+      if (!anchored) {
+        this.heroDim = 0;
+        this.heroScale = 0.92;
+      }
     }
     this.loadCover(this.seed);
     this.load();
@@ -66,6 +71,9 @@ export struct DetailPage {
   }
 
   aboutToDisappear(): void {
+    if (this.heroId.length > 0) {
+      HeroAnchor.leave(this.geoId());
+    }
     NavManager.unregisterOverlayIf('bookmark-editor', this.overlayCloser);
   }
 
@@ -138,6 +146,7 @@ export struct DetailPage {
   }
 
   private async toggleFavorite(): Promise<void> {
+    Haptics.light();
     const next = await AppState.get().toggleLocalFavorite(this.illust);
     this.favorite = next;
     safeToast(this.getUIContext(), next ? '已加入本地星标' : '已移除本地星标');
@@ -515,7 +524,7 @@ export struct DetailPage {
                 .objectFit(ImageFit.Contain)
                 .borderRadius(Radius.medium)
                 .onClick(() => {
-                  this.onOpen(new Route(ROUTE_VIEWER, this.illust));
+                  this.onOpen(new Route(ROUTE_VIEWER, this.illust, undefined, undefined, undefined, this.heroId));
                 })
             } else {
               Column() {
@@ -627,7 +636,7 @@ export struct DetailPage {
               .layoutWeight(1)
               .backgroundColor(Theme.accentStrong)
               .onClick(() => {
-                this.onOpen(new Route(ROUTE_VIEWER, this.illust));
+                this.onOpen(new Route(ROUTE_VIEWER, this.illust, undefined, undefined, undefined, this.heroId));
               })
             Button() {
               Row({ space: 4 }) {
