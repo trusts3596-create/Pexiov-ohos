@@ -2,6 +2,7 @@ import { AppState } from '../common/AppState';
 import { Illust } from '../common/Types';
 import { Route } from '../common/Router';
 import { heroIdFor } from '../common/Hero';
+import { Haptics } from '../common/Haptics';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
@@ -72,6 +73,7 @@ export struct FavoritesPage {
         value: '移除',
         fontColor: Theme.danger,
         action: async () => {
+          Haptics.light();
           await AppState.get().removeFavorite(illust.id);
           this.reload();
         },

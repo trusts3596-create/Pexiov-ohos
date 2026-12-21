@@ -1,12 +1,15 @@
 import { image } from '@kit.ImageKit';
 import { common } from '@kit.AbilityKit';
 import { systemShare } from '@kit.ShareKit';
+import { fileIo as fs, fileUri } from '@kit.CoreFileKit';
 import { emptyIllust } from '../common/Defaults';
 import { Illust } from '../common/Types';
 import { ImageLoader } from '../common/ImageLoader';
 import { DownloadManager } from '../services/DownloadManager';
 import { Radius } from '../common/Radius';
 import { HeroAnchor } from '../common/Hero';
+import { Prefs } from '../common/Prefs';
+import { Haptics } from '../common/Haptics';
 import { Theme } from '../components/Glass';
 import { Icon, ICON_DOWNLOAD } from '../components/Icon';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
@@ -33,13 +36,26 @@ export struct ViewerPage {
   private baseScale: number = 1.0;
 
   aboutToAppear(): void {
-    // 状态恢复兜底：恢复上次页码并在越界时回落到首页。
-    const saved = AppStorage.get<number>('viewerIdx_' + this.illust.id);
-    const total = this.pageCount();
-    const start = saved !== undefined && saved >= 0 && saved < total ? saved : 0;
     if (this.heroId.length > 0 && !HeroAnchor.isAlive(this.heroId)) {
       this.heroDim = 0;
       this.heroScale = 0.92;
+    }
+    this.restoreAndLoad();
+  }
+
+  /** 状态恢复兜底：内存 → 持久化 Prefs → 首页，页码越界自动回落。 */
+  private async restoreAndLoad(): Promise<void> {
+    const total = this.pageCount();
+    let start = 0;
+    const mem = AppStorage.get<number>('viewerIdx_' + this.illust.id);
+    if (mem !== undefined && mem >= 0 && mem < total) {
+      start = Math.floor(mem);
+    } else {
+      const raw = await Prefs.getString('viewer_idx_' + this.illust.id, '');
+      const n = raw.length > 0 ? Number(raw) : -1;
+      if (n >= 0 && n < total) {
+        start = Math.floor(n);
+      }
     }
     this.loadPage(start);
   }
@@ -65,6 +81,7 @@ export struct ViewerPage {
   private async loadPage(index: number): Promise<void> {
     this.index = index;
     AppStorage.setOrCreate('viewerIdx_' + this.illust.id, index);
+    Prefs.putString('viewer_idx_' + this.illust.id, '' + index);
     this.zoom = 1.0;
     this.pixel = undefined;
     this.imageError = '';
@@ -86,6 +103,7 @@ export struct ViewerPage {
     if (this.saving) {
       return;
     }
+    Haptics.light();
     this.saving = true;
     try {
       const added = await DownloadManager.enqueueIllust(this.illust, [this.index]);
@@ -95,17 +113,50 @@ export struct ViewerPage {
     }
   }
 
-  /** 系统分享面板（纯文本作品链接；无法调起时给出提示，不影响其它功能）。 */
+  /** 把当前页 PixelMap 打成 JPEG 写入应用缓存，返回文件 URI；失败返回空串。 */
+  private async packShareImage(ctx: common.UIAbilityContext): Promise<string> {
+    if (this.pixel === undefined) {
+      return '';
+    }
+    const packer = image.createImagePacker();
+    try {
+      const buf: ArrayBuffer = await packer.packToData(this.pixel, { format: 'image/jpeg', quality: 95 });
+      const path = ctx.cacheDir + '/share_' + this.illust.id + '_' + this.index + '.jpg';
+      const file = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
+      fs.writeSync(file.fd, buf);
+      fs.closeSync(file);
+      return fileUri.getUriFromPath(path);
+    } catch (e) {
+      return '';
+    } finally {
+      try {
+        packer.release();
+      } catch (e) {
+      }
+    }
+  }
+
+  /** 系统分享面板：优先分享当前页图片文件，失败回退分享作品链接文本。 */
   private async shareCurrent(): Promise<void> {
     try {
-      const url = 'https://www.pixiv.net/artworks/' + this.illust.id;
-      const data = new systemShare.SharedData({
-        utd: 'general.plain-text',
-        content: url,
-        title: this.illust.title.length > 0 ? this.illust.title : 'Pixiv 作品',
-      });
-      const controller = new systemShare.ShareController(data);
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const title = this.illust.title.length > 0 ? this.illust.title : 'Pixiv 作品';
+      const uri = await this.packShareImage(ctx);
+      if (uri.length > 0) {
+        try {
+          const imgData = new systemShare.SharedData({ utd: 'general.jpeg', uri: uri, title: title });
+          const imgController = new systemShare.ShareController(imgData);
+          await imgController.show(ctx, {
+            previewMode: systemShare.SharePreviewMode.DEFAULT,
+            selectionMode: systemShare.SelectionMode.SINGLE,
+          });
+          return;
+        } catch (e) {
+        }
+      }
+      const url = 'https://www.pixiv.net/artworks/' + this.illust.id;
+      const data = new systemShare.SharedData({ utd: 'general.plain-text', content: url, title: title });
+      const controller = new systemShare.ShareController(data);
       await controller.show(ctx, {
         previewMode: systemShare.SharePreviewMode.DEFAULT,
         selectionMode: systemShare.SelectionMode.SINGLE,

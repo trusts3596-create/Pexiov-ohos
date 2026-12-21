@@ -2,6 +2,15 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第十四轮）— 浅色修复 / 共享元素转场 / 看图手势与媒体闭环 / 断点联动 / 限制补齐
+- 浅色三项（`7217d46`）：根 Stack 铺 `Theme.bgPrimary` + `windowBgColor()` 用 `resourceManager.getColorSync($r('sys.color.ohos_id_color_background').id)` 取实际值设窗口底色（修浅色顶部白条）；Dock 底座 `backgroundBlurStyle` THICK→`COMPONENT_ULTRA_THICK`、`dockScrim` 调 75%（浅 `#BFF2F4F6`/暗 `#BF000000`）恢复磨砂散射且防透字；新增 `Theme.cardBorder`（浅 `#1A000000`/暗透明）极淡边框给浅色卡片分层。
+- 共享元素转场（`7671819`）：新增 `common/Hero.ets`（`heroIdFor(tab,id)=hero_<tab>_<id>` + 计数式 `HeroAnchor`）；`IllustGrid.heroTab`→`IllustCard.heroId`，封面 Stack 加 `geometryTransition`；四板块（推荐/排行/星标/搜索）详情路由带 `heroId`；`Index` NavDestination `customTransition` 对 hero 路由抑制侧滑、源存活 300ms 收回到原卡片、源被回收写 `AppStorage('heroExitDim',0)` 淡出+缩至 0.92 兜底；`DetailPage` 封面 `geometryTransition(follow:true)` + opacity/scale 兜底。
+- 手势与媒体闭环（`65dc7b5`）：看图页竖向 `PanGesture` 下滑退场（`zoom>1.05` 不触发，>140vp 或速度>900px/s 才退场，否则弹性回位），详情→看图复用同一 `heroId` 做共享锚点回退；看图区右下角悬浮「分享」胶囊（不改顶栏）走 `@kit.ShareKit` `systemShare`；页码按作品存 `AppStorage('viewerIdx_<id>')` 恢复并越界回落；新增 `common/Haptics.ets`（官方 `ohos.vibrator.preset.impact`），星标切换/刷新/看图下载调用。
+- 断点与避让（`65dc7b5`）：`Glass.ets` 新增 `gridMargin()/gridGap()`，宽 ≥840vp 时 16→24vp，`IllustGrid` 内置 `@StorageProp('windowWidthVp')` 响应；四页 padding 改引 `gridMargin()`；`Index.onAreaChange` 增 `syncInsets()` 重读 `TYPE_SYSTEM`/`TYPE_NAVIGATION_INDICATOR` 避让，不出现白条回流。
+- x64 工具链解锁（`6fa7be6`）经核实：KGP 2.4 `-Xfragment-sources` 下需 `ohosShared` 源目录，双架构 libkn 与注册符号 `org_cpf_kotlin_akinterop_register` 均验证通过，但用户决定取消模拟器路线 → `039afcf` 回滚锁定 akinterop 1.2.0 / arm64-v8a / `ohosMain`；x64 候选库留存 `artifacts/x64_candidate/libkn_ohosx64.so`，配方保留在 `6fa7be6`（可 cherry-pick）。
+- 限制补齐：看图分享优先用 `ImagePacker` 将当前页 PixelMap 打成 JPEG 写缓存 + `fileUri` 走 `general.jpeg` 分享，失败回退作品链接文本；页码恢复持久化到 Prefs `viewer_idx_<id>`（内存→Prefs→首页兜底）；星标页长按移除、看图下载补触感。
+- 构建/产物：Clean + Debug 0 error / 0 warning；真机（7FE0226305002039）已装此前版本并拉起（`round14_install_home.jpeg`）；最新包 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap` 16,653,053 B / `24277ed8…`，Downloads 副本刷新。**真机/模拟器观感验收项（浅色三项、四板块 hero、下滑退场、图片分享面板、横屏断点）仍待实测。**
+
 ## 2026-12-21（第十三轮）— Dock 防透字 + 卡片对比度 + 多形态断点 + 图标包核对
 - Dock 材质：新增 `Theme.dockScrim` 中性高不透明底（浅 `#E6F1F3F5` / 深 `#E0000000`）叠在 `backgroundBlurStyle(COMPONENT_THICK)` 上，消除暖灰偏色与下层卡片文字/点赞数重影；第十二轮动态模糊独立层、滑块居中、单层避让、`COLOR_MODE_NOT_SET` 全部保持。
 - 断点：`gridColumns` 改用官方 GridRow 默认阈值（`grid_row.d.ts:403-499`）：`<600vp` 用户基准列、`<840` ≥3、`≥840` 且高 `<500vp`（手机横屏）≥3、其余 ≥4（上限 4）；`display.on('foldStatusChange')` 折叠切换重读避让区；四页 `@StorageProp('windowWidthVp')` 响应。
