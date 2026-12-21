@@ -179,6 +179,9 @@ export struct IllustCard {
   };
   onLongPress: (illust: Illust) => void = () => {
   };
+  /** 行内统一封面比例（0 表示按作品自身比例）。 */
+  coverRatioOverride: number = 0;
+  @StorageProp('windowHeightVp') windowHeightVp: number = 800;
   @State pixelMap: image.PixelMap | undefined = undefined;
 
   aboutToAppear(): void {
@@ -195,6 +198,9 @@ export struct IllustCard {
   }
 
   private coverRatio(): number {
+    if (this.coverRatioOverride > 0) {
+      return this.coverRatioOverride;
+    }
     if (this.illust.width > 0 && this.illust.height > 0) {
       return Math.max(0.55, Math.min(1.6, this.illust.width / this.illust.height));
     }
@@ -265,6 +271,7 @@ export struct IllustCard {
         }
       }
       .width('100%')
+      .constraintSize({ maxHeight: this.windowHeightVp * 0.5 })
 
       Column({ space: 2 }) {
         Text(this.illust.title)
@@ -289,7 +296,7 @@ export struct IllustCard {
         }
         .width('100%')
       }
-      .padding({ left: 8, right: 8, top: 6, bottom: 8 })
+      .padding({ left: 10, right: 10, top: 6, bottom: 8 })
       .width('100%')
     }
     .width('100%')
@@ -306,6 +313,21 @@ export struct IllustCard {
         }),
     )
   }
+}
+
+/** 统一卡片网格度量：页面左右边距与行/列间距（vp）。 */
+export const GRID_MARGIN: number = 12;
+export const GRID_GAP: number = 12;
+
+/** 横屏/宽屏时按窗口宽度自动扩列，避免卡片过宽、封面过高导致文字被挤出视口。 */
+export function gridColumns(base: number): number {
+  const w = AppStorage.get<number>('windowWidthVp');
+  const width = w === undefined ? 0 : w;
+  if (width <= 0) {
+    return base;
+  }
+  const auto = Math.floor(width / 240);
+  return Math.max(base, Math.min(6, auto));
 }
 
 /** 等高网格（按 columns 分行，保持稳定布局与滚动性能）。 */
@@ -337,14 +359,31 @@ export struct IllustGrid {
     return out;
   }
 
+  private itemRatio(item: Illust): number {
+    if (item.width > 0 && item.height > 0) {
+      return Math.max(0.55, Math.min(1.6, item.width / item.height));
+    }
+    return 0.72;
+  }
+
+  /** 行内取最窄（最高）比例并收敛到 0.66–1.45，使同行卡片封面等高、文字基线对齐。 */
+  private rowRatio(row: Illust[]): number {
+    let r = 1.6;
+    for (const item of row) {
+      r = Math.min(r, this.itemRatio(item));
+    }
+    return Math.max(0.66, Math.min(1.45, r));
+  }
+
   build() {
-    Column({ space: 8 }) {
+    Column({ space: GRID_GAP }) {
       ForEach(this.rows(), (row: Illust[], rowIndex: number) => {
-        Row({ space: 8 }) {
+        Row({ space: GRID_GAP }) {
           ForEach(row, (item: Illust) => {
             Column() {
               IllustCard({
                 illust: item,
+                coverRatioOverride: this.rowRatio(row),
                 onTap: this.onTap,
                 onLongPress: this.onLongPress,
               })

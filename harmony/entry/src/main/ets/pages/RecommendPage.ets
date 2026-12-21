@@ -4,7 +4,7 @@ import { Illust } from '../common/Types';
 import { Route, ROUTE_LOGIN } from '../common/Router';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
-import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { Icon, ICON_REFRESH } from '../components/Icon';
 
 /** 首页推荐（对应上游推荐页：登录后按账号口味推荐，支持游标翻页）。 */
@@ -107,7 +107,7 @@ export struct RecommendPage {
           }
         }
         .width('100%')
-        .padding({ left: 16, right: 16, top: 14, bottom: 8 })
+        .padding({ left: GRID_MARGIN, right: GRID_MARGIN, top: 14, bottom: 8 })
 
         if (!this.loggedIn) {
           Column({ space: 12 }) {
@@ -154,7 +154,7 @@ export struct RecommendPage {
             Column({ space: 10 }) {
               IllustGrid({
                 items: this.items,
-                columns: AppState.get().columns,
+                columns: gridColumns(AppState.get().columns),
                 onTap: (illust: Illust) => {
                   this.onOpen(new Route('detail', illust));
                 },
@@ -175,11 +175,12 @@ export struct RecommendPage {
                   .margin({ top: 4, bottom: 8 })
               }
             }
-            .padding({ left: 16, right: 16, bottom: 80 + this.bottomIndicatorHeight })
+            .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: 80 + this.bottomIndicatorHeight })
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)
           .edgeEffect(EdgeEffect.Spring)
+          .align(Alignment.Top)
         }
       }
       .width('100%')

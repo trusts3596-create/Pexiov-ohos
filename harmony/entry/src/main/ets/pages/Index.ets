@@ -717,6 +717,7 @@ struct Index {
       })
     }
     .width('94%')
+    .constraintSize({ maxWidth: 560 })
     .height(DOCK_HEIGHT)
     .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
     .borderRadius(Radius.large)
@@ -762,6 +763,10 @@ struct Index {
               }
               .width('100%')
               .height('100%')
+              .onAreaChange((oldValue: Area, newValue: Area) => {
+                AppStorage.setOrCreate('windowWidthVp', Number(newValue.width));
+                AppStorage.setOrCreate('windowHeightVp', Number(newValue.height));
+              })
             }
             .mode(NavigationMode.Stack)
             .hideTitleBar(true)

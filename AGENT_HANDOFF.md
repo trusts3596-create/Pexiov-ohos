@@ -2,7 +2,7 @@
 
 - 交接时间：2026-12-21（Asia/Shanghai）
 - 原 Agent 平台：TraeCode（本地 Windows 开发环境，模型 DeepSeek-V4.1-Flash-1214）
-- 当前完成阶段（2026-12-21 22:50 更新，第十轮）：**最终收尾与打包准备**——Dock 滑块偏移修复并逐 Tab/拖动验证；上游 Android 自适应图标转换替换桌面图标（#80E3E0 + 白 P）；弃用 API/未捕获调用清零，Clean + Debug 构建 **0 error / 0 warning**；Release `buildMode=release` 构建签名成功；修复「跟随系统」主题下 `setColorMode → onConfigurationUpdate → applyTheme` 递归栈溢出导致启动崩溃；详见 docs/final-wrapup.md（含实际使用的 sys.color/sys.float/sys.symbol 清单、改动文件清单、保留手写项与缓存/卸载重装提醒）
+- 当前完成阶段（2026-12-21 22:56 更新，第十一轮）：**卡片网格统一 + 横屏/宽屏断点**——`GRID_MARGIN/GRID_GAP=12` 与卡片文本内边距统一、三页网格 `Scroll.align(Top)`、行内封面等高（`rowRatio` 0.66–1.45）与封面高度封顶（`windowHeightVp*0.5`）防裁切；`windowWidthVp` 驱动宽屏自动扩列、Dock `maxWidth 560` 居中紧凑；Debug 构建 0 error / 0 warning，竖屏已实测，横屏为代码级适配（模拟器无旋转注入）；详见 docs/grid-landscape-fix.md。上一轮（第十轮）为最终收尾：Dock 滑块修复、上游桌面图标、零告警构建与 Release 打包，见 docs/final-wrapup.md
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 

@@ -2,6 +2,12 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-21（第十一轮）— 卡片网格统一 + 横屏/宽屏断点
+- 统一度量：`Glass.ets` 新增 `GRID_MARGIN=12` / `GRID_GAP=12` / `gridColumns(base)`；推荐/排行/星标三页边距、行列间距、卡片文本内边距（10/10/6/8）统一；网格 `Scroll` 补 `.align(Alignment.Top)` 消除星标页垂直居中空白。
+- 行内等高：`IllustGrid.rowRatio` 取行内最高封面比例（收敛 0.66–1.45）作为 `coverRatioOverride`，同行封面等高、文字基线对齐；`IllustCard` 封面 `constraintSize({ maxHeight: windowHeightVp * 0.5 })` 防横屏标题裁切。
+- 横屏断点：`Index` 根容器 `onAreaChange` 写 `AppStorage('windowWidthVp'/'windowHeightVp')`；宽屏自动扩列（`floor(width/240)`，上限 6）；Dock `width('94%') + constraintSize({ maxWidth: 560 })` 保持居中紧凑；底部避让仍单一来源不叠加。
+- 构建 0 error / 0 warning；模拟器竖屏实测星标/排行网格对齐无裁切（`round11_*.jpeg`）；横屏为代码级适配（模拟器无旋转注入）。HAP 16,577,643 B / `3a2a19f7…`，旧包归档 `…-20261221-2247.hap`，并复制一份到 `C:\Users\muzi\Downloads\`。文档 `docs/grid-landscape-fix.md`。
+
 ## 2026-12-21（第十轮）— 最终收尾：官方资源复核 + Dock 滑块修复 + 上游图标 + Release 打包
 - Dock 滑块：`Index.ets` 将 `onAreaChange` 移入滑块所在内层 `Stack`，按 `(width - 8) / 5` 计算格宽与 `translate` 基准（gap 2、滑块高 52/y 4），`clampDockX`/`nearestTabForX` 约束 PanGesture 拖动与松手吸附，Tab 列 `justifyContent/alignItems Center` 居中；底部避让仅保留 Dock 外框 `margin.bottom`。模拟器逐 Tab 点击 + 拖动吸附验证（`round10_*.jpeg`）。
 - 启动崩溃修复：`AppState.applyResourceColorMode` 记录 `appliedColorMode` 并在 `setColorMode` 前赋值，阻止 `onConfigurationUpdate → refreshSystemTheme → applyTheme` 在「跟随系统」主题下无限递归 `RangeError: Stack overflow!`。

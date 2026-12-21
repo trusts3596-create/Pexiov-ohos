@@ -4,7 +4,7 @@ import { Illust } from '../common/Types';
 import { Route } from '../common/Router';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
-import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { Icon, ICON_REFRESH } from '../components/Icon';
 
 interface RankingChip {
@@ -112,7 +112,7 @@ export struct RankingPage {
           })
         }
         .width('100%')
-        .padding({ left: 16, right: 16, top: 14, bottom: 6 })
+        .padding({ left: GRID_MARGIN, right: GRID_MARGIN, top: 14, bottom: 6 })
 
         Scroll() {
           Row({ space: 8 }) {
@@ -129,11 +129,12 @@ export struct RankingPage {
                 })
             }, (chip: RankingChip) => chip.value)
           }
-          .padding({ left: 16, right: 16 })
+          .padding({ left: GRID_MARGIN, right: GRID_MARGIN })
         }
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
           .edgeEffect(EdgeEffect.Spring)
+          .align(Alignment.Top)
         .width('100%')
         .margin({ bottom: 8 })
 
@@ -160,7 +161,7 @@ export struct RankingPage {
             Column({ space: 10 }) {
               IllustGrid({
                 items: this.items,
-                columns: AppState.get().columns,
+                columns: gridColumns(AppState.get().columns),
                 onTap: (illust: Illust) => {
                   this.onOpen(new Route('detail', illust));
                 },
@@ -175,11 +176,12 @@ export struct RankingPage {
                   this.load(false);
                 })
             }
-            .padding({ left: 16, right: 16, bottom: 80 + this.bottomIndicatorHeight })
+            .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: 80 + this.bottomIndicatorHeight })
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)
           .edgeEffect(EdgeEffect.Spring)
+          .align(Alignment.Top)
         }
       }
       .width('100%')

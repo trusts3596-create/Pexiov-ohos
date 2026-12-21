@@ -3,7 +3,7 @@ import { Illust } from '../common/Types';
 import { Route } from '../common/Router';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
-import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 /**
@@ -97,13 +97,13 @@ export struct FavoritesPage {
           }
         }
         .width('100%')
-        .padding({ left: 16, right: 16, top: 14, bottom: 4 })
+        .padding({ left: GRID_MARGIN, right: GRID_MARGIN, top: 14, bottom: 4 })
 
         Text('本地星标（长按卡片可移除）· 共 ' + this.favorites.length + ' 条')
           .fontSize(12)
           .fontColor(Theme.textMuted)
           .width('100%')
-          .padding({ left: 16, right: 16, bottom: 8 })
+          .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: 8 })
 
         if (this.favorites.length === 0) {
           StatusHint({ text: '还没有星标作品。\n在作品详情点「收藏」即可加入本地星标。', loading: false })
@@ -112,7 +112,7 @@ export struct FavoritesPage {
             Column() {
               IllustGrid({
                 items: this.favorites,
-                columns: AppState.get().columns,
+                columns: gridColumns(AppState.get().columns),
                 onTap: (illust: Illust) => {
                   this.onOpen(new Route('detail', illust));
                 },
@@ -121,11 +121,12 @@ export struct FavoritesPage {
                 },
               })
             }
-            .padding({ left: 16, right: 16, bottom: 80 + this.bottomIndicatorHeight })
+            .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: 80 + this.bottomIndicatorHeight })
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)
           .edgeEffect(EdgeEffect.Spring)
+          .align(Alignment.Top)
         }
       }
       .width('100%')
