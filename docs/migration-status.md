@@ -23,7 +23,7 @@
 | 首页推荐（登录后，游标翻页） | ✅ | `RecommendPage.ets` + `PixivService.recommended` + Kotlin `PixivUrls.recommended` / `parseRecommendBatch`；**已上机验证**（登录后加载出推荐流与封面） |
 | 排行榜（网页排行，多档位分页） | ✅ | `RankingPage.ets`；日/周/月/新人/原创/男性向/女性向；R-18 档位需登录 + 设置开启；**已上机验证**（日排行内容/封面/收藏数正常）。修复：空白日期参数导致 404；网页 UA 改为上游桌面 Chrome UA（否则 ranking.php 返回 HTML）；`bookmark_count` 缺失时回退 `rating_count` |
 | R-18 排行（app-api） | ✅ 编译通过 | `rankingR18Request` + `parseAppRanking` |
-| 推荐标签墙（trending-tags + 封面补齐 + 缓存） | 🟡 | Kotlin `parseTrendingTags` / `trendingTags` 已有；ArkTS 未做标签墙 UI 与封面并发补齐 |
+| 推荐标签墙（trending-tags + 封面补齐 + 缓存） | ✅ 已实现，待上机 | 搜索页空闲态标签墙（`TagWallService.ets` + `PixivService.tagCover/trendingTags`）：登录后 trending-tags 与上游 `TagSeeds` 合并取 18 个，先显示 8 个「显示更多」铺满；封面=标签搜索首作缩略图（并发 4、10 分钟内存缓存、空封面不缓存并 3.5s 后低并发补一轮）；点击标签自动追加 `#标签` 搜索 |
 | 搜索入口 / 作品搜索（排序、`#标签`、日期参数、游标/页码翻页） | ✅ | `SearchPage.ets`；排序 0/1/2；`#`/`＃` 标签解析；搜索历史；**已上机验证**（登录态热门搜索 popular-preview 结果/封面/收藏数正常） |
 | 搜索画师 | ✅ | `PixivService.searchUsers` + `UserRow` → 画师主页；已补 app-api `Authorization` 头（上游要求登录，未登录返回提示）；**待复核** |
 | 搜索小说（列表 + 翻页） | ✅ | `PixivService.novelSearch` → `NovelReaderPage` |
@@ -74,7 +74,7 @@
 | 小说详情与正文解析 | ✅ | `NovelParsers.parseDetail`；HTML `<br>` 转行、去标签 |
 | 小说阅读器（段落、字号、行距） | ✅ | `NovelReaderPage.ets` |
 | 阅读进度保存与续读 | ✅ | `AppState.novelProgress`（段落索引）+ `scrollToIndex` 续读/末尾自动保存 |
-| 小说导出 TXT | ⬜ | 未实现 |
+| 小说导出 TXT | ✅ 已实现，待上机 | 阅读页「导出TXT」：正文含标题/作者/系列/PID，通过系统 `picker.DocumentViewPicker` 保存（无需存储权限），默认文件名 `pixiv_novel_{id}.txt`（同上游 NovelSaver 文本格式） |
 | AI 翻译设置（OpenAI 兼容 / Ollama / 目标语言 / 规则 / 测试连接） | ✅ | `SettingsPage.ets` + Kotlin `TranslationEngine/Response/Rules`；Key 存 Asset Store |
 | 小说/漫画全文翻译、逐页漫画翻译、气泡回填、断点续译、缓存 | ⬜ | 仅实现请求构造/响应分类与单段测试；未移植 `AiTranslator.kt` 批量调度、`MangaInk/MangaLettering` 排版回填、`AiTranslationCache` |
 | 标签译文 | 🟡 | `parseWebIllust` 解析 `tagTranslations`；未做界面展示开关 |
@@ -106,7 +106,7 @@
 | 原图下载（jpg→png→gif 候选回退） | ✅ 已实现，待上机 | Kotlin `PixivOriginal.candidates` → `DownloadManager.run` 逐一尝试；仅 HTTP 403/404 换下一个候选，其余错误直接失败（同上游 ImageSaver）；按成功候选 URL 决定扩展名 |
 | 文件保存位置 | 🟡 | 保存到应用沙箱 `files/Downloads/Pexiov/...`，并尝试用 MediaLibraryKit `createAsset` 导出到相册；相册导出需要的权限与运行时行为**未验证** |
 | 后台下载 / 下载通知 / 断点续传 | ⬜ | 未实现（仅前台运行期间顺序下载） |
-| 小说导出 | ⬜ | 未实现 |
+| 小说导出 | ✅ | 同 1.4 小说导出 TXT（系统文档选择器） |
 
 ### 1.7 隐藏媒体扩展（独立 HAR：`harmony/features/hidden-media`）
 
@@ -213,7 +213,8 @@
   3. **排行收藏数恒 0**：2026 版 ranking JSON 无 `bookmark_count`，只有 `rating_count`；`PixivParsers.parseRankingWeb` 做回退并补单测。
   4. **画师搜索 401**：上游 `searchUsers` 走 app-api 且要求登录；`PixivRequests.searchUsers` 增加 `accessToken`，`PexiovCore.searchUsersRequest(query, accessToken)` 签名更新，未登录时 ArkTS 直接提示。
   5. 新增功能：原图下载候选回退（`Http.fetchBytesWithStatus` + `DownloadManager`）、收藏编辑弹窗（`DetailPage`）、屏蔽管理解除列表（`SettingsPage` + `AppState.removeMute`）、搜索门槛筛选 UI 与 `PixivService.searchFiltered`（`AppState.minBookmarks/minViews/filterIllustsWithRules/updateSearchFilters`）。
-- 测试：JVM 单测 13 例全部通过（新增 2 例）；KMP link 成功；HAP 签名构建成功（16,327,766 字节；sha256 `2e734a859fcbf1180814c7be2ce272bdc748eed91fa7b4d7509c63f2db44ef45`）。
+- 测试：JVM 单测 13 例全部通过（新增 2 例）；KMP link 成功；HAP 签名构建成功（含标签墙/导出TXT：16,374,210 字节；sha256 `09e40ba729db605ccaef5f45210757cd0bc46d92cd7cecd73cbefeeeef946075`；前一次 21:15 构建 16,327,766 字节 / `2e734a85…`）。
+- 补充（21:18）：`TagWallService.ets`（热门标签墙）+ `PixivService.tagCover` + `SearchPage` 标签墙 UI + `NovelReaderPage` 导出TXT；ArkTS 编译通过（修复 `arkts-no-implicit-return-types`），已安装到模拟器，标签墙/导出TXT 尚未上机验证。
 
 ## 4. 已知问题与未验证清单（重要）
 

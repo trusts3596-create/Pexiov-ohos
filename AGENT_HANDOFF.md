@@ -55,7 +55,7 @@
 
 ### 2026-12-21 第四轮已完成（详情见 `docs/migration-status.md` 第 3 节）
 - 修复：`PixivUrls.ranking/r18Ranking` 空白日期导致 `&date=`（排行 HTTP 404）；`USER_AGENT_WEB` 改为上游桌面 Chrome UA（否则 ranking.php 返回 HTML）；`parseRankingWeb` 的 `bookmark_count` 缺失时回退 `rating_count`；`searchUsers` 补 access token（`PixivRequests.searchUsers(query, accessToken)` / `PexiovCore.searchUsersRequest(query, accessToken)` / `Bridge.ets` / `PixivService.searchUsers`）
-- 新功能：`Http.fetchBytesWithStatus` + `DownloadManager` 原图 jpg→png→gif 候选回退（仅 403/404 换候选）；`DetailPage`「收藏设置」弹窗（公开/私密、标签增删、删除账号收藏、写后校验；已选标签只取 `is_registered`）；`SettingsPage` 屏蔽管理列表（`AppState.removeMute`）；`SearchPage` 门槛筛选面板 + `PixivService.searchFiltered`（`AppState.minBookmarks/minViews/filterIllustsWithRules/updateSearchFilters`）
+- 新功能：`Http.fetchBytesWithStatus` + `DownloadManager` 原图 jpg→png→gif 候选回退（仅 403/404 换候选）；`DetailPage`「收藏设置」弹窗（公开/私密、标签增删、删除账号收藏、写后校验；已选标签只取 `is_registered`）；`SettingsPage` 屏蔽管理列表（`AppState.removeMute`）；`SearchPage` 门槛筛选面板 + `PixivService.searchFiltered`（`AppState.minBookmarks/minViews/filterIllustsWithRules/updateSearchFilters`）；搜索页热门标签墙（`TagWallService.ets` + `PixivService.tagCover`，trending-tags + `TagSeeds` 合并、封面=标签搜索首图、10 分钟缓存、空封面延迟补齐、点击追加 `#标签` 搜索）；小说阅读页「导出TXT」（系统 `DocumentViewPicker`，`pixiv_novel_{id}.txt`）。后两项（标签墙/导出TXT）构建成功但尚未上机验证
 
 ### 尚未开始（详见 `docs/migration-status.md`）
 - 🟡/⬜ 项：热门标签墙封面补齐与 UI、在线标签联想、页面切换动画、连续竖读漫画、动图 ugoira 逐帧播放、关注列表/分组、通知/画师新作提醒、小说导出 TXT、AI 批量翻译/漫画气泡回填/翻译缓存、主题/壁纸取色/模糊顶栏、图片缓存管理、检查更新、多语言 I18n、首次引导、后台下载/断点续传、ECH、系统分享/链接接管、x86_64 模拟器产物
@@ -71,7 +71,7 @@
   - **2026-12-21 21:15（第四轮，最新）**：
     - 模拟器内需开启 FlClash VPN（`com.follow.clash`，`vpn-tun` 接口存在），否则 `www.pixiv.net` DNS 被污染、请求超时。上机实测通过：ArkWeb 登录（真实账号 `Yun_mua` / UID 85328589；用户手动完成安全设置确认）/ 推荐 / 排行 / 搜索 / 详情 / 图片；重装 HAP 后登录仍保持（Asset Store 持久化）。
     - 修复：排行 404（空白日期）、排行 HTML→JSON（桌面 UA）、排行收藏数 0（`rating_count` 回退）、画师搜索缺鉴权；新增功能见 B 节。
-    - 签名 HAP：`harmony/entry/build/default/outputs/default/entry-default-signed.hap`（16,327,766 字节，sha256 `2e734a859fcbf1180814c7be2ce272bdc748eed91fa7b4d7509c63f2db44ef45`），已复制到 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap` 并安装到模拟器（安装后未强制拉起，当时用户在用模拟器）。
+    - 签名 HAP：`harmony/entry/build/default/outputs/default/entry-default-signed.hap`（16,374,210 字节，sha256 `09e40ba729db605ccaef5f45210757cd0bc46d92cd7cecd73cbefeeeef946075`，含标签墙/导出TXT；21:15 版为 16,327,766 字节 / `2e734a85…`），已复制到 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap` 并安装到模拟器（安装后未强制拉起，当时用户在用模拟器）。
 
 ## C. 当前技术环境（本机实测值）
 

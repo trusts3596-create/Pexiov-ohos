@@ -1,4 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
+import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { AppState } from '../common/AppState';
 import { emptyNovel } from '../common/Defaults';
 import { Novel } from '../common/Types';
@@ -57,6 +58,39 @@ export struct NovelReaderPage {
     this.savedIndex = this.currentIndex;
   }
 
+  /** Export the novel as a TXT file through the system document picker (no storage permission needed). */
+  private async exportTxt(): Promise<void> {
+    if (this.novel.content.length === 0) {
+      promptAction.showToast({ message: '正文还没加载好' });
+      return;
+    }
+    const lines: string[] = [this.novel.title, this.novel.userName];
+    if (this.novel.seriesTitle.length > 0) {
+      lines.push('系列：' + this.novel.seriesTitle);
+    }
+    lines.push('PID ' + this.novel.id);
+    const text = lines.join('\n') + '\n\n' + this.novel.content;
+    const fileName = 'pixiv_novel_' + this.novel.id + '.txt';
+    try {
+      const options = new picker.DocumentSaveOptions();
+      options.newFileNames = [fileName];
+      const viewPicker = new picker.DocumentViewPicker();
+      const uris = await viewPicker.save(options);
+      if (uris === undefined || uris.length === 0) {
+        return;
+      }
+      const file = fs.openSync(uris[0], fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
+      try {
+        fs.writeSync(file.fd, text);
+      } finally {
+        fs.closeSync(file);
+      }
+      promptAction.showToast({ message: '已导出 ' + fileName });
+    } catch (e) {
+      promptAction.showToast({ message: '导出失败：' + JSON.stringify(e) });
+    }
+  }
+
   build() {
     Column() {
       Row() {
@@ -98,6 +132,13 @@ export struct NovelReaderPage {
             } else {
               promptAction.showToast({ message: '暂无阅读进度' });
             }
+          })
+        Text('导出TXT')
+          .fontSize(13)
+          .fontColor(Theme.accent)
+          .padding({ left: 8 })
+          .onClick(() => {
+            this.exportTxt();
           })
       }
       .width('100%')

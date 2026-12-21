@@ -315,6 +315,29 @@ export class PixivService {
     return parseJson<string[]>(text, []);
   }
 
+  /** Cover thumbnail for a tag wall tile: first work of a tag search (mirrors upstream resolveTagCover). */
+  static async tagCover(tag: string): Promise<string> {
+    const token = await AuthService.ensureAccessToken();
+    const query = core().searchQueryTagToken(tag);
+    if (query.length === 0) {
+      return '';
+    }
+    const specJson = core().searchRequest(query, 1, 1, '', '', token, false, '');
+    if (specJson.length === 0) {
+      return '';
+    }
+    const text = await runSpec(specJson, 'search', '{}', 20000);
+    if (text.startsWith('ERR:')) {
+      return '';
+    }
+    const batch = parseIllustBatch(text);
+    if (batch.items.length === 0) {
+      return '';
+    }
+    const first = batch.items[0];
+    return first.coverUrl.length > 0 ? first.coverUrl : first.thumbUrl;
+  }
+
   static async following(owner: number, visibility: string, offset: number): Promise<PixivUser[]> {
     const token = await AuthService.ensureAccessToken();
     if (token.length === 0) {

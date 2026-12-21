@@ -2,6 +2,8 @@ import { AppState } from '../common/AppState';
 import { Illust, Novel, PixivUser } from '../common/Types';
 import { Route } from '../common/Router';
 import { PixivService } from '../services/PixivService';
+import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
+import { core } from '../common/Bridge';
 import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { ImageLoader } from '../common/ImageLoader';
 import { image } from '@kit.ImageKit';
@@ -113,6 +115,66 @@ struct NovelRow {
   }
 }
 
+/** 热门标签墙卡片：首张作品缩略图 + 标签名。 */
+@Component
+struct TagTile {
+  item: RecommendedTagItem = { tag: '', coverUrl: '' };
+  onTap: (tag: string) => void = () => {
+  };
+  @State cover: image.PixelMap | undefined = undefined;
+
+  aboutToAppear(): void {
+    if (this.item.coverUrl.length > 0) {
+      ImageLoader.load(this.item.coverUrl).then((pm: image.PixelMap | undefined) => {
+        if (pm !== undefined) {
+          this.cover = pm;
+        }
+      });
+    }
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.BottomStart }) {
+      if (this.cover !== undefined) {
+        Image(this.cover)
+          .width('100%')
+          .height('100%')
+          .objectFit(ImageFit.Cover)
+      } else {
+        Column()
+          .width('100%')
+          .height('100%')
+          .backgroundColor('#1A2233')
+      }
+      Column()
+        .width('100%')
+        .height('100%')
+        .linearGradient({
+          angle: 180,
+          colors: [['#00000000', 0.35], ['#B3000000', 1.0]],
+        })
+      Text(this.item.tag)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(Color.White)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .width('100%')
+        .padding({ left: 10, right: 10, bottom: 10 })
+    }
+    .width('48.5%')
+    .height(94)
+    .borderRadius(14)
+    .clip(true)
+    .backgroundColor(Theme.glass)
+    .border({ width: 1, color: Theme.glassBorder })
+    .margin({ bottom: 8 })
+    .onClick(() => {
+      this.onTap(this.item.tag);
+    })
+  }
+}
+
 /** 搜索页（作品 / 画师 / 小说，`#标签` 精确标签搜索，排序与翻页跟随共享层规则）。 */
 @Component
 export struct SearchPage {
@@ -135,11 +197,57 @@ export struct SearchPage {
   @State showFilter: boolean = false;
   @State minBookmarks: number = 0;
   @State minViews: number = 0;
+  @State tags: RecommendedTagItem[] = [];
+  @State tagLimit: number = 8;
+  @State tagsLoading: boolean = false;
 
   aboutToAppear(): void {
     this.history = AppState.get().searchHistory.slice();
     this.minBookmarks = AppState.get().minBookmarks;
     this.minViews = AppState.get().minViews;
+    this.loadTags();
+  }
+
+  private async loadTags(): Promise<void> {
+    if (this.tagsLoading) {
+      return;
+    }
+    this.tagsLoading = true;
+    const items = await TagWallService.load(Math.max(this.tagLimit, 18));
+    this.tagsLoading = false;
+    this.tags = items.slice(0, this.tagLimit);
+    let missing = 0;
+    items.forEach((item: RecommendedTagItem) => {
+      if (item.coverUrl.length === 0) {
+        missing++;
+      }
+    });
+    if (missing > 0) {
+      setTimeout(() => {
+        TagWallService.fillMissing(items).then((filled: RecommendedTagItem[]) => {
+          this.tags = filled.slice(0, this.tagLimit);
+        });
+      }, 3500);
+    }
+  }
+
+  private searchWithTag(tag: string): void {
+    const token = core().searchQueryTagToken(tag);
+    if (token.length === 0) {
+      return;
+    }
+    const parts = this.query.trim().split(new RegExp('\\s+')).filter((part: string) => part.length > 0);
+    let exists = false;
+    parts.forEach((part: string) => {
+      if (part.toLowerCase() === token.toLowerCase()) {
+        exists = true;
+      }
+    });
+    if (!exists) {
+      parts.push(token);
+    }
+    this.query = parts.join(' ');
+    this.doSearch(true);
   }
 
   private bookmarkLabel(level: number): string {
@@ -225,9 +333,47 @@ export struct SearchPage {
   resultArea() {
     if (!this.searched) {
       Column({ space: 10 }) {
+        if (this.tags.length > 0) {
+          Row() {
+            Text('热门标签')
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(Theme.textPrimary)
+            Blank()
+            if (this.tagLimit < 18) {
+              Text('显示更多')
+                .fontSize(12)
+                .fontColor(Theme.accent)
+                .onClick(() => {
+                  this.tagLimit = 18;
+                  this.loadTags();
+                })
+            }
+          }
+          .width('100%')
+
+          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+            ForEach(this.tags, (item: RecommendedTagItem) => {
+              TagTile({
+                item: item,
+                onTap: (tag: string) => {
+                  this.searchWithTag(tag);
+                },
+              })
+            }, (item: RecommendedTagItem) => item.tag + '_' + item.coverUrl)
+          }
+          .width('100%')
+        } else if (this.tagsLoading) {
+          Row({ space: 8 }) {
+            LoadingProgress().width(18).height(18).color(Theme.accent)
+            Text('正在准备热门标签…').fontSize(12).fontColor(Theme.textMuted)
+          }
+          .width('100%')
+        }
         Text('搜索作品、画师或小说')
           .fontSize(14)
           .fontColor(Theme.textSecondary)
+          .margin({ top: 8 })
         Text('关键词前加 # 可精确搜索标签，例如：#猫 #女の子')
           .fontSize(12)
           .fontColor(Theme.textMuted)
