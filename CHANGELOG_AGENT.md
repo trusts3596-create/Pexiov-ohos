@@ -84,3 +84,4 @@
 
 ## 2026-12-21（第一~三轮）— 审计、工程搭建、核心功能
 - 共享层 KMP（core/models/pixiv-api/repository/translation/download/ohos-bridge，`PexiovCore` FFI）；ArkTS 客户端与隐藏媒体 HAR；签名 HAP 上模拟器首页渲染；见 `docs/dependency-audit.md`、`docs/architecture.md`、`docs/migration-status.md`。
+- 横屏详情收口（`r26`）：详情主图改适配框（宽上限 760vp 居中、横屏保底高 250vp、高上限 520 或 `windowHeightVp*0.62`），Image `100%×100% ImageFit.Cover` 填充外层单次 `Radius.medium + clip`（新增 `coverRatio/coverWidth/coverHeight`，`initCoverRatio` 在 seed 与 merged 更新）；底部内容 padding 提至 `72 + max(ind,16)` 保留相关推荐与手势条间距；侧栏保持透明沉浸、底部手势条避让已含于列表 `dockContentInset` 与侧栏 bottom padding。

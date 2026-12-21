@@ -21,6 +21,8 @@ import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 @Component
 export struct DetailPage {
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
+  @StorageProp('windowWidthVp') windowWidthVp: number = 0;
+  @StorageProp('windowHeightVp') windowHeightVp: number = 800;
   @StorageProp('heroExitDim') @Watch('onHeroExitDim') heroExitDim: number = 1;
   seed: Illust = emptyIllust();
   heroId: string = '';
@@ -35,6 +37,7 @@ export struct DetailPage {
   @State loading: boolean = true;
   @State error: string = '';
   @State cover: image.PixelMap | undefined = undefined;
+  @State coverRatio: number = 0;
   @State coverLoading: boolean = true;
   @State coverFailed: boolean = false;
   @State favorite: boolean = false;
@@ -58,6 +61,7 @@ export struct DetailPage {
 
   aboutToAppear(): void {
     this.illust = this.seed;
+    this.initCoverRatio(this.seed);
     this.favorite = AppState.get().isFavorite(this.seed.id);
     // 源封面已被回收时，进入改用淡入 + 轻微放大兜底。
     if (this.heroId.length > 0) {
@@ -89,6 +93,45 @@ export struct DetailPage {
     return this.heroId.length > 0 ? this.heroId : 'detail_solo_' + this.illust.id;
   }
 
+  private initCoverRatio(a: Illust): void {
+    if (a.width > 0 && a.height > 0) {
+      this.coverRatio = Math.max(0.55, Math.min(1.9, a.width / a.height));
+    }
+  }
+
+  /** 详情主图适配框：宽屏上限 760vp 居中、横屏保底高度避免压成扁条、按真实比例由 Cover 满铺圆角框。 */
+  private coverBoxWidth(): number {
+    return this.windowWidthVp > 0 ? Math.min(this.windowWidthVp - 32, 760) : 0;
+  }
+
+  private coverMaxHeight(): number {
+    return this.windowHeightVp > 0 && this.windowHeightVp < 520 ? Math.max(this.windowHeightVp * 0.62, 250) : 520;
+  }
+
+  private coverHeight(): number {
+    const boxW = this.coverBoxWidth();
+    if (boxW <= 0 || this.coverRatio <= 0) {
+      return 0;
+    }
+    const maxH = this.coverMaxHeight();
+    const minH = Math.min(250, maxH);
+    return Math.max(Math.min(boxW / this.coverRatio, maxH), minH);
+  }
+
+  private coverWidth(): number {
+    const boxW = this.coverBoxWidth();
+    if (boxW <= 0 || this.coverRatio <= 0) {
+      return 0;
+    }
+    const maxH = this.coverMaxHeight();
+    const minH = Math.min(250, maxH);
+    const ideal = boxW / this.coverRatio;
+    if (ideal < minH) {
+      return boxW;
+    }
+    return Math.min(boxW, this.coverHeight() * this.coverRatio);
+  }
+
   private async load(): Promise<void> {
     this.loading = true;
     this.error = '';
@@ -113,6 +156,7 @@ export struct DetailPage {
         merged.typeLabel = detail.typeLabel;
         this.illust = merged;
         this.favorite = AppState.get().isFavorite(merged.id);
+        this.initCoverRatio(merged);
         this.loadCover(merged);
         AppState.get().addHistory(merged);
       } else if (PixivService.lastError.length > 0) {
@@ -537,11 +581,12 @@ export struct DetailPage {
       Column() {
       Scroll() {
         Column({ space: 12 }) {
-          Stack({ alignContent: Alignment.BottomEnd }) {            if (this.cover !== undefined) {
+          Stack({ alignContent: Alignment.BottomEnd }) {
+            if (this.cover !== undefined) {
               Image(this.cover)
                 .width('100%')
-                .constraintSize({ maxHeight: 520 })
-                .objectFit(ImageFit.Contain)
+                .height('100%')
+                .objectFit(ImageFit.Cover)
                 .onClick(() => {
                   this.onOpen(new Route(ROUTE_VIEWER, this.illust, undefined, undefined, undefined, this.heroId));
                 })
@@ -556,7 +601,7 @@ export struct DetailPage {
                 }
               }
               .width('100%')
-              .height(260)
+              .height('100%')
               .justifyContent(FlexAlign.Center)
               .backgroundColor(Theme.glass)
             }
@@ -574,7 +619,8 @@ export struct DetailPage {
               .padding(10)
             }
           }
-          .width('100%')
+          .width(this.coverWidth() > 0 ? this.coverWidth() : '100%')
+          .height(this.coverHeight() > 0 ? this.coverHeight() : 260)
           .borderRadius(Radius.medium)
           .clip(true)
           .geometryTransition(this.geoId(), { follow: true })
@@ -758,7 +804,7 @@ export struct DetailPage {
             .width('100%')
           }
         }
-        .padding({ left: 16, right: 16, bottom: 48 + Math.max(this.bottomIndicatorHeight, 16) })
+        .padding({ left: 16, right: 16, bottom: 72 + Math.max(this.bottomIndicatorHeight, 16) })
         .width('100%')
       }
       .layoutWeight(1)
