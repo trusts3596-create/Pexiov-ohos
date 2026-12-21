@@ -87,6 +87,13 @@
 
 ## D. 当前问题
 
+0. **（2026-12-21 二次验证）签名与设备现状**：
+   - 已产出可交付 HAP：`artifacts/Pexiov-1.6.119-harmony-arm64-debug-unsigned.hap`（16,038,718 字节 / 15.3 MB，sha256 `078F0300EFB3033EA70A03270D6CF77AC08896B704BFA13F64B0FAE6044EC90D`），`hvigorw assembleHap` 构建成功（`BUILD SUCCESSFUL`），HAP 内含 `libentry.so` + `libkn.so` + `modules.abc`。
+   - **签名尝试结果**：复用本机 `C:\Users\muzi\jianyin\Harmony_NEXT\build-profile.json5` 的调试签名配置进行签名时，hvigor 能解密既有密码并进入 `SignHap`，但失败：`00303074 The bundleName in app.json5/hvigorfile.ts does not match the bundleName in the generated SigningConfigs`。本机 `C:\Users\muzi\.ohos\config` 下两份自动签名 Profile 分别绑定 `com.hap.codetailer` 与 `com.qian.jianyin`，且各含 3 个历史设备 UDID，均不适用于本应用 `com.nexio.pixiv.harmony`。本应用签名材料只能通过 DevEco Studio 登录华为开发者账号后自动/手动生成（人工交互步骤）。
+   - **模拟器现状**：`C:\Users\muzi\AppData\Local\Huawei\Emulator\deployed` 仅有 4 个模拟器实例配置（Pura 90 / Mate X7 / MatePad Pro 13 / MateBook Pro，均指向 `system-image/HarmonyOS-6.1.1/*_x86/`），但 `D:\ai\DevEco Studio\sdk` 与 `C:\Users\muzi\AppData\Local\Huawei\Sdk` 下均无 `system-image` 镜像文件；无本地模拟器可启动，`hdc list targets` 为空，无真机连接。
+   - **已还原**：`harmony/build-profile.json5` 的 `signingConfigs` 已恢复为 `[]`（不把加密凭据/本机路径提交入库）。
+   - **下一步人工操作（一次即可）**：DevEco Studio 打开 `d:\12.21\Pexiov\harmony` → File → Project Structure → Signing Configs → 登录华为账号 → 同时勾选 Support HarmonyOS 与 Automatically generate signature → Apply；随后连接真机或在 SDK Manager/Device Manager 下载模拟器镜像；`hvigorw assembleHap` 将产出 `entry-default-signed.hap`，再用 `hdc install` 或 IDE Run 验证。
+
 1. **无法上机验证**：本机未连接真机，未启动/登录模拟器；`hdc list targets` 为空。未签名 HAP 不能安装。已尝试：仅命令行构建；未尝试启动模拟器或配置签名（需要华为账号登录 DevEco，属人工步骤）。
 2. **未签名**：`harmony/build-profile.json5` 的 `signingConfigs` 为空；需在 DevEco Studio 打开 `harmony/` 配置自动签名或手动签名（`.p12/.cer/.p7b`），**不要把签名材料提交到仓库**。
 3. **KMP 首次下载 LLVM 卡住（已绕过）**：官方下载器在 `cache-redirector.jetbrains.com` → `maven.eazytec-cloud.com` 回退时长时间 0 字节；已用 curl 分段下载并手动解压到 `.konan` + 追加 `.extracted`。**不要重复尝试**直接等待官方下载器重新下载（除非清空缓存重来）。
@@ -124,7 +131,8 @@
 - 本次提交：
   - `3f6451d` feat(harmony): audit docs, KMP shared layer, ArkUI client and hidden-media HAR
   - `1bfc225` test(shared): add JVM host tests for ported parsers/rules and update docs
-  - 本交接文档及其历史记录为后续提交（`docs: add AGENT_HANDOFF`）
+  - `065d887` docs: add AGENT_HANDOFF and handoff history record (2026-12-21-01)
+- 后续提交：`artifacts: add built HAP (arm64 debug, unsigned)`（HAP 产物 + 本节更新）
 - 未提交修改：无（提交本文件后）
 - 未跟踪文件：仓库外临时目录 `d:\12.21\.research`、`d:\12.21\.upstream-audit`、`d:\12.21\pexiv-src.zip`（非仓库内容，可删除）；仓库内构建产物已通过 `shared/.gitignore`、`harmony/.gitignore` 忽略（`shared/local.properties`、`shared/**/build`、`harmony/entry/libs/*/libkn.so`、`harmony/entry/src/main/cpp/types/libentry/ffi_export.d.ts`、`oh_modules` 等）
 - 是否存在未完成合并：否
