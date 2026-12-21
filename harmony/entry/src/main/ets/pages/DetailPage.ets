@@ -558,7 +558,6 @@ export struct DetailPage {
               .width('100%')
               .height(260)
               .justifyContent(FlexAlign.Center)
-              .borderRadius(Radius.medium)
               .backgroundColor(Theme.glass)
             }
             if (this.illust.pageLabel !== null || this.illust.ratingLabel !== null) {
@@ -759,12 +758,13 @@ export struct DetailPage {
             .width('100%')
           }
         }
-        .padding({ left: 16, right: 16, bottom: 24 + this.bottomIndicatorHeight })
+        .padding({ left: 16, right: 16, bottom: 48 + Math.max(this.bottomIndicatorHeight, 16) })
         .width('100%')
       }
       .layoutWeight(1)
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
+      .align(Alignment.Top)
     }
     .width('100%')
     .height('100%')

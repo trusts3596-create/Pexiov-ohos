@@ -24,6 +24,7 @@ export struct ViewerPage {
   onBack: () => void = () => {
   };
   @StorageProp('heroExitDim') @Watch('onHeroExit') heroExitDim: number = 1;
+  @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @State index: number = 0;
   @State pixel: image.PixelMap | undefined = undefined;
   @State loadingImage: boolean = false;
@@ -339,13 +340,14 @@ export struct ViewerPage {
         }
         .backgroundColor('#80000000')
         .borderRadius(Radius.capsule)
-        .position({ right: 12, bottom: 12 })
+        .position({ right: 16, bottom: 14 })
         .onClick(() => {
           this.shareCurrent();
         })
       }
       .layoutWeight(1)
       .width('100%')
+      .margin({ bottom: 10 })
       .backgroundColor(Color.Black)
       .onAreaChange((oldValue: Area, newValue: Area) => {
         this.stageW = Number(newValue.width);
@@ -390,39 +392,43 @@ export struct ViewerPage {
       )
 
       Row({ space: 12 }) {
-        Button('上一页')
-          .fontSize(13)
-          .layoutWeight(1)
-          .backgroundColor(Theme.glassStrong)
-          .fontColor(Theme.textPrimary)
-          .enabled(this.index > 0)
-          .onClick(() => {
-            if (this.index > 0) {
-              this.loadPage(this.index - 1);
-            }
-          })
+        if (this.pageCount() > 1) {
+          Button('上一页')
+            .fontSize(13)
+            .layoutWeight(1)
+            .backgroundColor(Theme.glassStrong)
+            .fontColor(Theme.textPrimary)
+            .enabled(this.index > 0)
+            .onClick(() => {
+              if (this.index > 0) {
+                this.loadPage(this.index - 1);
+              }
+            })
+        }
         Button(this.zoom > 1.0 ? '还原缩放' : '双指可缩放')
           .fontSize(12)
           .layoutWeight(1)
-          .backgroundColor(Theme.glass)
-          .fontColor(Theme.textSecondary)
+          .backgroundColor(this.pageCount() > 1 ? Theme.glass : Theme.glassStrong)
+          .fontColor(this.pageCount() > 1 ? Theme.textSecondary : Theme.textPrimary)
           .onClick(() => {
             this.zoom = 1.0;
             this.baseScale = 1.0;
           })
-        Button('下一页')
-          .fontSize(13)
-          .layoutWeight(1)
-          .backgroundColor(Theme.accentStrong)
-          .enabled(this.index < this.pageCount() - 1)
-          .onClick(() => {
-            if (this.index < this.pageCount() - 1) {
-              this.loadPage(this.index + 1);
-            }
-          })
+        if (this.pageCount() > 1) {
+          Button('下一页')
+            .fontSize(13)
+            .layoutWeight(1)
+            .backgroundColor(Theme.accentStrong)
+            .enabled(this.index < this.pageCount() - 1)
+            .onClick(() => {
+              if (this.index < this.pageCount() - 1) {
+                this.loadPage(this.index + 1);
+              }
+            })
+        }
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 8, bottom: 12 })
+      .padding({ left: 16, right: 16, top: 10, bottom: Math.max(this.bottomIndicatorHeight, 0) + 12 })
     }
     .width('100%')
     .height('100%')

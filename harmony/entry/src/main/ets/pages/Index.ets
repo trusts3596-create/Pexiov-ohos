@@ -162,9 +162,9 @@ struct Index {
     }
   }
 
-  /** 横屏 / 宽屏断点：隐藏底部 Dock，切换左侧窄边 Side Rail。 */
+  /** 横屏 / 宽屏 / 折叠展开断点（600vp）：隐藏底部 Dock，切换左侧窄边 Side Rail。 */
   private useRail(): boolean {
-    return this.windowWidthVp >= 840;
+    return this.windowWidthVp >= 600;
   }
 
   /** 横竖屏 / 折叠切换后重读系统避让区：顶栏安全区、手势条高度与左侧挖孔同步，避免白条回流。 */

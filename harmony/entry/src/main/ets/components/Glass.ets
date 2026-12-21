@@ -402,9 +402,10 @@ export function gridColumns(base: number): number {
   }
   const margin = gridMargin();
   const gap = gridGap();
-  const avail = Math.max(width - margin * 2, 0);
-  // 目标卡片最小宽约 210vp，按容器宽度自适应多列（3..6），替代宽屏固定 2/4 列。
-  const fit = Math.floor((avail + gap) / (210 + gap));
+  const rail = width >= 600 ? 72 : 0;
+  const avail = Math.max(width - rail - margin * 2, 0);
+  // 目标卡片最小宽约 195vp，按容器可用宽度自适应多列（3..6），替代宽屏固定 2/4 列。
+  const fit = Math.floor((avail + gap) / (195 + gap));
   const floorCols = width < 840 || (h !== undefined && h > 0 && h < 500) ? 3 : 4;
   return Math.max(base, floorCols, Math.min(fit, 6));
 }
