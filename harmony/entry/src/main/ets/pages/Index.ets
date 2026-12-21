@@ -99,6 +99,10 @@ struct Index {
   @State searchEditing: boolean = false;
   // Status-bar inset (vp) while in immersive full-screen layout.
   @State topInset: number = 0;
+  // 横屏/宽屏侧栏形态：窗口尺寸与左侧挖孔/安全区避让（vp）。
+  @State windowWidthVp: number = 0;
+  @State windowHeightVp: number = 0;
+  @State leftInset: number = 0;
   // Floating dock slider state.
   @State dockWidth: number = 0;
   @State dockTabWidth: number = 0;
@@ -119,6 +123,7 @@ struct Index {
   /** 快速连点防抖：路由推入后 260ms 内忽略重复点击，避免转场抢跑/双 push。 */
   private openLockUntil: number = 0;
   private fallbackTimer: number = -1;
+  private heroActiveTimer: number = -1;
 
   async aboutToAppear(): Promise<void> {
     try {
@@ -157,17 +162,30 @@ struct Index {
     }
   }
 
-  /** 横竖屏 / 折叠切换后重读系统避让区：顶栏安全区与手势条高度同步，避免白条回流。 */
+  /** 横屏 / 宽屏断点：隐藏底部 Dock，切换左侧窄边 Side Rail。 */
+  private useRail(): boolean {
+    return this.windowWidthVp >= 840;
+  }
+
+  /** 横竖屏 / 折叠切换后重读系统避让区：顶栏安全区、手势条高度与左侧挖孔同步，避免白条回流。 */
   private syncInsets(): void {
     if (this.mainWindow === undefined) {
       return;
     }
+    let leftPx = 0;
     try {
       const sys = this.mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
       this.topInsetPx = sys.topRect.height;
       this.topInset = this.getUIContext().px2vp(this.topInsetPx);
+      leftPx = Math.max(leftPx, sys.leftRect.width);
     } catch (e) {
     }
+    try {
+      const cut = this.mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_CUTOUT);
+      leftPx = Math.max(leftPx, cut.leftRect.width);
+    } catch (e) {
+    }
+    this.leftInset = this.getUIContext().px2vp(leftPx);
     try {
       const nav = this.mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
       AppStorage.setOrCreate('bottomIndicatorHeight', this.getUIContext().px2vp(nav.bottomRect.height));
@@ -442,6 +460,7 @@ struct Index {
     this.openLockUntil = now + 260;
     if (route.heroId.length > 0) {
       AppStorage.setOrCreate('heroExitDim', 1);
+      this.flashHeroActive(Motion.HERO_ENTER_MS + 30);
     }
     this.routes = this.routes.concat([route]);
     this.navStack.pushPathByName(route.name, route, (info: PopInfo) => {
@@ -468,12 +487,27 @@ struct Index {
       this.fallbackPop();
       return true;
     }
+    if (this.isHeroNav(top)) {
+      this.flashHeroActive(Motion.HERO_EXIT_MS + 30);
+    }
     if (this.navStack.size() > 0) {
       this.navStack.pop();
     } else {
       this.onRoutePopped();
     }
     return true;
+  }
+
+  /** 转场期间临时置 heroActive：卡片角标/暗角淡出，动画结束自动复位。 */
+  private flashHeroActive(ms: number): void {
+    AppStorage.setOrCreate('heroActive', 1);
+    if (this.heroActiveTimer >= 0) {
+      clearTimeout(this.heroActiveTimer);
+    }
+    this.heroActiveTimer = setTimeout(() => {
+      this.heroActiveTimer = -1;
+      AppStorage.setOrCreate('heroActive', 0);
+    }, ms);
   }
 
   private isHeroNav(route: Route): boolean {
@@ -502,6 +536,7 @@ struct Index {
         this.onRoutePopped();
       }
       AppStorage.setOrCreate('heroExitDim', 1);
+      AppStorage.setOrCreate('heroActive', 0);
     }, Motion.FALLBACK_OUT_MS + 10);
   }
 
@@ -606,12 +641,14 @@ struct Index {
       }
       .width('100%')
       .height('100%')
+      .backgroundColor(Theme.bgPrimary)
     }
+    .mode(NavDestinationMode.STANDARD)
     .hideTitleBar(false)
     .title(this.titleFor(name))
     .backgroundColor(Theme.bgPrimary)
-    // hero 路由禁用系统默认侧滑（返回/进入统一由两端 geometryTransition 驱动），其余路由保留默认。
-    .systemTransition(this.isHeroNav(this.routeOf(param)) ? NavigationSystemTransitionType.NONE : NavigationSystemTransitionType.DEFAULT)
+    // hero 路由与设置页禁用系统默认侧滑（避免与几何转场抢跑/半屏重叠残影），其余保留默认。
+    .systemTransition(this.isHeroNav(this.routeOf(param)) || name === ROUTE_SETTINGS ? NavigationSystemTransitionType.NONE : NavigationSystemTransitionType.DEFAULT)
     .onBackPressed(() => {
       if (NavManager.closeTopOverlay()) {
         return true;
@@ -797,6 +834,45 @@ struct Index {
   }
 
   /** Floating frosted-glass dock: pan-draggable slider + spring snap + haptic ticks. */
+  /** 横屏 / 宽屏左侧窄边 Side Rail：避让左侧挖孔安全区，选中项用强调色胶囊。 */
+  @Builder
+  sideRail() {
+    Column({ space: 10 }) {
+      ForEach(TABS, (item: TabItem) => {
+        Column({ space: 3 }) {
+          Icon({
+            name: this.tab === item.id ? item.iconSelected : item.icon,
+            iconSize: 22,
+            color: this.tab === item.id ? Theme.textContrary : Theme.textSecondary,
+          })
+          Text(item.label)
+            .fontSize(10)
+            .fontWeight(this.tab === item.id ? FontWeight.Medium : FontWeight.Regular)
+            .fontColor(this.tab === item.id ? Theme.textContrary : Theme.textSecondary)
+        }
+        .width(56)
+        .height(56)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .borderRadius(Radius.group)
+        .backgroundColor(this.tab === item.id ? Theme.accent : Color.Transparent)
+        .onClick(() => {
+          if (this.tab !== item.id) {
+            this.hapticLight();
+            this.switchTab(item.id);
+          }
+        })
+      }, (item: TabItem) => 'rail_' + item.id)
+    }
+    .width(72 + this.leftInset)
+    .height('100%')
+    .padding({ left: this.leftInset, top: 16, bottom: Math.max(this.bottomIndicatorHeight, 12) })
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+    .backgroundColor(Theme.glass)
+    .border({ width: { right: 0.5 }, color: Theme.isLight() ? '#33000000' : '#40FFFFFF' })
+  }
+
   @Builder
   dockBar() {
     Stack({ alignContent: Alignment.TopStart }) {
@@ -885,41 +961,65 @@ struct Index {
           } else {
             Navigation(this.navStack) {
               Stack({ alignContent: Alignment.Bottom }) {
-                Column() {
-                  if (this.initError.length > 0) {
-                    Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
+                if (this.useRail()) {
+                  Row() {
+                    this.sideRail()
+                    Column() {
+                      if (this.initError.length > 0) {
+                        Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
+                      }
+                      Column() {
+                        this.tabContent()
+                      }
+                      .layoutWeight(1)
+                      .width('100%')
+                    }
+                    .layoutWeight(1)
+                    .height('100%')
                   }
-                  Column() {
-                    this.tabContent()
-                  }
-                  .layoutWeight(1)
                   .width('100%')
-                }
-                .width('100%')
-                .height('100%')
+                  .height('100%')
+                } else {
+                  Column() {
+                    if (this.initError.length > 0) {
+                      Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
+                    }
+                    Column() {
+                      this.tabContent()
+                    }
+                    .layoutWeight(1)
+                    .width('100%')
+                  }
+                  .width('100%')
+                  .height('100%')
 
-                if (!this.searchEditing && !this.keyboardShown) {
-                  // 动态模糊层：与 Dock 同足迹的透明层，仅在此层插值 backdropBlur，
-                  // 避免 backdropBlur(0) 覆盖底座 backgroundBlurStyle 的材质模糊。
-                  Row()
-                    .width('94%')
-                    .constraintSize({ maxWidth: 560 })
-                    .height(DOCK_HEIGHT)
-                    .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
-                    .borderRadius(Radius.large)
-                    .clip(true)
-                    .backdropBlur(this.dockBlur)
-                    .hitTestBehavior(HitTestMode.None)
-                    .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
-                      .animation({ duration: Motion.DOCK_FADE_MS, curve: Curve.EaseOut }))
-                  this.dockBar()
+                  if (!this.searchEditing && !this.keyboardShown) {
+                    // 动态模糊层：与 Dock 同足迹的透明层，仅在此层插值 backdropBlur，
+                    // 避免 backdropBlur(0) 覆盖底座 backgroundBlurStyle 的材质模糊。
+                    Row()
+                      .width('94%')
+                      .constraintSize({ maxWidth: 560 })
+                      .height(DOCK_HEIGHT)
+                      .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
+                      .borderRadius(Radius.large)
+                      .clip(true)
+                      .backdropBlur(this.dockBlur)
+                      .hitTestBehavior(HitTestMode.None)
+                      .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
+                        .animation({ duration: Motion.DOCK_FADE_MS, curve: Curve.EaseOut }))
+                    this.dockBar()
+                  }
                 }
               }
               .width('100%')
               .height('100%')
               .onAreaChange((oldValue: Area, newValue: Area) => {
-                AppStorage.setOrCreate('windowWidthVp', Number(newValue.width));
-                AppStorage.setOrCreate('windowHeightVp', Number(newValue.height));
+                const w = Number(newValue.width);
+                const h = Number(newValue.height);
+                this.windowWidthVp = w;
+                this.windowHeightVp = h;
+                AppStorage.setOrCreate('windowWidthVp', w);
+                AppStorage.setOrCreate('windowHeightVp', h);
                 this.syncInsets();
               })
             }

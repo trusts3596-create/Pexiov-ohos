@@ -35,6 +35,8 @@ export struct DetailPage {
   @State loading: boolean = true;
   @State error: string = '';
   @State cover: image.PixelMap | undefined = undefined;
+  @State coverLoading: boolean = true;
+  @State coverFailed: boolean = false;
   @State favorite: boolean = false;
   @State syncing: boolean = false;
   @State downloading: boolean = false;
@@ -132,10 +134,22 @@ export struct DetailPage {
     const cached = ImageLoader.peek(url);
     if (cached !== undefined) {
       this.cover = cached;
+      this.coverLoading = false;
+      this.coverFailed = false;
+    } else if (this.cover === undefined) {
+      this.coverLoading = true;
+      this.coverFailed = false;
     }
     ImageLoader.load(url).then((pm: image.PixelMap | undefined) => {
-      if (pm !== undefined && pm !== this.cover) {
-        this.cover = pm;
+      if (pm !== undefined) {
+        if (pm !== this.cover) {
+          this.cover = pm;
+        }
+        this.coverLoading = false;
+        this.coverFailed = false;
+      } else if (this.cover === undefined) {
+        this.coverLoading = false;
+        this.coverFailed = true;
       }
     });
   }
@@ -533,7 +547,7 @@ export struct DetailPage {
                 })
             } else {
               Column() {
-                if (this.loading) {
+                if (this.loading || this.coverLoading || !this.coverFailed) {
                   LoadingProgress().width(32).height(32).color(Theme.accent)
                 } else {
                   Text(this.error.length > 0 ? this.error : '封面加载失败，点「看图」重试')

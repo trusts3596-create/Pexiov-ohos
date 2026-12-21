@@ -194,6 +194,7 @@ export struct IllustCard {
   coverRatioOverride: number = 0;
   /** 共享元素锚点 ID（由网格按 tab 前缀生成）；空串表示不参与转场。 */
   heroId: string = '';
+  @StorageProp('heroActive') heroActive: number = 0;
   @StorageProp('windowHeightVp') windowHeightVp: number = 800;
   @State pixelMap: image.PixelMap | undefined = undefined;
 
@@ -265,6 +266,7 @@ export struct IllustCard {
             angle: 180,
             colors: [['#00000000', 0.6], ['#59000000', 1.0]],
           })
+          .opacity(this.heroActive > 0 ? 0 : 1)
           .hitTestBehavior(HitTestMode.None)
 
         Row({ space: 4 }) {
@@ -294,6 +296,7 @@ export struct IllustCard {
           }
         }
         .padding(6)
+        .opacity(this.heroActive > 0 ? 0 : 1)
 
         if (this.illust.isUgoira) {
           Icon({ name: ICON_PLAY, iconSize: 26, color: '#E6FFFFFF' })
@@ -392,19 +395,18 @@ export function gridGap(): number {
  * 矮视口（手机横屏，高<500vp）保持 3 列保证可读性；上限 4。 */
 export function gridColumns(base: number): number {
   const w = AppStorage.get<number>('windowWidthVp');
+  const h = AppStorage.get<number>('windowHeightVp');
   const width = w === undefined ? 0 : w;
   if (width <= 0 || width < 600) {
     return base;
   }
-  if (width < 840) {
-    return Math.max(base, 3);
-  }
-  const h = AppStorage.get<number>('windowHeightVp');
-  const height = h === undefined ? 0 : h;
-  if (height > 0 && height < 500) {
-    return Math.max(base, 3);
-  }
-  return Math.max(base, 4);
+  const margin = gridMargin();
+  const gap = gridGap();
+  const avail = Math.max(width - margin * 2, 0);
+  // 目标卡片最小宽约 210vp，按容器宽度自适应多列（3..6），替代宽屏固定 2/4 列。
+  const fit = Math.floor((avail + gap) / (210 + gap));
+  const floorCols = width < 840 || (h !== undefined && h > 0 && h < 500) ? 3 : 4;
+  return Math.max(base, floorCols, Math.min(fit, 6));
 }
 
 /** 网格内容底部避让单一来源：Dock 高 60 + 悬浮间距 max(ind-8,12) + 12 呼吸间隙。 */

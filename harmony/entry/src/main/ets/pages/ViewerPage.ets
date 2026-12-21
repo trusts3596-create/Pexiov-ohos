@@ -39,6 +39,7 @@ export struct ViewerPage {
   @State stageW: number = 0;
   @State stageH: number = 0;
   private baseScale: number = 1.0;
+  private errorToken: number = 0;
 
   aboutToAppear(): void {
     if (this.heroId.length > 0 && !HeroAnchor.coverAlive(this.heroId)) {
@@ -126,6 +127,7 @@ export struct ViewerPage {
 
   private async loadPage(index: number): Promise<void> {
     this.index = index;
+    const token = ++this.errorToken;
     AppStorage.setOrCreate('viewerIdx_' + this.illust.id, index);
     Prefs.putString('viewer_idx_' + this.illust.id, '' + index);
     this.zoom = 1.0;
@@ -149,7 +151,12 @@ export struct ViewerPage {
       if (pm !== undefined) {
         this.applyPixel(pm, this.pixel !== undefined && pm !== this.pixel);
       } else if (cached === undefined) {
-        this.imageError = '图片加载失败（可能需要重试或当前网络无法访问 i.pximg.net）';
+        // 失败态防抖：弱网下延迟 260ms 再显示错误，若期间已换页/成功则忽略。
+        setTimeout(() => {
+          if (token === this.errorToken && this.pixel === undefined) {
+            this.imageError = '图片加载失败（可能需要重试或当前网络无法访问 i.pximg.net）';
+          }
+        }, 260);
       }
     } finally {
       this.loadingImage = false;

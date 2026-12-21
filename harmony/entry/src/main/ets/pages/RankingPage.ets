@@ -99,50 +99,49 @@ export struct RankingPage {
     Stack() {
       GlassBackground()
       Column() {
+        // 紧凑单行：标题 + 横向滚动分类条 + 刷新，压缩顶栏高度让首屏多显示一行卡片。
         Row() {
           Text('排行')
-            .fontSize(24)
+            .fontSize(20)
             .fontWeight(FontWeight.Bold)
             .fontColor(Theme.textPrimary)
-          Blank()
-          Row({ space: 4 }) {
+          Scroll() {
+            Row({ space: 6 }) {
+              ForEach(CHIPS, (chip: RankingChip) => {
+                Text(chip.label)
+                  .fontSize(12)
+                  .fontColor(this.mode === chip.value ? Theme.textContrary : (chip.r18 && !this.r18Allowed ? Theme.textMuted : Theme.textSecondary))
+                  .backgroundColor(this.mode === chip.value ? Theme.accentStrong : Theme.glass)
+                  .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                  .borderRadius(Radius.capsule)
+                  .border({ width: 1, color: Theme.glassBorder })
+                  .onClick(() => {
+                    this.selectMode(chip.value, chip.r18);
+                  })
+              }, (chip: RankingChip) => chip.value)
+            }
+            .padding({ left: 2, right: 2 })
+          }
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
+          .align(Alignment.Start)
+          .layoutWeight(1)
+          .margin({ left: 10, right: 6 })
+          Row({ space: 3 }) {
             Icon({ name: ICON_REFRESH, iconSize: 14, color: Theme.accent })
             Text('刷新')
-              .fontSize(13)
+              .fontSize(12)
               .fontColor(Theme.accent)
           }
-          .padding({ left: 6, top: 4, bottom: 4 })
+          .padding({ left: 4, top: 4, bottom: 4 })
           .onClick(() => {
             Haptics.light();
             this.load(true);
           })
         }
         .width('100%')
-        .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 6 })
-
-        Scroll() {
-          Row({ space: 8 }) {
-            ForEach(CHIPS, (chip: RankingChip) => {
-              Text(chip.label)
-                .fontSize(12)
-                .fontColor(this.mode === chip.value ? Theme.textContrary : (chip.r18 && !this.r18Allowed ? Theme.textMuted : Theme.textSecondary))
-                .backgroundColor(this.mode === chip.value ? Theme.accentStrong : Theme.glass)
-                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-                .borderRadius(Radius.capsule)
-                .border({ width: 1, color: Theme.glassBorder })
-                .onClick(() => {
-                  this.selectMode(chip.value, chip.r18);
-                })
-            }, (chip: RankingChip) => chip.value)
-          }
-          .padding({ left: gridMargin(), right: gridMargin() })
-        }
-        .scrollable(ScrollDirection.Horizontal)
-        .scrollBar(BarState.Off)
-          .edgeEffect(EdgeEffect.Spring)
-          .align(Alignment.Top)
-        .width('100%')
-        .margin({ bottom: 8 })
+        .padding({ left: gridMargin(), right: gridMargin(), top: 8, bottom: 4 })
 
         if (this.loading && this.items.length === 0) {
           StatusHint({ text: '正在加载排行…', loading: true })
