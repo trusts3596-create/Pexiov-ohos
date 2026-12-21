@@ -1,12 +1,13 @@
 [versions]
-# CPF-KMP-CMP fork of Kotlin with ohosArm64/ohosX64 targets (KMP 2.2.21 / release 1.3.0).
-kotlin = "2.2.21-1.3.0"
+# CPF-KMP-CMP fork of Kotlin with ohosArm64/ohosX64 targets (KMP 2.4.21 / release 0.2.0-05).
+kotlin = "2.4.21-0.2.0-05"
 # HarmonyOS-adapted multiplatform libraries (published on maven.eazytec-cloud.com).
-kotlinx-coroutines = "1.10.2-1.0.0"
-kotlinx-serialization = "1.9.1-1.0.0"
-atomicfu = "0.31.0-1.0.0"
-# Akinterop (ArkTS <-> Kotlin FFI) toolchain.
-akinterop = "1.2.0"
+# 0.1.0-07 is the newest published CPF line for these artifacts; no 0.2.0-* line exists on nexus.
+kotlinx-coroutines = "1.11.0-0.1.0-07"
+kotlinx-serialization = "1.11.0-0.1.0-07"
+atomicfu = "0.33.0-0.1.0-07"
+# Akinterop (ArkTS <-> Kotlin FFI) toolchain. 1.3.0-12 is the first line with ohos_x64 support.
+akinterop = "1.3.0-12"
 junit = "4.13.2"
 
 [libraries]
