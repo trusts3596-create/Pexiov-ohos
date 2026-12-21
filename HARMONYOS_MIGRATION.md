@@ -15,7 +15,8 @@ ArkTS + ArkUI 原生界面 + Kotlin Multiplatform 共享业务层（CPF-KMP-CMP 
 - 实测构建结果（2026-12-21）：
   - `shared`：`gradlew.bat :ohos-bridge:linkDebugSharedOhosArm64 --no-daemon` → `BUILD SUCCESSFUL`，产出 `libkn.so`（12.95 MB）与 `ffi_export.d.ts`。
   - `harmony`：`ohpm install --all` 成功；`hvigorw.bat assembleHap --mode module -p product=default -p module=entry@default -p buildMode=debug --no-daemon` → `BUILD SUCCESSFUL`，产出 `harmony/entry/build/default/outputs/default/entry-default-unsigned.hap`（15.3 MB，含 `libs/arm64-v8a/libentry.so`、`libkn.so`、`ets/modules.abc`）。
-- **未验证**：无真机/模拟器连接、未签名、未运行；运行时行为（FFI 注册、登录、接口、图片、播放器等）与 KMP 单元测试均未执行。详见 `docs/migration-status.md` 第 4 节。
+- 宿主单测（2026-12-21）：`gradlew.bat :core:jvmTest :pixiv-api:jvmTest --no-daemon --console=plain` → `BUILD SUCCESSFUL`，11/11 通过（库模块额外声明了 `jvm()` 目标）。
+- **未验证**：无真机/模拟器连接、未签名、未安装运行；运行时行为（FFI 注册、登录、接口、图片、播放器等）未实测。详见 `docs/migration-status.md` 第 4 节。
 
 ## 3. 本机工具链与必要的环境准备
 

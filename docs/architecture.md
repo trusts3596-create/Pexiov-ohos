@@ -24,7 +24,7 @@ Pexiov/
 │   ├── settings.gradle.kts         # 仅 include shared 子模块
 │   ├── gradle/libs.versions.toml   # Kotlin 2.2.21-1.3.0, coroutines 1.10.2-1.0.0, serialization 1.9.1-1.0.0, akinterop 1.2.0
 │   ├── local.properties            # 本机路径（local.deveco.path，已 gitignore）
-│   ├── core/                       # PexiovJson 宽松 JSON 工具、平台抽象接口、CoreInfo
+│   ├── core/                       # PexiovJson 宽松 JSON 工具、平台抽象接口、CoreInfo（库模块另声明 jvm() 目标用于宿主单测）
 │   ├── models/                     # Illust/Novel/PixivUser/TagInfo/MuteRules/SaveFileName
 │   ├── pixiv-api/                  # PixivUrls、PixivParsers、NovelParsers、SearchQuery、SearchRules、
 │   │                               # ContentFilter、PixivAuth、MuteCodec、PixivCodec、PixivOriginal

@@ -173,7 +173,7 @@
 - 编译结果：
   - KMP：`BUILD SUCCESSFUL`（`linkDebugSharedOhosArm64`，产物 `libkn.so` 12.95 MB）
   - 鸿蒙：`ohpm install --all` 成功；`hvigorw assembleHap ...` → `BUILD SUCCESSFUL`，产出 `entry-default-unsigned.hap`（15.3 MB，含 `libentry.so` + `libkn.so` + `modules.abc`）
-- 测试结果：仅编译验证；ArkTS↔Kotlin 调用**未在设备上运行验证**；`commonTest` 未执行。
+- 测试结果：宿主侧 JVM 单测 `.\gradlew.bat :core:jvmTest :pixiv-api:jvmTest --no-daemon --console=plain` → `BUILD SUCCESSFUL`，11 个用例全部通过（0 失败）；ArkTS↔Kotlin 调用**未在设备上运行验证**（无设备、未签名）。
 - 尚存问题：未签名、无设备；模拟器 x86_64 产物未接入。
 
 ### 第三阶段：核心功能（大部分实现，待真机验证）
@@ -181,7 +181,7 @@
 - 修改文件：`pixiv-api/**`、`repository/**`、`entry/ets/{common,services,pages,components}/**`、`features/hidden-media/**`
 - 完成内容：登录（PKCE + Token 登录 + 刷新）、推荐、排行、搜索（作品/画师/小说）、作品详情、看图/多图、收藏（本地 + 账号同步）、画师主页、小说阅读与续读、设置（内容过滤/外观/下载/AI 翻译/隐藏入口）、下载队列、隐藏媒体扩展。
 - 编译结果：KMP `BUILD SUCCESSFUL`；鸿蒙 `hvigorw assembleHap` → `BUILD SUCCESSFUL`（15.3 MB HAP）。期间修复的编译错误：`arkts-no-props-by-index`（Base64URL 字母表改用 `charAt`）、`fs.writeSync` 参数需 `WriteOptions`、`IllustCard.aspectRatio` 与组件属性重名（改名 `coverRatio`）、`ViewerPage.scale` 与组件属性重名（改名 `zoom`）、AVPlayer `prepare/setSpeed/setVolume/seek` 返回 `void` 不能 `.catch`、API 26 无 `bufferingUpdate` 事件（移除监听）、`ActionSheet` 需 `message` 字段。
-- 测试结果：同第二阶段，未上机。
+- 测试结果：宿主 JVM 单测 11/11 通过（见第二阶段）；ArkTS 页面、原生库加载、登录与播放器未上机验证。
 - 尚存问题：见第 1 节 🟡/⬜ 与第 4 节。
 
 ### 第四阶段及以后：完整 UI / 隐藏媒体 / 优化（部分完成）
@@ -196,7 +196,7 @@
 3. **API 版本声明**：本机仅装 API 26 SDK；`build-profile.json5` 沿用模板的 `targetSdkVersion 6.0.1(21)` / `compatibleSdkVersion 5.0.5(17)`，在 API 26 工具链下编译通过，但 17/21 系统上的运行兼容性未验证。
 4. **`base64UrlNoPad` 实现细节**：按 3 字节分组编码，若输入长度不是 3 的倍数且 `remain === 1` 时只输出 2 个字符（正确），`remain === 2` 输出 3 个字符（正确）；`==` 填充已去除，符合 RFC 7636 的 BASE64URL 无填充要求。若实机登录失败，优先核对 verifier/challenge 与回调截获。
 5. **akinterop 生成代码告警**：链接阶段 C++ 出现大量 `-Wreorder` 类告警（生成胶水），非错误；未影响链接。
-6. **KMP 单元测试未运行**：已写 `shared/core/src/commonTest/.../CoreInfoTest.kt`；因只有 `ohosArm64/ohosX64` 目标，执行测试需要设备/模拟器或额外添加 JVM 目标（依赖是否发布 JVM 变体未验证）。
+6. **KMP 单元测试范围**：已通过新增 `jvm()` 目标在宿主运行 `:core:jvmTest` 与 `:pixiv-api:jvmTest`（11/11 通过）。`ohosArm64/ohosX64` 原生目标上的测试未执行（无设备）；`repository/translation/download` 尚无测试用例（`jvmTest NO-SOURCE`）。
 7. **下载原图候选回退、字幕挂载、AVPlayer 自定义请求头、相册写入**均只停留在编译通过或代码路径存在，运行时未验证；`DownloadManager.exportToAlbum` 的 `createAsset` 可能需要 `ohos.permission.WRITE_IMAGEVIDEO`（编译告警提示），当前 `module.json5` 未声明该权限，失败时会回退为「已存沙箱，未能写入相册」。
 8. **`SettingsPage.testAi` 请求格式**：使用 `postJson` 直接发送 Kotlin 生成的 JSON body；未对真实 OpenAI/Ollama 服务联调。
 9. **`SearchPage` 翻页策略**：网页搜索（未登录）用页码，app-api 用 `next_url` 游标；当 `batch.nextUrl === null` 且返回数量 >= 20 时仍允许按页码请求（兼容网页接口），但登录后非会员热度翻页会在 `searchRequest` 返回空串时立即结束，符合上游语义。

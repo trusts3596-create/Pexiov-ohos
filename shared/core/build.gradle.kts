@@ -1,8 +1,9 @@
-plugins {
+﻿plugins {
     alias(libs.plugins.kotlinMultiplatform)
 }
 
 kotlin {
+    jvm()
     ohosArm64()
     ohosX64()
 

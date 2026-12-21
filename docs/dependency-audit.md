@@ -122,10 +122,11 @@
    - `harmony/entry/src/main/cpp/types/libentry/ffi_export.d.ts`（akinterop 自动生成的 ArkTS 类型声明）
    - 编译过程中仅出现 C++ 初始化顺序告警（`-Wreorder` 等，来自 akinterop 生成的胶水代码），无错误。
 6. **hvigor 构建（API 26 SDK）**：`hvigorw.bat assembleHap --mode module -p product=default -p module=entry@default -p buildMode=debug --no-daemon` → `BUILD SUCCESSFUL`，产出 `harmony/entry/build/default/outputs/default/entry-default-unsigned.hap`（15.3 MB），包内含 `libs/arm64-v8a/libentry.so`（NAPI 桥）、`libs/arm64-v8a/libkn.so`、`ets/modules.abc`。未配置签名，`SignHap` 被跳过。
-7. **未验证项**：无 HarmonyOS 真机/模拟器连接（`hdc list targets` 为空），未安装运行；未做签名；`@ohos` API 行为、AVPlayer、WebView 登录、Asset Store 等在运行时表现均未实测；KMP 单元测试未执行。
+7. **未验证项**：无 HarmonyOS 真机/模拟器连接（`hdc list targets` 为空），未安装运行；未做签名；`@ohos` API 行为、AVPlayer、WebView 登录、Asset Store 等在运行时表现均未实测。
+8. **宿主侧单元测试**：为在不依赖设备的情况下验证移植逻辑，`core/models/pixiv-api/repository/translation/download` 额外声明了 `jvm()` 目标（`ohos-bridge` 仅 `ohosArm64`）。`.\gradlew.bat :core:jvmTest :pixiv-api:jvmTest --no-daemon --console=plain` → `BUILD SUCCESSFUL`：`pixiv-api` 10 个用例（网页排行解析、app-api 批量+游标、网页详情含 null 系列与标签译文、URL 构建、搜索输入/规则、内容过滤互锁+屏蔽、文件名、OAuth 表单/请求头/token 解析、原图候选、非法 JSON 容错）与 `core` 1 个用例全部通过，0 失败；首轮运行发现 3 处测试期望值与上游实际语义不符（网页排行不带 xRestrict、非法字符替换为下划线、120 秒过期窗口），已修正测试期望，移植代码行为与上游一致。
 
 ## 5. 结论
 
-- 工具链可行性：**已证实**（Kotlin/Native OHOS 目标可编译出 `libkn.so`，ArkTS 侧可编译进 HAP，且 `libkn.so` 已打包进 HAP）。
+- 工具链可行性：**已证实**（Kotlin/Native OHOS 目标可编译出 `libkn.so`，ArkTS 侧可编译进 HAP，且 `libkn.so` 已打包进 HAP；纯逻辑 JVM 单测 11/11 通过）。
 - 迁移策略：Kotlin 共享层保留全部纯业务规则（URL、解析、过滤、搜索规则、翻译请求/响应、下载状态机、OAuth 规则），ArkTS 负责 UI 与平台能力（HTTP、存储、WebView、AVPlayer、文件、相册）。该划分与上游 `data/` 纯函数可单测的设计一致，避免为 KMP 强行保留 OkHttp/Gson/Android API。
 - 未完成与不兼容项统一记录在 `docs/migration-status.md`，交接信息见根目录 `AGENT_HANDOFF.md`。
