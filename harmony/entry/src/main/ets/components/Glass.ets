@@ -199,11 +199,11 @@ export struct IllustCard {
 
   aboutToAppear(): void {
     this.loadCover();
-    HeroAnchor.enter(this.heroId);
+    HeroAnchor.enterSource(this.heroId);
   }
 
   aboutToDisappear(): void {
-    HeroAnchor.leave(this.heroId);
+    HeroAnchor.leaveSource(this.heroId);
   }
 
   private geoId(): string {
@@ -342,6 +342,11 @@ export struct IllustCard {
     .clip(true)
     .onClick(() => {
       this.onTap(this.illust);
+    })
+    .onVisibleAreaChange([0.0], (isVisible: boolean, currentRatio: number) => {
+      if (this.heroId.length > 0) {
+        HeroAnchor.setSourceVisible(this.heroId, isVisible && currentRatio > 0.02);
+      }
     })
     .gesture(
       LongPressGesture({ repeat: false })

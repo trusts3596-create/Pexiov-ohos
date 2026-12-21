@@ -59,8 +59,8 @@ export struct DetailPage {
     this.favorite = AppState.get().isFavorite(this.seed.id);
     // 源封面已被回收时，进入改用淡入 + 轻微放大兜底。
     if (this.heroId.length > 0) {
-      const anchored = HeroAnchor.isAlive(this.heroId);
-      HeroAnchor.enter(this.geoId());
+      const anchored = HeroAnchor.sourceUsable(this.heroId);
+      HeroAnchor.enterCover(this.geoId());
       if (!anchored) {
         this.heroDim = 0;
         this.heroScale = 0.92;
@@ -73,7 +73,7 @@ export struct DetailPage {
 
   aboutToDisappear(): void {
     if (this.heroId.length > 0) {
-      HeroAnchor.leave(this.geoId());
+      HeroAnchor.leaveCover(this.geoId());
     }
     NavManager.unregisterOverlayIf('bookmark-editor', this.overlayCloser);
   }

@@ -118,6 +118,7 @@ struct Index {
   private navStack: NavPathStack = new NavPathStack();
   /** 快速连点防抖：路由推入后 260ms 内忽略重复点击，避免转场抢跑/双 push。 */
   private openLockUntil: number = 0;
+  private fallbackTimer: number = -1;
 
   async aboutToAppear(): Promise<void> {
     try {
@@ -439,6 +440,9 @@ struct Index {
       }
     }
     this.openLockUntil = now + 260;
+    if (route.heroId.length > 0) {
+      AppStorage.setOrCreate('heroExitDim', 1);
+    }
     this.routes = this.routes.concat([route]);
     this.navStack.pushPathByName(route.name, route, (info: PopInfo) => {
       this.onRoutePopped();
@@ -459,12 +463,46 @@ struct Index {
     if (this.routes.length === 0) {
       return false;
     }
+    const top = this.routes[this.routes.length - 1];
+    if (this.isHeroNav(top) && !this.heroAnchorUsable(top)) {
+      this.fallbackPop();
+      return true;
+    }
     if (this.navStack.size() > 0) {
       this.navStack.pop();
     } else {
       this.onRoutePopped();
     }
     return true;
+  }
+
+  private isHeroNav(route: Route): boolean {
+    return (route.name === ROUTE_DETAIL || route.name === ROUTE_VIEWER) && route.heroId.length > 0;
+  }
+
+  /** 返回时锚点可用性：详情看来源卡片（在树且在视口），看图看详情封面。 */
+  private heroAnchorUsable(route: Route): boolean {
+    if (route.name === ROUTE_DETAIL) {
+      return HeroAnchor.sourceUsable(route.heroId);
+    }
+    return HeroAnchor.coverAlive(route.heroId);
+  }
+
+  /** 锚点不可用时的原地淡出/微缩放退场，动画结束再真正 pop，禁止空坐标飞出。 */
+  private fallbackPop(): void {
+    if (this.fallbackTimer >= 0) {
+      return;
+    }
+    AppStorage.setOrCreate('heroExitDim', 0);
+    this.fallbackTimer = setTimeout(() => {
+      this.fallbackTimer = -1;
+      if (this.navStack.size() > 0) {
+        this.navStack.pop();
+      } else {
+        this.onRoutePopped();
+      }
+      AppStorage.setOrCreate('heroExitDim', 1);
+    }, Motion.FALLBACK_OUT_MS + 10);
   }
 
   private back(): void {
@@ -572,32 +610,19 @@ struct Index {
     .hideTitleBar(false)
     .title(this.titleFor(name))
     .backgroundColor(Theme.bgPrimary)
-    .customTransition((operation: NavigationOperation, isEnter: boolean): Array<NavDestinationTransition> | undefined => {
-      const r = this.routeOf(param);
-      if ((r.name !== ROUTE_DETAIL && r.name !== ROUTE_VIEWER) || r.heroId.length === 0) {
-        return undefined;
-      }
-      if (isEnter) {
-        // 一镜到底：禁用侧滑进入动画，几何与圆角插值交给两端 geometryTransition。
-        AppStorage.setOrCreate('heroExitDim', 1);
-        return [{ duration: Motion.HERO_ENTER_MS, curve: Curve.EaseOut, event: () => {
-        } }];
-      }
-      if (HeroAnchor.isAlive(r.heroId)) {
-        return [{ duration: Motion.HERO_EXIT_MS, curve: Curve.EaseInOut, event: () => {
-        } }];
-      }
-      // 源卡片已被回收/不在视口：退场降级为淡出 + 轻微缩放收起，不空飞。
-      return [{ duration: Motion.FALLBACK_OUT_MS, curve: Curve.EaseOut, event: () => {
-        AppStorage.setOrCreate('heroExitDim', 0);
-      } }];
-    })
+    // hero 路由禁用系统默认侧滑（返回/进入统一由两端 geometryTransition 驱动），其余路由保留默认。
+    .systemTransition(this.isHeroNav(this.routeOf(param)) ? NavigationSystemTransitionType.NONE : NavigationSystemTransitionType.DEFAULT)
     .onBackPressed(() => {
       if (NavManager.closeTopOverlay()) {
         return true;
       }
       if (NavManager.isKeyboardVisible()) {
         NavManager.hideKeyboard();
+        return true;
+      }
+      const backRoute = this.routeOf(param);
+      if (this.isHeroNav(backRoute) && !this.heroAnchorUsable(backRoute)) {
+        this.fallbackPop();
         return true;
       }
       if (name === ROUTE_HIDDEN && this.hiddenBackHandler !== undefined) {

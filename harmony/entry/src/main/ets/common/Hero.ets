@@ -1,42 +1,83 @@
 /**
  * Shared-element (hero) transition registry.
- * Source anchors register their heroId while mounted (ref-counted: the grid card
- * and the detail cover behind a viewer may share one id); the destination page
- * checks liveness to decide between geometryTransition morph and fade/scale fallback.
- * IDs are prefixed by the source tab so the same illust opened from different tabs
- * never shares an anchor.
+ * Two independent namespaces:
+ *  - source anchors: grid card covers (mounted + visible-in-viewport tracking)
+ *  - cover anchors: detail cover behind an open viewer
+ * Geometry ids stay `hero_<tab>_<id>`; liveness checks gate geometryTransition so a
+ * recycled or off-screen card degrades to in-place fade/scale instead of flying to
+ * stale screen coordinates.
  */
 export function heroIdFor(tab: string, itemId: number): string {
   return 'hero_' + tab + '_' + itemId;
 }
 
 export class HeroAnchor {
-  private static alive: Map<string, number> = new Map<string, number>();
+  private static sources: Map<string, number> = new Map<string, number>();
+  private static sourceVisible: Map<string, boolean> = new Map<string, boolean>();
+  private static covers: Map<string, number> = new Map<string, number>();
 
-  static enter(id: string): void {
+  static enterSource(id: string): void {
     if (id.length === 0) {
       return;
     }
-    const n = HeroAnchor.alive.get(id);
-    HeroAnchor.alive.set(id, n === undefined ? 1 : n + 1);
+    const n = HeroAnchor.sources.get(id);
+    HeroAnchor.sources.set(id, n === undefined ? 1 : n + 1);
+    if (!HeroAnchor.sourceVisible.has(id)) {
+      HeroAnchor.sourceVisible.set(id, true);
+    }
   }
 
-  static leave(id: string): void {
+  static leaveSource(id: string): void {
     if (id.length === 0) {
       return;
     }
-    const n = HeroAnchor.alive.get(id);
+    const n = HeroAnchor.sources.get(id);
     if (n === undefined) {
       return;
     }
     if (n <= 1) {
-      HeroAnchor.alive.delete(id);
+      HeroAnchor.sources.delete(id);
+      HeroAnchor.sourceVisible.delete(id);
     } else {
-      HeroAnchor.alive.set(id, n - 1);
+      HeroAnchor.sources.set(id, n - 1);
     }
   }
 
-  static isAlive(id: string): boolean {
-    return id.length > 0 && HeroAnchor.alive.has(id);
+  static setSourceVisible(id: string, visible: boolean): void {
+    if (id.length > 0 && HeroAnchor.sources.has(id)) {
+      HeroAnchor.sourceVisible.set(id, visible);
+    }
+  }
+
+  /** 源卡片已挂载且在视口内，才允许几何飞回。 */
+  static sourceUsable(id: string): boolean {
+    return id.length > 0 && HeroAnchor.sources.has(id) && HeroAnchor.sourceVisible.get(id) !== false;
+  }
+
+  static enterCover(id: string): void {
+    if (id.length === 0) {
+      return;
+    }
+    const n = HeroAnchor.covers.get(id);
+    HeroAnchor.covers.set(id, n === undefined ? 1 : n + 1);
+  }
+
+  static leaveCover(id: string): void {
+    if (id.length === 0) {
+      return;
+    }
+    const n = HeroAnchor.covers.get(id);
+    if (n === undefined) {
+      return;
+    }
+    if (n <= 1) {
+      HeroAnchor.covers.delete(id);
+    } else {
+      HeroAnchor.covers.set(id, n - 1);
+    }
+  }
+
+  static coverAlive(id: string): boolean {
+    return id.length > 0 && HeroAnchor.covers.has(id);
   }
 }

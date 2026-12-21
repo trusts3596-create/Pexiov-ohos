@@ -41,7 +41,7 @@ export struct ViewerPage {
   private baseScale: number = 1.0;
 
   aboutToAppear(): void {
-    if (this.heroId.length > 0 && !HeroAnchor.isAlive(this.heroId)) {
+    if (this.heroId.length > 0 && !HeroAnchor.coverAlive(this.heroId)) {
       this.heroDim = 0;
       this.heroScale = 0.92;
     }
@@ -272,6 +272,8 @@ export struct ViewerPage {
             .width(this.fitWidth())
             .height(this.fitHeight())
             .objectFit(ImageFit.Contain)
+            .borderRadius(Radius.medium)
+            .clip(true)
             .geometryTransition(this.geoId(), { follow: true })
             .opacity(this.heroDim * this.imgAlpha)
             .scale({ x: this.zoom * this.heroScale, y: this.zoom * this.heroScale })
