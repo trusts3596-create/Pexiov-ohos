@@ -2,7 +2,7 @@
 
 - 交接时间：2026-12-21（Asia/Shanghai）
 - 原 Agent 平台：TraeCode（本地 Windows 开发环境，模型 DeepSeek-V4.1-Flash-1214）
-- 当前完成阶段（2026-12-21 22:35 更新，第九轮）：**纯官方原生化收敛**——颜色全部换 sys.color.*（bg/card/component_normal/divider/emphasize/text_primary·secondary·tertiary/text_primary_contrary/warning/connected/alert；applyTheme 同步 setColorMode 跟随深浅色）、圆角换 sys.float.corner_radius_level12/10/8/6/4、图标全部换官方 SymbolGlyph + sys.symbol.*（删除自绘 SVG/BackAction）、全部二级页启用 NavDestination 系统标题栏与圆形返回按钮（移除手写返回头部）、震动改官方 preset、onConfigurationUpdate 同步状态栏反色；详见 docs/official-native-convergence.md。构建通过，模拟器实测排行/我的/设置(NavDestination 标题栏+返回)/搜索；待复核浅色/拖动/其余二级页标题栏
+- 当前完成阶段（2026-12-21 22:50 更新，第十轮）：**最终收尾与打包准备**——Dock 滑块偏移修复并逐 Tab/拖动验证；上游 Android 自适应图标转换替换桌面图标（#80E3E0 + 白 P）；弃用 API/未捕获调用清零，Clean + Debug 构建 **0 error / 0 warning**；Release `buildMode=release` 构建签名成功；修复「跟随系统」主题下 `setColorMode → onConfigurationUpdate → applyTheme` 递归栈溢出导致启动崩溃；详见 docs/final-wrapup.md（含实际使用的 sys.color/sys.float/sys.symbol 清单、改动文件清单、保留手写项与缓存/卸载重装提醒）
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 
@@ -90,6 +90,19 @@
 - 代码：Radius/Theme 改资源 getter；AppState.applyTheme 同步 applicationContext.setColorMode；Icon.ets/HdIcon.ets 改 SymbolGlyph；Index destinationBuilder 全量 NavDestination 标题栏（titleFor）；Detail/Viewer/Actor/NovelReader/Downloads/Login/HiddenMediaHome 去掉手写返回头部；NovelReader aboutToDisappear 保存进度；vibrator 改 preset(ohos.vibrator.preset.impact)；EntryAbility onConfigurationUpdate 同步系统栏反色；删除 rawfile SVG 图标与 BackAction。
 - 模拟器实测：39_official_symbols_dock.jpeg（系统符号 Dock）、40_official_profile.jpeg、41_official_settings_nav_bar.jpeg（NavDestination 系统标题栏/圆形毛玻璃返回按钮）、42_official_search.jpeg；系统返回键从设置页正确弹回上一页。
 - HAP：artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap（16,653,462 B，sha256 08020281…）；上一版保留 …-signed-20261221-2216.hap（490cc6fa…）。
+
+### 2026-12-21 第十轮已完成（最终收尾：官方资源复核 + Dock 滑块修复 + 上游图标 + Release 打包，详见 `docs/final-wrapup.md`）
+- 官方资源复核：`sys.color.*` 12 个、`sys.float.corner_radius_level*` 5 个、`sys.symbol.*` 20 个全部为 SDK API 26 实存名称；自定义 `color.json` 仅保留 `start_window_background`（base `#80E3E0` / dark `#000000`）；保留硬编码仅图片遮罩/角标/玻璃高光半透明色、系统栏与窗口背景字符串、封面动图 `#E6FFFFFF` 图标。
+- Dock 修复：`Index.dockBar` 内层 Stack 挂 `onAreaChange`，格宽 `(width - 8)/5`，滑块 `translate(x+2, 4)`、高 52、宽 `格宽-4`；`clampDockX/nearestTabForX` 约束拖动与吸附；Tab 列完整居中；底部避让不叠加。
+- 启动崩溃修复：`AppState.applyResourceColorMode` 用 `appliedColorMode` 去重并在 `setColorMode` 前记录，阻断「跟随系统」主题下 `EntryAbility.onConfigurationUpdate → refreshSystemTheme → applyTheme` 无限递归（`RangeError: Stack overflow!`）。
+- 图标：临时 fetch `upstream`（`f3e426d`，随后移除 remote）确认上游无 HarmonyOS 工程；按上游 `ic_launcher_background.xml`/`ic_launcher_foreground.xml` 生成 `AppScope`/`entry` 的 `background.png`/`foreground.png`（1024×1024）与 `startIcon.png`（144×144）；`layered_image.json` 与 `app.json5`/`module.json5` 引用未变；`start_window_background` 改 `#80E3E0`。模拟器 `install -r` 后桌面图标已刷新；若仍为旧图标需卸载重装（会清数据）或清启动器缓存/重启。
+- 零告警：新增 `common/Toast.ets` 与 HAR `components/HdUi.ets`（safeToast/safeAlert/safeActionSheet，迁移 58 处弃用 API）；`getContext(this)`→`getUIContext().getHostContext()`；`Prefs/AuthService/HiddenMediaStore/MediaSourceRegistry/HiddenPlayerController` 包裹 try/catch；media/crypto syscap 加 `canIUse` + `// @SuppressWarnings syscap`；`DownloadManager.exportToAlbum` 的受限权限 `WRITE_IMAGEVIDEO` 用 `// @SuppressWarnings permission`（不申请 ACL 权限，失败回退沙箱）；`entry/src/main/cpp/CMakeLists.txt` 加 `-Wno-unused-command-line-argument` 消除 SDK 工具链 clang 告警。
+- 构建产物：
+  - Clean：`hvigorw.bat clean --no-daemon` → 0 warning / 0 error；Debug 全量 `assembleHap -p buildMode=debug` → **0 error / 0 warning**，`artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`（16,569,455 B，sha256 `b41921b917f33f5ff9b9fe196dc59fda83fe31e87a2e25c29156a620624c21d5`）。
+  - Release：`assembleHap -p buildMode=release` → `BUILD SUCCESSFUL` + `SignHap`，仅 1 条 hvigor 提示「未开启混淆」（`entry/build-profile.json5` release `obfuscation.enable=false` 有意保留）；`artifacts/Pexiov-1.6.119-harmony-arm64-release-signed.hap`（8,170,195 B，sha256 `7668d3344618fcd1a953c6153e570bbaeb9116d68bac112b18257a95e76eeec9`）；Release 未安装验证。
+  - 旧包保留：`…-debug-signed-20261221-2243.hap`、`…-release-signed-20261221-2242.hap` 及更早时间戳包。
+- 模拟器验证（Pura 90 `7FE0226305002039`，最终 Debug 包）：启动无崩溃；推荐/排行/搜索/星标/我的 5 个 Tab 滑块均对齐且内容正确（`round10_tab1..5_*.jpeg`、`round10_final_home.jpeg`）；Dock 拖动吸附到排行（`round10_dock_swipe.jpeg`）；设置页 NavDestination + Grouped List（`round10_settings.jpeg`）；桌面图标青底白 P（`round10_dock_home.jpeg` 首版）。
+- 未完成：设置页主题循环点击复测（共享模拟器被 QQ/人工操作打断）；Release 包上机；真机验证。Dock 拖动起点非当前 Tab 时 `dragStartX` 仍取当前 Tab 格坐标（已知行为）。
 
 ### 尚未开始（详见 docs/migration-status.md）
 - 🟡/⬜ 项：热门标签墙封面补齐与 UI、在线标签联想、页面切换动画、连续竖读漫画、动图 ugoira 逐帧播放、关注列表/分组、通知/画师新作提醒、小说导出 TXT、AI 批量翻译/漫画气泡回填/翻译缓存、主题/壁纸取色/模糊顶栏、图片缓存管理、检查更新、多语言 I18n、首次引导、后台下载/断点续传、ECH、系统分享/链接接管、x86_64 模拟器产物

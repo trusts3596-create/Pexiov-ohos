@@ -1,6 +1,6 @@
 # 迁移状态与阶段记录
 
-- 最近更新：2026-12-21（第九轮：纯官方原生化收敛——sys.color/sys.float/sys.symbol 官方资源、SymbolGlyph、全量 NavDestination 标题栏；详见 docs/official-native-convergence.md）
+- 最近更新：2026-12-21（第十轮：最终收尾——Dock 滑块对齐修复、上游桌面图标转换、启动主题递归崩溃修复、弃用/未捕获调用清零；Clean + Debug 构建 0 error / 0 warning，Release 构建签名成功；详见 docs/final-wrapup.md）
 - 上游基线：`Rinrroy/Pexiov` `2f335c9`（v1.6.119）
 - 当前分支：`harmony`
 
@@ -223,10 +223,10 @@
 3. **`rating_count` 回退口径**：2026 版 ranking JSON 只给 `rating_count`，当前按收藏数展示；若 pixiv 后续恢复 `bookmark_count` 会自动优先使用。
 4. **`hdc file recv` 路径**：Git Bash 下需 `MSYS_NO_PATHCONV=1` 且目标路径用反斜杠 Windows 路径（`D:\12.21\...`），远程路径保持 `/data/local/tmp/...`。
 5. **签名**：已配置 DevEco 自动签名（材料 `harmony/.sign/sign-config.json5`，不入库），`hvigorw assembleHap` 会执行 `SignHap` 并产出 `entry-default-signed.hap`。
-6. **API 版本声明**：本机仅装 API 26 SDK；`build-profile.json5` 沿用模板的 `targetSdkVersion 6.0.1(21)` / `compatibleSdkVersion 5.0.5(17)`，在 API 26 工具链下编译通过，但 17/21 系统上的运行兼容性未验证。
+6. **API 版本声明**：本机仅装 API 26 SDK；`build-profile.json5` 为 `compatibleSdkVersion 5.0.5(17)` / `targetSdkVersion 26.0.1`，在 API 26 工具链下编译通过，但低版本系统上的运行兼容性未验证。
 7. **akinterop 生成代码告警**：链接阶段 C++ 出现大量 `-Wreorder` 类告警（生成胶水），非错误；未影响链接。
 8. **KMP 单元测试范围**：`:core:jvmTest` 与 `:pixiv-api:jvmTest` 共 13 例通过；`ohosArm64/ohosX64` 原生目标测试未执行；`repository/translation/download` 尚无测试用例。
-9. **下载原图候选回退、字幕挂载、AVPlayer 自定义请求头、相册写入**均未上机验证；`DownloadManager.exportToAlbum` 的 `createAsset` 可能需要 `ohos.permission.WRITE_IMAGEVIDEO`（当前 `module.json5` 未声明），失败时会回退为「已存沙箱，未能写入相册」。
+9. **下载原图候选回退、字幕挂载、AVPlayer 自定义请求头、相册写入**均未上机验证；`DownloadManager.exportToAlbum` 的 `createAsset` 需要受限权限 `ohos.permission.WRITE_IMAGEVIDEO`（ACL，当前 `module.json5` 有意不申请，代码以 `// @SuppressWarnings permission` 标注），无授权时抛出并回退为「已存沙箱，未能写入相册」。
 10. **`SettingsPage.testAi` 请求格式**：使用 `postJson` 直接发送 Kotlin 生成的 JSON body；未对真实 OpenAI/Ollama 服务联调。
 11. **`SearchPage` 翻页策略**：已改为 `PixivService.searchFiltered` 统一处理（会员热度走游标，否则页码；一页不足 20 视为到底；登录后非会员热度首页即到底；`SearchRules` 预算最多 10 页），与上游 `searchFiltered` 一致。
 12. **Mute 规则字段兼容**：Kotlin `MuteCodec` 与上游一致（`kind/value/label`）；ArkTS `AppState.mute` 使用同结构 JSON 直接传给 Kotlin 过滤。

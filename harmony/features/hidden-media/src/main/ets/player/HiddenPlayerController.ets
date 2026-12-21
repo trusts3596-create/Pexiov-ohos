@@ -28,25 +28,35 @@ export const SPEED_OPTIONS: SpeedOption[] = [
 ];
 
 function toPlaybackSpeed(speed: number): media.PlaybackSpeed {
-  if (speed <= 0.6) {
-    return media.PlaybackSpeed.SPEED_FORWARD_0_50_X;
+  if (canIUse('SystemCapability.Multimedia.Media.VideoPlayer')) {
+    if (speed <= 0.6) {
+      // @SuppressWarnings syscap
+      return media.PlaybackSpeed.SPEED_FORWARD_0_50_X;
+    }
+    if (speed <= 0.85) {
+      // @SuppressWarnings syscap
+      return media.PlaybackSpeed.SPEED_FORWARD_0_75_X;
+    }
+    if (speed <= 1.1) {
+      // @SuppressWarnings syscap
+      return media.PlaybackSpeed.SPEED_FORWARD_1_00_X;
+    }
+    if (speed <= 1.35) {
+      // @SuppressWarnings syscap
+      return media.PlaybackSpeed.SPEED_FORWARD_1_25_X;
+    }
+    if (speed <= 1.6) {
+      // @SuppressWarnings syscap
+      return media.PlaybackSpeed.SPEED_FORWARD_1_50_X;
+    }
+    if (speed <= 1.85) {
+      // @SuppressWarnings syscap
+      return media.PlaybackSpeed.SPEED_FORWARD_1_75_X;
+    }
+    // @SuppressWarnings syscap
+    return media.PlaybackSpeed.SPEED_FORWARD_2_00_X;
   }
-  if (speed <= 0.85) {
-    return media.PlaybackSpeed.SPEED_FORWARD_0_75_X;
-  }
-  if (speed <= 1.1) {
-    return media.PlaybackSpeed.SPEED_FORWARD_1_00_X;
-  }
-  if (speed <= 1.35) {
-    return media.PlaybackSpeed.SPEED_FORWARD_1_25_X;
-  }
-  if (speed <= 1.6) {
-    return media.PlaybackSpeed.SPEED_FORWARD_1_50_X;
-  }
-  if (speed <= 1.85) {
-    return media.PlaybackSpeed.SPEED_FORWARD_1_75_X;
-  }
-  return media.PlaybackSpeed.SPEED_FORWARD_2_00_X;
+  return 1.0 as media.PlaybackSpeed;
 }
 
 /**
@@ -74,10 +84,26 @@ export class HiddenPlayerController {
     }
     this.surfaceId = surfaceId;
     if (this.player !== undefined) {
-      this.player.surfaceId = surfaceId;
+      try {
+        this.player.surfaceId = surfaceId;
+      } catch (e) {
+      }
       return;
     }
-    const player = await media.createAVPlayer();
+    let player: media.AVPlayer;
+    if (canIUse('SystemCapability.Multimedia.Media.AVPlayer')) {
+      try {
+        // @SuppressWarnings syscap
+        player = await media.createAVPlayer();
+      } catch (err) {
+        const e = err as BusinessError;
+        this.callbacks.onError(e.code, e.message);
+        return;
+      }
+    } else {
+      this.callbacks.onError(-1, 'AVPlayer is not supported on this device');
+      return;
+    }
     this.player = player;
     player.on('stateChange', (state: string) => {
       this.callbacks.onState(state);
@@ -96,7 +122,10 @@ export class HiddenPlayerController {
         }
         if (this.pendingSeekMs > 0) {
           try {
-            player.seek(Math.floor(this.pendingSeekMs), media.SeekMode.SEEK_CLOSEST);
+            if (canIUse('SystemCapability.Multimedia.Media.Core')) {
+              // @SuppressWarnings syscap
+              player.seek(Math.floor(this.pendingSeekMs), media.SeekMode.SEEK_CLOSEST);
+            }
           } catch (e) {
           }
           this.pendingSeekMs = 0;
@@ -114,13 +143,18 @@ export class HiddenPlayerController {
     player.on('error', (err: BusinessError) => {
       this.callbacks.onError(err.code, err.message);
     });
-    if (this.surfaceId.length > 0) {
-      player.surfaceId = this.surfaceId;
-    }
-    if (this.pendingUrl.length > 0) {
-      const url = this.pendingUrl;
-      this.pendingUrl = '';
-      player.url = url;
+    try {
+      if (this.surfaceId.length > 0) {
+        player.surfaceId = this.surfaceId;
+      }
+      if (this.pendingUrl.length > 0) {
+        const url = this.pendingUrl;
+        this.pendingUrl = '';
+        player.url = url;
+      }
+    } catch (err) {
+      const e = err as BusinessError;
+      this.callbacks.onError(e.code, e.message);
     }
   }
 
@@ -131,22 +165,37 @@ export class HiddenPlayerController {
       this.pendingUrl = url;
       return;
     }
-    const state = this.player.state;
-    if (state !== 'idle') {
-      await this.player.reset();
+    try {
+      const state = this.player.state;
+      if (state !== 'idle') {
+        await this.player.reset();
+      }
+      this.player.url = url;
+    } catch (err) {
+      const e = err as BusinessError;
+      this.callbacks.onError(e.code, e.message);
     }
-    this.player.url = url;
   }
 
   async play(): Promise<void> {
     if (this.player !== undefined && (this.player.state === 'prepared' || this.player.state === 'paused' || this.player.state === 'completed')) {
-      await this.player.play();
+      try {
+        await this.player.play();
+      } catch (err) {
+        const e = err as BusinessError;
+        this.callbacks.onError(e.code, e.message);
+      }
     }
   }
 
   async pause(): Promise<void> {
     if (this.player !== undefined && this.player.state === 'playing') {
-      await this.player.pause();
+      try {
+        await this.player.pause();
+      } catch (err) {
+        const e = err as BusinessError;
+        this.callbacks.onError(e.code, e.message);
+      }
     }
   }
 
@@ -168,7 +217,10 @@ export class HiddenPlayerController {
       return;
     }
     if (this.player.state === 'prepared' || this.player.state === 'playing' || this.player.state === 'paused' || this.player.state === 'completed') {
-      await this.player.seek(target, media.SeekMode.SEEK_CLOSEST);
+      if (canIUse('SystemCapability.Multimedia.Media.Core')) {
+        // @SuppressWarnings syscap
+        await this.player.seek(target, media.SeekMode.SEEK_CLOSEST);
+      }
     } else {
       this.pendingSeekMs = target;
     }

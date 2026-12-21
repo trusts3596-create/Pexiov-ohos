@@ -74,6 +74,22 @@
 
 ## 5. 桌面应用图标
 
-桌面（启动器）应用图标**单独处理**：HarmonyOS 工程沿用 DevEco 模板的 `AppScope/resources/base/media` 图标资源，符合
-HarmonyOS 图标规范；上游 Android 的 `res/drawable/ic_launcher_background.xml` /
-`ic_launcher_foreground.xml`（青底白色 P 矢量）仅用于上游 Android 启动器与关于页 `AppIcon`，本轮未用于替换 HarmonyOS 桌面图标。
+> 第十轮更新：应用内图标已在第九轮全部切换为官方 `SymbolGlyph` + `$r('sys.symbol.*')`，上文第 1–4 节的 SVG rawfile 图标体系仅作为历史记录保留。
+
+桌面（启动器）应用图标已在第十轮按上游 Android 自适应图标转换替换（2026-12-21）：
+
+- 上游来源：`app/src/main/res/drawable/ic_launcher_background.xml`（`#FF80E3E0` 满幅）与
+  `ic_launcher_foreground.xml`（白色 "P" 路径，viewport 192，`group pivot=96,96 scale=0.68`），
+  由 `mipmap-anydpi-v26/ic_launcher.xml` 组合。
+- 转换产物（矢量 pathData 按 0.68 比例居中光栅化）：
+  - `harmony/AppScope/resources/base/media/background.png`（1024×1024，青底）
+  - `harmony/AppScope/resources/base/media/foreground.png`（1024×1024，白 P 前景）
+  - `harmony/entry/src/main/resources/base/media/background.png`（1024×1024）
+  - `harmony/entry/src/main/resources/base/media/foreground.png`（1024×1024）
+  - `harmony/entry/src/main/resources/base/media/startIcon.png`（144×144，白 P，启动窗口图标）
+- 引用关系未变：`AppScope/app.json5` `icon: $media:layered_image`；`entry/module.json5` `icon: $media:layered_image`、
+  `startWindowIcon: $media:startIcon`、`startWindowBackground: $color:start_window_background`；
+  两份 `layered_image.json` 仍为 `background: $media:background` / `foreground: $media:foreground`。
+  `entry/src/main/resources/base/element/color.json` 的 `start_window_background` 设为 `#80E3E0`（`dark` 为 `#000000`）。
+- 上游仓库（fetch 到 `f3e426d`）没有 HarmonyOS 工程/图标资源，未 merge/pull 覆盖现有改动；仅按上游 Android 图标生成上述 PNG。
+- 若设备仍显示旧图标，请卸载重装（`hdc uninstall com.nexio.pixiv.harmony` 后重新安装，注意会清数据）或清理启动器缓存/重启模拟器。

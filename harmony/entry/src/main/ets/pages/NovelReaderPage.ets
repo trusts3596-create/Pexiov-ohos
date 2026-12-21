@@ -1,4 +1,3 @@
-import { promptAction } from '@kit.ArkUI';
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { AppState } from '../common/AppState';
 import { emptyNovel } from '../common/Defaults';
@@ -6,6 +5,7 @@ import { Novel } from '../common/Types';
 import { PixivService } from '../services/PixivService';
 import { Theme } from '../components/Glass';
 import { Icon, ICON_DOWNLOAD } from '../components/Icon';
+import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 /** 小说阅读页：详情加载、字号调节、段落阅读、进度保存与续读。 */
 @Component
@@ -67,7 +67,7 @@ export struct NovelReaderPage {
   /** Export the novel as a TXT file through the system document picker (no storage permission needed). */
   private async exportTxt(): Promise<void> {
     if (this.novel.content.length === 0) {
-      promptAction.showToast({ message: '正文还没加载好' });
+      safeToast(this.getUIContext(), '正文还没加载好');
       return;
     }
     const lines: string[] = [this.novel.title, this.novel.userName];
@@ -91,9 +91,9 @@ export struct NovelReaderPage {
       } finally {
         fs.closeSync(file);
       }
-      promptAction.showToast({ message: '已导出 ' + fileName });
+      safeToast(this.getUIContext(), '已导出 ' + fileName);
     } catch (e) {
-      promptAction.showToast({ message: '导出失败：' + JSON.stringify(e) });
+      safeToast(this.getUIContext(), '导出失败：' + JSON.stringify(e));
     }
   }
 
@@ -127,9 +127,9 @@ export struct NovelReaderPage {
                 this.scroller.scrollToIndex(this.savedIndex);
               } catch (e) {
               }
-              promptAction.showToast({ message: '已跳转到上次阅读位置（第 ' + (this.savedIndex + 1) + ' 段）' });
+              safeToast(this.getUIContext(), '已跳转到上次阅读位置（第 ' + (this.savedIndex + 1) + ' 段）');
             } else {
-              promptAction.showToast({ message: '暂无阅读进度' });
+              safeToast(this.getUIContext(), '暂无阅读进度');
             }
           })
         Row({ space: 3 }) {
@@ -218,7 +218,7 @@ export struct NovelReaderPage {
             .fontColor(Theme.accent)
             .onClick(() => {
               this.saveProgress();
-              promptAction.showToast({ message: '已保存阅读进度' });
+              safeToast(this.getUIContext(), '已保存阅读进度');
             })
         }
         .width('100%')

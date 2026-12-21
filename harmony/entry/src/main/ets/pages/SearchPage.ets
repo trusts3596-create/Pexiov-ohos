@@ -1,4 +1,4 @@
-import { promptAction } from '@kit.ArkUI';
+import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { Illust, Novel, PixivUser } from '../common/Types';
@@ -299,7 +299,7 @@ export struct SearchPage {
       this.query = value;
     }
     if (this.query.trim().length === 0) {
-      promptAction.showToast({ message: '请输入关键词，或用 #标签 搜索' });
+      safeToast(this.getUIContext(), '请输入关键词，或用 #标签 搜索');
       return;
     }
     this.setEditing(false);
@@ -422,7 +422,7 @@ export struct SearchPage {
   private async clearHistory(): Promise<void> {
     await AppState.get().clearSearchHistory();
     this.history = [];
-    promptAction.showToast({ message: '已清空搜索历史' });
+    safeToast(this.getUIContext(), '已清空搜索历史');
   }
 
   // ---------- tag wall ----------

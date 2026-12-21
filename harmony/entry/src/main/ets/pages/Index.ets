@@ -63,7 +63,8 @@ const TABS: TabItem[] = [
 
 const TAB_SEARCH: number = 2;
 const DOCK_HEIGHT: number = 60;
-const DOCK_SLIDER_INSET: number = 4;
+const DOCK_PAD: number = 4;
+const DOCK_SLIDER_GAP: number = 2;
 
 /**
  * Pexiov HarmonyOS root page (ArkUI).
@@ -109,7 +110,7 @@ struct Index {
 
   async aboutToAppear(): Promise<void> {
     try {
-      this.context = getContext(this) as common.UIAbilityContext;
+      this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
       try {
         this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
       } catch (e) {
@@ -235,11 +236,30 @@ struct Index {
     }
   }
 
+  private clampDockX(x: number): number {
+    const maxX = this.dockTabWidth * (TABS.length - 1);
+    if (x < 0) {
+      return 0;
+    }
+    if (x > maxX) {
+      return maxX;
+    }
+    return x;
+  }
+
+  private nearestTabForX(x: number): number {
+    if (this.dockTabWidth <= 0) {
+      return this.tab;
+    }
+    const idx = Math.round(x / this.dockTabWidth);
+    return Math.max(0, Math.min(TABS.length - 1, idx));
+  }
+
   private animateSliderTo(id: number): void {
     if (this.dockTabWidth <= 0) {
       return;
     }
-    const targetX = id * this.dockTabWidth;
+    const targetX = this.clampDockX(id * this.dockTabWidth);
     this.getUIContext().animateTo({
       duration: 320,
       curve: curves.springMotion(0.32, 0.9),
@@ -259,15 +279,16 @@ struct Index {
     this.switchTab(id);
   }
 
+  /** Width of the inner dock content area (padding excluded) split into 5 equal cells. */
   private onDockAreaChange(width: number): void {
     if (width <= 0) {
       return;
     }
     if (Math.abs(width - this.dockWidth) > 0.5) {
       this.dockWidth = width;
-      this.dockTabWidth = width / TABS.length;
+      this.dockTabWidth = Math.max((width - DOCK_PAD * 2) / TABS.length, 0);
       if (!this.dragging) {
-        this.sliderX = this.tab * this.dockTabWidth;
+        this.sliderX = this.clampDockX(this.tab * this.dockTabWidth);
       }
     }
   }
@@ -285,16 +306,9 @@ struct Index {
     if (this.dockTabWidth <= 0) {
       return;
     }
-    const maxX = this.dockTabWidth * (TABS.length - 1);
-    let x = this.dragStartX + offsetX;
-    if (x < 0) {
-      x = 0;
-    }
-    if (x > maxX) {
-      x = maxX;
-    }
+    const x = this.clampDockX(this.dragStartX + offsetX);
     this.sliderX = x;
-    const hover = Math.round(x / this.dockTabWidth);
+    const hover = this.nearestTabForX(x);
     if (hover !== this.dragHover) {
       this.dragHover = hover;
       this.hapticLight();
@@ -305,13 +319,13 @@ struct Index {
     if (!this.dragging) {
       return;
     }
-    const target = this.dragHover >= 0 ? this.dragHover : this.tab;
+    const target = this.dragHover >= 0 ? this.dragHover : this.nearestTabForX(this.sliderX);
     this.dragging = false;
     this.dragHover = -1;
     if (this.dockTabWidth <= 0) {
       return;
     }
-    const targetX = target * this.dockTabWidth;
+    const targetX = this.clampDockX(target * this.dockTabWidth);
     this.getUIContext().animateTo({
       duration: 360,
       curve: curves.springMotion(0.32, 0.9),
@@ -646,55 +660,61 @@ struct Index {
   /** Floating frosted-glass dock: pan-draggable slider + spring snap + haptic ticks. */
   @Builder
   dockBar() {
-    Stack({ alignContent: Alignment.Start }) {
-      Row()
-        .width(Math.max(this.dockTabWidth - DOCK_SLIDER_INSET * 2, 0))
-        .height(DOCK_HEIGHT - 12)
-        .borderRadius(Radius.group)
-        .backgroundColor(Theme.accent)
-        .translate({ x: this.sliderX + DOCK_SLIDER_INSET })
-        .margin({ top: 6 })
-      Row() {
-        ForEach(TABS, (item: TabItem) => {
-          Column({ space: 3 }) {
-            Icon({
-              name: this.highlightTab() === item.id ? item.iconSelected : item.icon,
-              iconSize: 21,
-              color: this.highlightTab() === item.id ? Theme.textContrary : Theme.textSecondary,
+    Stack({ alignContent: Alignment.TopStart }) {
+      // Inner measurement Stack: onAreaChange lives here, on the Stack that hosts the slider.
+      Stack({ alignContent: Alignment.TopStart }) {
+        Row()
+          .width(Math.max(this.dockTabWidth - DOCK_SLIDER_GAP * 2, 0))
+          .height(DOCK_HEIGHT - 8)
+          .borderRadius(Radius.group)
+          .backgroundColor(Theme.accent)
+          .translate({ x: this.sliderX + DOCK_SLIDER_GAP, y: 4 })
+        Row() {
+          ForEach(TABS, (item: TabItem) => {
+            Column({ space: 3 }) {
+              Icon({
+                name: this.highlightTab() === item.id ? item.iconSelected : item.icon,
+                iconSize: 21,
+                color: this.highlightTab() === item.id ? Theme.textContrary : Theme.textSecondary,
+              })
+              Text(item.label)
+                .fontSize(10)
+                .fontWeight(this.highlightTab() === item.id ? FontWeight.Medium : FontWeight.Regular)
+                .fontColor(this.highlightTab() === item.id ? Theme.textContrary : Theme.textSecondary)
+            }
+            .layoutWeight(1)
+            .height(DOCK_HEIGHT)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+            .onClick(() => {
+              this.onDockTap(item.id);
             })
-            Text(item.label)
-              .fontSize(10)
-              .fontWeight(this.highlightTab() === item.id ? FontWeight.Medium : FontWeight.Regular)
-              .fontColor(this.highlightTab() === item.id ? Theme.textContrary : Theme.textSecondary)
-          }
-          .layoutWeight(1)
-          .height(DOCK_HEIGHT)
-          .justifyContent(FlexAlign.Center)
-          .onClick(() => {
-            this.onDockTap(item.id);
-          })
-        }, (item: TabItem) => '' + item.id)
+          }, (item: TabItem) => '' + item.id)
+        }
+        .width('100%')
+        .height(DOCK_HEIGHT)
+        .gesture(
+          PanGesture({ direction: PanDirection.Horizontal, distance: 2 })
+            .onActionStart(() => {
+              this.onDockPanStart();
+            })
+            .onActionUpdate((event: GestureEvent) => {
+              this.onDockPanUpdate(event.offsetX);
+            })
+            .onActionEnd(() => {
+              this.onDockPanEnd();
+            })
+            .onActionCancel(() => {
+              this.onDockPanEnd();
+            }),
+        )
       }
       .width('100%')
       .height(DOCK_HEIGHT)
+      .padding({ left: DOCK_PAD, right: DOCK_PAD })
       .onAreaChange((oldValue: Area, newValue: Area) => {
         this.onDockAreaChange(Number(newValue.width));
       })
-      .gesture(
-        PanGesture({ direction: PanDirection.Horizontal, distance: 2 })
-          .onActionStart(() => {
-            this.onDockPanStart();
-          })
-          .onActionUpdate((event: GestureEvent) => {
-            this.onDockPanUpdate(event.offsetX);
-          })
-          .onActionEnd(() => {
-            this.onDockPanEnd();
-          })
-          .onActionCancel(() => {
-            this.onDockPanEnd();
-          }),
-      )
     }
     .width('94%')
     .height(DOCK_HEIGHT)

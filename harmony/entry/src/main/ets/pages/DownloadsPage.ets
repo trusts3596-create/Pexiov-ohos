@@ -1,7 +1,7 @@
-import { promptAction } from '@kit.ArkUI';
 import { Radius } from '../common/Radius';
 import { DownloadManager, DownloadPageRow, DownloadStateView } from '../services/DownloadManager';
 import { Theme } from '../components/Glass';
+import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 /** 下载队列：暂停/继续、单项或批量重试、清理已完成记录（保留沙箱与相册文件）。 */
 @Component
@@ -70,7 +70,7 @@ export struct DownloadsPage {
           .onClick(async () => {
             await DownloadManager.retryAll();
             this.refresh();
-            promptAction.showToast({ message: '已重试全部失败任务' });
+            safeToast(this.getUIContext(), '已重试全部失败任务');
           })
         Button('清理已完成记录')
           .fontSize(12)

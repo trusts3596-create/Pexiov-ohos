@@ -110,3 +110,9 @@
 | 新 HAP | `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`（16,653,462 B，sha256 `080202815537dc15453f055b413e28187c4cc72f5b2f368dccff00d3f8f3a8e1`）；unsigned `009a269f…`；上一版保留为 `…-signed-20261221-2216.hap`（`490cc6fa…`） |
 | 模拟器实测 | **通过**（截图 `39_official_symbols_dock.jpeg`：系统 SymbolGlyph Dock 图标 + 蓝色选中胶囊 + 纯黑底；`40_official_profile.jpeg`：系统图标 + Grouped List；`41_official_settings_nav_bar.jpeg`：原生 NavDestination 标题栏 + 圆形毛玻璃返回按钮 + 系统蓝开关 + 分组分割线；`42_official_search.jpeg`：纯黑底 + 大标题 + 无边框胶囊 Search/分类 chips + 16vp 标签卡）；返回键从设置页正确回到上一页（NavDestination pop + 镜像同步） |
 | 未复核 | 浅色模式截图、Dock 拖动实拍、其余二级页（detail/actor/viewer 等）标题栏样式（用户同时占用模拟器）；仅模拟器，未真机 |
+
+## 8. 第十轮补充（2026-12-21 收尾）
+
+- Dock 滑块几何在第十轮重做：`onAreaChange` 移入滑块所在内层 `Stack`，按扣掉左右 4vp padding 的 5 等分格宽计算滑块宽度与 `translate` 基准，`PanGesture` 拖拽与松手吸附均经 `clampDockX/nearestTabForX` 约束；详见 `docs/final-wrapup.md` §2。
+- 原第九轮 16 条 SDK 建议告警（弃用 API ×51、可能抛出未捕获 ×2 等）已清零：`common/Toast.ets` / HAR `components/HdUi.ets` 迁移弃用弹窗/Toast，`getHostContext()` 替换 `getContext(this)`，`Prefs/AuthService/HiddenMediaStore/MediaSourceRegistry/HiddenPlayerController` 补 try/catch；media/crypto syscap 以 `canIUse` + `// @SuppressWarnings syscap` 标注，`WRITE_IMAGEVIDEO` 以 `// @SuppressWarnings permission` 标注（不申请 ACL 权限）。
+- 修复 `AppState.applyResourceColorMode` 与 `EntryAbility.onConfigurationUpdate` 在「跟随系统」主题下的递归栈溢出；Clean + Debug 构建 0 error / 0 warning；Release 构建签名成功。

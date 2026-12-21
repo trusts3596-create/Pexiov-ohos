@@ -1,4 +1,3 @@
-import { promptAction } from '@kit.ArkUI';
 import { HiddenRadius } from '../components/HiddenMediaWidgets';
 import { HiddenTheme } from '../components/HiddenMediaWidgets';
 import { HdIcon, HD_ICON_CLOSE, HD_ICON_FAVORITES, HD_ICON_FAVORITES_FILL } from '../components/HdIcon';
@@ -7,6 +6,7 @@ import { HiddenMediaStore } from '../store/HiddenMediaStore';
 import { registerBuiltinMediaSources } from '../source/MediaSourceRegistry';
 import { HiddenSourcesPage } from './HiddenSourcesPage';
 import { HiddenPlayerPage } from './HiddenPlayerPage';
+import { safeToast, safeAlert, safeActionSheet } from '../components/HdUi';
 
 /**
  * Hidden media extension home: isolated library, favorites, history, source management entry
@@ -112,7 +112,7 @@ export struct HiddenMediaHome {
       }
       .padding(7)
       .onClick(() => {
-          AlertDialog.show({
+          safeAlert(this.getUIContext(), {
             title: '移除媒体条目',
             message: '从媒体库移除「' + item.title + '」？（不会删除源文件）',
             primaryButton: {
@@ -151,7 +151,7 @@ export struct HiddenMediaHome {
           },
           onItemsAdded: (count: number) => {
             if (count > 0) {
-              promptAction.showToast({ message: '已新增 ' + count + ' 条媒体' });
+              safeToast(this.getUIContext(), '已新增 ' + count + ' 条媒体');
             }
           },
         })
@@ -191,7 +191,7 @@ export struct HiddenMediaHome {
                 .backgroundColor(HiddenTheme.accentStrong)
                 .onClick(async () => {
                   await this.store.setEnabled(true);
-                  promptAction.showToast({ message: '已启用隐藏媒体扩展' });
+                  safeToast(this.getUIContext(), '已启用隐藏媒体扩展');
                   this.reload();
                 })
             }

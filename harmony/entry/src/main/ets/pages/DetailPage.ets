@@ -1,4 +1,3 @@
-import { promptAction } from '@kit.ArkUI';
 import { Radius } from '../common/Radius';
 import { image } from '@kit.ImageKit';
 import { AppState } from '../common/AppState';
@@ -13,6 +12,7 @@ import { ImageLoader } from '../common/ImageLoader';
 import { Theme } from '../components/Glass';
 import { Icon, ICON_CLOSE, ICON_DOWNLOAD, ICON_FAVORITES, ICON_FAVORITES_FILL } from '../components/Icon';
 import { core } from '../common/Bridge';
+import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 /** 作品详情：原图查看、多图浏览、本地星标 + 账号收藏同步、下载、相关推荐、屏蔽。 */
 @Component
@@ -121,7 +121,7 @@ export struct DetailPage {
   private async toggleFavorite(): Promise<void> {
     const next = await AppState.get().toggleLocalFavorite(this.illust);
     this.favorite = next;
-    promptAction.showToast({ message: next ? '已加入本地星标' : '已移除本地星标' });
+    safeToast(this.getUIContext(), next ? '已加入本地星标' : '已移除本地星标');
     // 已登录时同步账号收藏（新收藏默认私密，与上游一致）；失败不回退本地状态。
     if (AuthService.loggedIn) {
       this.syncing = true;
@@ -130,7 +130,7 @@ export struct DetailPage {
         const existing = await PixivService.bookmarkDetail(this.illust.id);
         if (existing !== undefined && existing.isBookmarked) {
           this.syncing = false;
-          promptAction.showToast({ message: '账号收藏已存在，可在「收藏设置」中修改' });
+          safeToast(this.getUIContext(), '账号收藏已存在，可在「收藏设置」中修改');
           return;
         }
       } else {
@@ -138,13 +138,13 @@ export struct DetailPage {
         const existing = await PixivService.bookmarkDetail(this.illust.id);
         if (existing !== undefined && existing.isBookmarked) {
           this.syncing = false;
-          promptAction.showToast({ message: '已移除本地星标；账号收藏保留，可在「收藏设置」中删除' });
+          safeToast(this.getUIContext(), '已移除本地星标；账号收藏保留，可在「收藏设置」中删除');
           return;
         }
       }
       const result = await PixivService.changeBookmark(this.illust.id, next ? 'private' : '', '');
       this.syncing = false;
-      promptAction.showToast({ message: result.ok ? (next ? '已同步为私密收藏' : '已从账号收藏移除') : '账号同步失败：' + result.message });
+      safeToast(this.getUIContext(), result.ok ? (next ? '已同步为私密收藏' : '已从账号收藏移除') : '账号同步失败：' + result.message);
     }
   }
 
@@ -157,7 +157,7 @@ export struct DetailPage {
 
   private async openBookmarkEditor(): Promise<void> {
     if (!AuthService.loggedIn) {
-      promptAction.showToast({ message: '请先登录 pixiv 账号' });
+      safeToast(this.getUIContext(), '请先登录 pixiv 账号');
       return;
     }
     this.beOpen = true;
@@ -242,11 +242,11 @@ export struct DetailPage {
     const result = await PixivService.changeBookmark(this.illust.id, this.beVisibility, merged.join(' '));
     this.beSaving = false;
     if (!result.ok) {
-      promptAction.showToast({ message: '保存失败：' + result.message });
+      safeToast(this.getUIContext(), '保存失败：' + result.message);
       return;
     }
     this.closeBookmarkEditor();
-    promptAction.showToast({ message: this.beVisibility === 'public' ? '已保存为公开收藏' : '已保存为私密收藏' });
+    safeToast(this.getUIContext(), this.beVisibility === 'public' ? '已保存为公开收藏' : '已保存为私密收藏');
   }
 
   private async deleteAccountBookmark(): Promise<void> {
@@ -257,11 +257,11 @@ export struct DetailPage {
     const result = await PixivService.changeBookmark(this.illust.id, '', '');
     this.beSaving = false;
     if (!result.ok) {
-      promptAction.showToast({ message: '删除失败：' + result.message });
+      safeToast(this.getUIContext(), '删除失败：' + result.message);
       return;
     }
     this.closeBookmarkEditor();
-    promptAction.showToast({ message: '已从 pixiv 删除收藏' });
+    safeToast(this.getUIContext(), '已从 pixiv 删除收藏');
   }
 
   private async downloadAll(): Promise<void> {
@@ -273,12 +273,12 @@ export struct DetailPage {
     }
     const added = await DownloadManager.enqueueIllust(this.illust, pages);
     this.downloading = false;
-    promptAction.showToast({ message: added > 0 ? '已加入下载队列 ' + added + ' 项' : '已在队列中' });
+    safeToast(this.getUIContext(), added > 0 ? '已加入下载队列 ' + added + ' 项' : '已在队列中');
   }
 
   private async mute(kind: string, value: string, label: string): Promise<void> {
     await AppState.get().toggleMute(kind, value, label);
-    promptAction.showToast({ message: AppState.get().isMuted(kind, kind === 'tag' ? value.trim().toLowerCase() : value.trim()) ? '已屏蔽，可到设置中解除' : '已取消屏蔽' });
+    safeToast(this.getUIContext(), AppState.get().isMuted(kind, kind === 'tag' ? value.trim().toLowerCase() : value.trim()) ? '已屏蔽，可到设置中解除' : '已取消屏蔽');
   }
 
   @Builder

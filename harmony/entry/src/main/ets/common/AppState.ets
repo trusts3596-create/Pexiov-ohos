@@ -72,6 +72,7 @@ export class AppState {
 
   private initialized: boolean = false;
   private appContext: common.Context | undefined = undefined;
+  private appliedColorMode: number = -1;
 
   async init(context: common.Context): Promise<void> {
     if (this.initialized) {
@@ -186,15 +187,19 @@ export class AppState {
     if (this.appContext === undefined) {
       return;
     }
+    let desired: number = ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET;
+    if (this.theme === 'light') {
+      desired = ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
+    } else if (this.theme === 'dark') {
+      desired = ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    }
+    if (desired === this.appliedColorMode) {
+      return;
+    }
+    // Record before calling: setColorMode fires onConfigurationUpdate synchronously, which re-enters applyTheme.
+    this.appliedColorMode = desired;
     try {
-      const app = this.appContext.getApplicationContext();
-      if (this.theme === 'light') {
-        app.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
-      } else if (this.theme === 'dark') {
-        app.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
-      } else {
-        app.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
-      }
+      this.appContext.getApplicationContext().setColorMode(desired);
     } catch (e) {
     }
   }

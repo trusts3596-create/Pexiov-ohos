@@ -1,4 +1,4 @@
-import { promptAction } from '@kit.ArkUI';
+import { safeToast, safeAlert, safeActionSheet } from '../components/HdUi';
 import { HiddenRadius } from '../components/HiddenMediaWidgets';
 import { HiddenTheme } from '../components/HiddenMediaWidgets';
 import { HdIcon, HD_ICON_BACK } from '../components/HdIcon';
@@ -85,11 +85,11 @@ export struct HiddenSourcesPage {
 
   private async save(): Promise<void> {
     if (this.name.trim().length === 0) {
-      promptAction.showToast({ message: '请填写媒体源名称' });
+      safeToast(this.getUIContext(), '请填写媒体源名称');
       return;
     }
     if (this.baseUrl.trim().length === 0 && this.parseInput.trim().length === 0) {
-      promptAction.showToast({ message: '请填写媒体源地址或用例地址' });
+      safeToast(this.getUIContext(), '请填写媒体源地址或用例地址');
       return;
     }
     const config: MediaSourceConfig = {
@@ -104,17 +104,17 @@ export struct HiddenSourcesPage {
     };
     if (this.editingId.length === 0) {
       await this.store.addSource(config);
-      promptAction.showToast({ message: '已添加媒体源' });
+      safeToast(this.getUIContext(), '已添加媒体源');
     } else {
       await this.store.updateSource(this.editingId, config);
-      promptAction.showToast({ message: '已更新媒体源' });
+      safeToast(this.getUIContext(), '已更新媒体源');
     }
     this.resetForm();
     this.reload();
   }
 
   private async remove(source: MediaSourceConfig): Promise<void> {
-    AlertDialog.show({
+    safeAlert(this.getUIContext(), {
       title: '删除媒体源',
       message: '确定删除「' + source.name + '」？已加入媒体库的条目会保留。',
       primaryButton: {
@@ -163,13 +163,13 @@ export struct HiddenSourcesPage {
     const input = this.parseInput.trim().length > 0 ? this.parseInput : source.baseUrl;
     const items: MediaItem[] = await MediaSourceRegistry.parse(source.kind, input, source);
     if (items.length === 0) {
-      promptAction.showToast({ message: '未解析出可播放条目，请检查地址格式与状态码' });
+      safeToast(this.getUIContext(), '未解析出可播放条目，请检查地址格式与状态码');
       return;
     }
     const added = await this.store.addItems(items);
     this.onItemsAdded(added);
     this.parseInput = '';
-    promptAction.showToast({ message: '解析到 ' + items.length + ' 条，新增 ' + added + ' 条到媒体库' });
+    safeToast(this.getUIContext(), '解析到 ' + items.length + ' 条，新增 ' + added + ' 条到媒体库');
   }
 
   build() {

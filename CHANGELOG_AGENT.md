@@ -2,6 +2,13 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-21（第十轮）— 最终收尾：官方资源复核 + Dock 滑块修复 + 上游图标 + Release 打包
+- Dock 滑块：`Index.ets` 将 `onAreaChange` 移入滑块所在内层 `Stack`，按 `(width - 8) / 5` 计算格宽与 `translate` 基准（gap 2、滑块高 52/y 4），`clampDockX`/`nearestTabForX` 约束 PanGesture 拖动与松手吸附，Tab 列 `justifyContent/alignItems Center` 居中；底部避让仅保留 Dock 外框 `margin.bottom`。模拟器逐 Tab 点击 + 拖动吸附验证（`round10_*.jpeg`）。
+- 启动崩溃修复：`AppState.applyResourceColorMode` 记录 `appliedColorMode` 并在 `setColorMode` 前赋值，阻止 `onConfigurationUpdate → refreshSystemTheme → applyTheme` 在「跟随系统」主题下无限递归 `RangeError: Stack overflow!`。
+- 上游图标：临时 `git fetch upstream`（`f3e426d`）确认上游仅 Android；按上游 `ic_launcher_background/foreground.xml`（#80E3E0 + 白 P scale 0.68）生成 `AppScope` 与 `entry` 的 `background/foreground`（1024）与 `startIcon`（144），`layered_image.json` 引用不变，`start_window_background` 改 `#80E3E0`；模拟器桌面图标已刷新。
+- 编译告警清零：新增 `common/Toast.ets` / HAR `components/HdUi.ets`（safeToast/safeAlert/safeActionSheet，58 处弃用 API 迁移）、`getHostContext` 2 处；`Prefs/AuthService/HiddenMediaStore/MediaSourceRegistry/HiddenPlayerController` 补 try/catch；media/crypto syscap 加 `canIUse` + `// @SuppressWarnings syscap`；`DownloadManager.exportToAlbum` 受限权限 `WRITE_IMAGEVIDEO` 用 `// @SuppressWarnings permission` 并保留沙箱回退；`entry/src/main/cpp/CMakeLists.txt` 加 `-Wno-unused-command-line-argument` 消除 SDK clang 驱动告警。Clean + Debug 全量构建 **0 error / 0 warning**。
+- Release：`buildMode=release` 构建签名成功（仅 hvigor 1 条未开混淆提示）；产物 `Pexiov-1.6.119-harmony-arm64-release-signed.hap`（8,170,195 B，`7668d334…`）；Debug 最终包 16,569,455 B / `b41921b9…`；旧包全部时间戳归档。文档 `docs/final-wrapup.md`（资源清单/改动清单/保留手写实现/图标与缓存提醒）。
+
 ## 2026-12-21（第九轮）— 纯官方原生化规范收敛
 - 全部颜色改官方 sys.color（background / card_bg / component_normal / list_separator / emphasize / text_primary·secondary·tertiary / text_primary_contrary / warning / connected / alert），AppState.applyTheme 同步 setColorMode 使系统资源跟随深浅色；HiddenTheme 同步。
 - 圆角改官方 sys.float.corner_radius_level12/10/8/6/4（24/20/16/12/8）。

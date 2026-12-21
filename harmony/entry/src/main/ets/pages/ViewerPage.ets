@@ -1,4 +1,3 @@
-import { promptAction } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { emptyIllust } from '../common/Defaults';
 import { Illust } from '../common/Types';
@@ -6,6 +5,7 @@ import { ImageLoader } from '../common/ImageLoader';
 import { DownloadManager } from '../services/DownloadManager';
 import { Theme } from '../components/Glass';
 import { Icon, ICON_DOWNLOAD } from '../components/Icon';
+import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 /** 看图页：多图翻页、双指缩放、原图候选下载、漫画阅读（连续竖读 / 左右翻页）。 */
 @Component
@@ -60,7 +60,7 @@ export struct ViewerPage {
     this.saving = true;
     try {
       const added = await DownloadManager.enqueueIllust(this.illust, [this.index]);
-      promptAction.showToast({ message: added > 0 ? '已加入下载队列（原图候选会自动回退）' : '该页已在队列中' });
+      safeToast(this.getUIContext(), added > 0 ? '已加入下载队列（原图候选会自动回退）' : '该页已在队列中');
     } finally {
       this.saving = false;
     }

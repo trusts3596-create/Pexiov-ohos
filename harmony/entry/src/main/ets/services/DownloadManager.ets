@@ -165,6 +165,9 @@ export class DownloadManager {
     }
     try {
       const helper = photoAccessHelper.getPhotoAccessHelper(DownloadManager.context);
+      // WRITE_IMAGEVIDEO is a restricted (ACL) permission and is intentionally not requested;
+      // if the grant is absent createAsset throws and the caller keeps the sandbox copy.
+      // @SuppressWarnings permission
       const uri = await helper.createAsset(photoAccessHelper.PhotoType.IMAGE, fileName);
       const dst = fs.openSync(uri, fs.OpenMode.READ_WRITE);
       const src = fs.openSync(path, fs.OpenMode.READ_ONLY);

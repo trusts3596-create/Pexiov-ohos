@@ -1,8 +1,8 @@
-import { promptAction } from '@kit.ArkUI';
 import { Radius } from '../common/Radius';
 import { webview } from '@kit.ArkWeb';
 import { AuthService } from '../services/AuthService';
 import { Theme } from '../components/Glass';
+import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 /**
  * 登录页：WebView + PKCE（与上游一致，网页授权走系统 WebView），
@@ -43,19 +43,19 @@ export struct LoginPage {
     const ok = await AuthService.exchangeCode(code);
     this.exchanging = false;
     if (ok) {
-      promptAction.showToast({ message: '登录成功' });
+      safeToast(this.getUIContext(), '登录成功');
       this.onBack();
     } else {
       this.handled = false;
       this.status = '换取令牌失败，请重试或改用 Refresh Token 登录';
-      promptAction.showToast({ message: '登录失败' });
+      safeToast(this.getUIContext(), '登录失败');
     }
   }
 
   private async loginWithToken(): Promise<void> {
     const token = this.refreshTokenInput.trim();
     if (token.length === 0) {
-      promptAction.showToast({ message: '请输入 Refresh Token' });
+      safeToast(this.getUIContext(), '请输入 Refresh Token');
       return;
     }
     this.exchanging = true;
@@ -64,7 +64,7 @@ export struct LoginPage {
     this.exchanging = false;
     if (ok) {
       this.refreshTokenInput = '';
-      promptAction.showToast({ message: '登录成功' });
+      safeToast(this.getUIContext(), '登录成功');
       this.onBack();
     } else {
       this.status = 'Refresh Token 登录失败，请检查令牌是否有效';

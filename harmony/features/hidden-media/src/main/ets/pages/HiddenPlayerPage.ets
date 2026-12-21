@@ -1,4 +1,4 @@
-import { promptAction } from '@kit.ArkUI';
+import { safeToast, safeAlert, safeActionSheet } from '../components/HdUi';
 import { HiddenRadius } from '../components/HiddenMediaWidgets';
 import { common } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
@@ -200,12 +200,12 @@ export struct HiddenPlayerPage {
 
   private async toggleOrientation(): Promise<void> {
     try {
-      const context = getContext(this) as common.UIAbilityContext;
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
       const win = await window.getLastWindow(context);
       this.landscape = !this.landscape;
       await win.setPreferredOrientation(this.landscape ? window.Orientation.LANDSCAPE : window.Orientation.PORTRAIT);
     } catch (e) {
-      promptAction.showToast({ message: '当前设备不支持切换方向' });
+      safeToast(this.getUIContext(), '当前设备不支持切换方向');
     }
   }
 
@@ -225,7 +225,7 @@ export struct HiddenPlayerPage {
       };
       return info;
     });
-    ActionSheet.show({
+    safeActionSheet(this.getUIContext(), {
       title: '播放速度',
       message: '选择播放倍速',
       sheets: sheets,

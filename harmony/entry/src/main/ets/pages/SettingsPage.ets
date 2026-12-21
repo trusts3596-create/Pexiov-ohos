@@ -1,4 +1,3 @@
-import { promptAction } from '@kit.ArkUI';
 import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { Route, ROUTE_HIDDEN } from '../common/Router';
@@ -8,6 +7,7 @@ import { TranslationEngineInfo, MuteEntryJson } from '../common/Types';
 import { Theme } from '../components/Glass';
 import { Icon, ICON_FORWARD } from '../components/Icon';
 import { HiddenMediaStore } from 'hidden_media';
+import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 const VERSION_TAPS_TO_UNLOCK: number = 7;
 
@@ -96,13 +96,13 @@ export struct SettingsPage {
   private async liftMute(entry: MuteEntryJson): Promise<void> {
     await this.state.removeMute(entry.kind, entry.value);
     this.muteList = this.state.mute.slice();
-    promptAction.showToast({ message: '已解除屏蔽' });
+    safeToast(this.getUIContext(), '已解除屏蔽');
   }
 
   private async liftAllMute(): Promise<void> {
     await this.state.clearMute();
     this.muteList = this.state.mute.slice();
-    promptAction.showToast({ message: '已清空全部屏蔽' });
+    safeToast(this.getUIContext(), '已清空全部屏蔽');
   }
 
   private async applyContent(r18: boolean, r18g: boolean, showAi: boolean): Promise<void> {
@@ -115,13 +115,13 @@ export struct SettingsPage {
   private async applyColumns(delta: number): Promise<void> {
     await this.state.updateAppearance(this.columns + delta, this.theme);
     this.columns = this.state.columns;
-    promptAction.showToast({ message: '列数：' + this.columns + '（重新进入列表页生效）' });
+    safeToast(this.getUIContext(), '列数：' + this.columns + '（重新进入列表页生效）');
   }
 
   private async saveAi(): Promise<void> {
     await this.state.updateAiSettings(this.aiEnabled, this.aiEndpoint, this.aiModel, this.aiTargetLang, this.aiNoThinking, this.aiOllama, this.aiKey, this.aiRulesEnabled, this.aiRules);
     this.aiRules = this.state.aiRules;
-    promptAction.showToast({ message: 'AI 翻译设置已保存' });
+    safeToast(this.getUIContext(), 'AI 翻译设置已保存');
   }
 
   private async testAi(): Promise<void> {
@@ -163,7 +163,7 @@ export struct SettingsPage {
     const remain = VERSION_TAPS_TO_UNLOCK - this.versionTaps;
     if (remain > 0) {
       if (remain <= 3) {
-        promptAction.showToast({ message: '再点击 ' + remain + ' 次' });
+        safeToast(this.getUIContext(), '再点击 ' + remain + ' 次');
       }
       return;
     }
@@ -172,7 +172,7 @@ export struct SettingsPage {
   }
 
   private async promptUnlockHidden(): Promise<void> {
-    AlertDialog.show({
+    safeAlert(this.getUIContext(), {
       title: '隐藏媒体扩展',
       message: '这是一个独立的本地媒体库与播放器扩展：\n· 与 Pixiv 的收藏、历史、设置完全隔离；\n· 仅播放本地视频或你合法授权访问的在线地址，不提供抓取或绕过能力；\n· 需要在说明页明确启用后才会出现在「我的」中。\n是否解锁？（解锁后仍需手动启用）',
       primaryButton: {
@@ -186,7 +186,7 @@ export struct SettingsPage {
           await HiddenMediaStore.get().unlock();
           this.hiddenUnlocked = HiddenMediaStore.get().isUnlocked();
           this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
-          promptAction.showToast({ message: '已解锁隐藏媒体，请进入后阅读说明并手动启用' });
+          safeToast(this.getUIContext(), '已解锁隐藏媒体，请进入后阅读说明并手动启用');
         },
       },
     });
@@ -198,13 +198,13 @@ export struct SettingsPage {
     const next = order[(idx + 1) % order.length];
     await this.state.setTheme(next);
     this.theme = this.state.theme;
-    promptAction.showToast({ message: '主题：' + this.state.themeLabel() });
+    safeToast(this.getUIContext(), '主题：' + this.state.themeLabel());
   }
 
   private async setHiddenEnabled(enabled: boolean): Promise<void> {
     await HiddenMediaStore.get().setEnabled(enabled);
     this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
-    promptAction.showToast({ message: enabled ? '已启用隐藏媒体扩展' : '已关闭隐藏媒体扩展（数据保留）' });
+    safeToast(this.getUIContext(), enabled ? '已启用隐藏媒体扩展' : '已关闭隐藏媒体扩展（数据保留）');
   }
 
   private groupDivider(): ListDividerOptions {
@@ -563,7 +563,7 @@ export struct SettingsPage {
                 .onClick(async () => {
                   await HiddenMediaStore.get().disableAndReset();
                   this.hiddenEnabled = false;
-                  promptAction.showToast({ message: '已关闭隐藏媒体扩展' });
+                  safeToast(this.getUIContext(), '已关闭隐藏媒体扩展');
                 })
             }
             .width('100%')

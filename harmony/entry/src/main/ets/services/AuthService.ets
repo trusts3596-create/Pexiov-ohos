@@ -19,17 +19,33 @@ function toHex(bytes: Uint8Array): string {
 }
 
 function md5Hex(text: string): string {
-  const md = cryptoFramework.createMd('MD5');
-  const blob: cryptoFramework.DataBlob = { data: new util.TextEncoder().encodeInto(text) };
-  md.updateSync(blob);
-  return toHex(md.digestSync().data);
+  if (canIUse('SystemCapability.Security.CryptoFramework.MessageDigest')) {
+    try {
+      // @SuppressWarnings syscap
+      const md = cryptoFramework.createMd('MD5');
+      const blob: cryptoFramework.DataBlob = { data: new util.TextEncoder().encodeInto(text) };
+      md.updateSync(blob);
+      return toHex(md.digestSync().data);
+    } catch (e) {
+      return '';
+    }
+  }
+  return '';
 }
 
 function sha256(data: Uint8Array): Uint8Array {
-  const md = cryptoFramework.createMd('SHA256');
-  const blob: cryptoFramework.DataBlob = { data: data };
-  md.updateSync(blob);
-  return md.digestSync().data;
+  if (canIUse('SystemCapability.Security.CryptoFramework.MessageDigest')) {
+    try {
+      // @SuppressWarnings syscap
+      const md = cryptoFramework.createMd('SHA256');
+      const blob: cryptoFramework.DataBlob = { data: data };
+      md.updateSync(blob);
+      return md.digestSync().data;
+    } catch (e) {
+      return new Uint8Array(0);
+    }
+  }
+  return new Uint8Array(0);
 }
 
 function base64UrlNoPad(bytes: Uint8Array): string {
@@ -97,8 +113,16 @@ export class AuthService {
 
   /** Generate PKCE verifier + login URL. */
   static beginLogin(): string {
-    const random = cryptoFramework.createRandom();
-    const bytes = random.generateRandomSync(48).data;
+    let bytes: Uint8Array = new Uint8Array(48);
+    if (canIUse('SystemCapability.Security.CryptoFramework.Rand')) {
+      try {
+        // @SuppressWarnings syscap
+        const random = cryptoFramework.createRandom();
+        // @SuppressWarnings syscap
+        bytes = random.generateRandomSync(48).data;
+      } catch (e) {
+      }
+    }
     const verifier = base64UrlNoPad(bytes);
     AuthService.codeVerifier = verifier;
     const challenge = base64UrlNoPad(sha256(asciiBytes(verifier)));

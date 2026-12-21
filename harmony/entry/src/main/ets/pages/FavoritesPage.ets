@@ -1,10 +1,10 @@
-import { promptAction } from '@kit.ArkUI';
 import { AppState } from '../common/AppState';
 import { Illust } from '../common/Types';
 import { Route } from '../common/Router';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 /**
  * 星标页：本地星标与 pixiv 账号收藏相互独立（与上游一致：轻点星标先存本地，已登录时另行同步）。
@@ -37,17 +37,17 @@ export struct FavoritesPage {
   private async syncPublicBookmarks(): Promise<void> {
     const token = await AuthService.ensureAccessToken();
     if (token.length === 0) {
-      promptAction.showToast({ message: '请先登录' });
+      safeToast(this.getUIContext(), '请先登录');
       return;
     }
     this.syncing = true;
     try {
       const list = await PixivService.bookmarks(AuthService.userId, token);
       if (list.length === 0) {
-        promptAction.showToast({ message: '未拉取到公开收藏' });
+        safeToast(this.getUIContext(), '未拉取到公开收藏');
       } else {
         const added = await AppState.get().mergeFavorites(list);
-        promptAction.showToast({ message: '已同步 ' + list.length + ' 条公开收藏，新增 ' + added + ' 条' });
+        safeToast(this.getUIContext(), '已同步 ' + list.length + ' 条公开收藏，新增 ' + added + ' 条');
         this.reload();
       }
     } finally {
@@ -56,7 +56,7 @@ export struct FavoritesPage {
   }
 
   private confirmRemove(illust: Illust): void {
-    AlertDialog.show({
+    safeAlert(this.getUIContext(), {
       title: '移除本地星标',
       message: '仅移除本地星标，不会取消 pixiv 账号收藏。',
       primaryButton: {

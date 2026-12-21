@@ -1,4 +1,3 @@
-import { promptAction } from '@kit.ArkUI';
 import { AppState } from '../common/AppState';
 import { Illust } from '../common/Types';
 import { Route, ROUTE_DOWNLOADS, ROUTE_HIDDEN, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
@@ -7,6 +6,7 @@ import { GlassBackground, Theme } from '../components/Glass';
 import { Icon, ICON_DOWNLOAD, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_SETTINGS } from '../components/Icon';
 import { Radius } from '../common/Radius';
 import { HiddenMediaStore } from 'hidden_media';
+import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 interface ProfileEntry {
   icon: string;
@@ -85,7 +85,7 @@ export struct ProfilePage {
   }
 
   private confirmLogout(): void {
-    AlertDialog.show({
+    safeAlert(this.getUIContext(), {
       title: '退出登录',
       message: '将清除本机保存的 pixiv 令牌（本地星标与历史保留）。',
       primaryButton: {
@@ -99,14 +99,14 @@ export struct ProfilePage {
         action: async () => {
           await AuthService.logout();
           this.reload();
-          promptAction.showToast({ message: '已退出登录' });
+          safeToast(this.getUIContext(), '已退出登录');
         },
       },
     });
   }
 
   private confirmClearHistory(): void {
-    AlertDialog.show({
+    safeAlert(this.getUIContext(), {
       title: '清空历史',
       message: '清空浏览历史与小说阅读进度（不影响本地星标）。',
       primaryButton: {

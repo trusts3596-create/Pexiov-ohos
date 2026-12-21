@@ -1,4 +1,3 @@
-import { promptAction } from '@kit.ArkUI';
 import { Radius } from '../common/Radius';
 import { image } from '@kit.ImageKit';
 import { AppState } from '../common/AppState';
@@ -8,6 +7,7 @@ import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { ImageLoader } from '../common/ImageLoader';
 import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 /** 画师主页：资料、关注/取关（需登录）、公开作品列表。 */
 @Component
@@ -64,7 +64,7 @@ export struct ActorPage {
 
   private async toggleFollow(): Promise<void> {
     if (!AuthService.loggedIn) {
-      promptAction.showToast({ message: '请先登录后再关注' });
+      safeToast(this.getUIContext(), '请先登录后再关注');
       return;
     }
     this.followBusy = true;
@@ -73,9 +73,9 @@ export struct ActorPage {
     this.followBusy = false;
     if (ok) {
       this.followed = target;
-      promptAction.showToast({ message: target ? '已关注' : '已取消关注' });
+      safeToast(this.getUIContext(), target ? '已关注' : '已取消关注');
     } else {
-      promptAction.showToast({ message: '操作失败：' + PixivService.lastError });
+      safeToast(this.getUIContext(), '操作失败：' + PixivService.lastError);
     }
   }
 
@@ -140,7 +140,7 @@ export struct ActorPage {
                   .fontColor(Theme.textPrimary)
                   .onClick(async () => {
                     await AppState.get().toggleMute('user', '' + this.userId, this.profile!.name);
-                    promptAction.showToast({ message: '已更新屏蔽设置' });
+                    safeToast(this.getUIContext(), '已更新屏蔽设置');
                   })
               }
               .width('100%')

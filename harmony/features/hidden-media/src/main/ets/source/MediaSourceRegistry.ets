@@ -79,6 +79,8 @@ async function headOrGet(url: string, headers: Record<string, string>): Promise<
     };
     const response = await request.request(url, options);
     return response.responseCode;
+  } catch (e) {
+    return 0;
   } finally {
     request.destroy();
   }

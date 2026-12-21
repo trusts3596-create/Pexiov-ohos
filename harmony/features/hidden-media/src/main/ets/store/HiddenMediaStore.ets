@@ -33,8 +33,16 @@ export class HiddenMediaStore {
     if (this.store !== undefined) {
       return;
     }
-    this.store = await preferences.getPreferences(context, HM_PREFS_FILE);
-    const raw = await this.store.get(HM_STATE_KEY, '') as string;
+    try {
+      this.store = await preferences.getPreferences(context, HM_PREFS_FILE);
+    } catch (e) {
+      return;
+    }
+    let raw = '';
+    try {
+      raw = await this.store.get(HM_STATE_KEY, '') as string;
+    } catch (e) {
+    }
     if (raw.length > 0) {
       try {
         const parsed = JSON.parse(raw) as HiddenMediaState;
@@ -66,8 +74,11 @@ export class HiddenMediaStore {
     if (this.store === undefined) {
       return;
     }
-    await this.store.put(HM_STATE_KEY, JSON.stringify(this.state));
-    await this.store.flush();
+    try {
+      await this.store.put(HM_STATE_KEY, JSON.stringify(this.state));
+      await this.store.flush();
+    } catch (e) {
+    }
   }
 
   snapshot(): HiddenMediaState {
