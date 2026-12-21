@@ -111,9 +111,14 @@ export class Theme {
     return Theme.light ? '#66000000' : '#99000000';
   }
 
-  /** Dock 防透字中性底色：压在材质模糊之上，消除底层文字重影与暖灰偏色（无对应 sys token）。 */
+  /** Dock 防透字中性底色：半透明底 + COMPONENT_ULTRA_THICK 材质散射，深浅色同透明度。 */
   static get dockScrim(): string {
-    return Theme.light ? '#E6F1F3F5' : '#E0000000';
+    return Theme.light ? '#BFF2F4F6' : '#BF000000';
+  }
+
+  /** 浅色卡片底板极淡描边（强化在浅色背景上的分层；暗色透明不生效）。 */
+  static get cardBorder(): string {
+    return Theme.light ? '#1A000000' : '#00000000';
   }
 
   static get panel(): Resource {
@@ -320,6 +325,7 @@ export struct IllustCard {
     .width('100%')
     .backgroundColor(Theme.glass)
     .borderRadius(Radius.medium)
+    .border({ width: 0.5, color: Theme.cardBorder })
     .clip(true)
     .onClick(() => {
       this.onTap(this.illust);

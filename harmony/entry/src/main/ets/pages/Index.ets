@@ -194,9 +194,22 @@ struct Index {
     } catch (e) {
     }
     try {
-      this.mainWindow.setWindowBackgroundColor(Theme.isLight() ? '#F1F3F5' : '#000000');
+      this.mainWindow.setWindowBackgroundColor(this.windowBgColor());
     } catch (e) {
     }
+  }
+
+  /** 冷启动首帧的窗口底色取官方 sys.color 背景实际值（随应用 colorMode），与根容器同色。 */
+  private windowBgColor(): string {
+    try {
+      if (this.context !== undefined) {
+        const res = $r('sys.color.ohos_id_color_background');
+        const c = this.context.resourceManager.getColorSync(res.id);
+        return '#' + (((c | 0xFF000000) >>> 0).toString(16).padStart(8, '0')).toUpperCase();
+      }
+    } catch (e) {
+    }
+    return Theme.isLight() ? '#F1F3F5' : '#000000';
   }
 
   private setupKeyboardObserver(): void {
@@ -774,7 +787,7 @@ struct Index {
     .height(DOCK_HEIGHT)
     .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
     .borderRadius(Radius.large)
-    .backgroundBlurStyle(BlurStyle.COMPONENT_THICK)
+    .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
     .backgroundColor(Theme.dockScrim)
     .border({ width: 0.5, color: Theme.isLight() ? '#33000000' : '#40FFFFFF' })
     .clip(true)
@@ -850,5 +863,7 @@ struct Index {
     }
     .width('100%')
     .height('100%')
+    // 根容器铺与页面一致的官方背景色：状态栏避让区与主体同色，消除浅色顶部白条割裂。
+    .backgroundColor(Theme.bgPrimary)
   }
 }
