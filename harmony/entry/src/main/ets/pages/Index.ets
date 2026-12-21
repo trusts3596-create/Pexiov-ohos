@@ -17,6 +17,7 @@ import {
   ROUTE_VIEWER,
 } from '../common/Router';
 import { HeroAnchor } from '../common/Hero';
+import { Motion } from '../common/Motion';
 import { DownloadManager } from '../services/DownloadManager';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
@@ -115,6 +116,8 @@ struct Index {
   private context: common.UIAbilityContext | undefined = undefined;
   private mainWindow: window.Window | undefined = undefined;
   private navStack: NavPathStack = new NavPathStack();
+  /** 快速连点防抖：路由推入后 260ms 内忽略重复点击，避免转场抢跑/双 push。 */
+  private openLockUntil: number = 0;
 
   async aboutToAppear(): Promise<void> {
     try {
@@ -327,7 +330,7 @@ struct Index {
     }
     const targetX = this.clampDockX(id * this.dockTabWidth);
     this.getUIContext().animateTo({
-      duration: 320,
+      duration: Motion.TAB_SLIDER_MS,
       curve: curves.springMotion(0.32, 0.9),
     }, () => {
       this.sliderX = targetX;
@@ -396,7 +399,7 @@ struct Index {
     }
     const targetX = this.clampDockX(target * this.dockTabWidth);
     this.getUIContext().animateTo({
-      duration: 360,
+      duration: Motion.DOCK_SNAP_MS,
       curve: curves.springMotion(0.32, 0.9),
     }, () => {
       this.sliderX = targetX;
@@ -410,7 +413,7 @@ struct Index {
   /** 活动度 → 附加模糊半径 / 滑块胶囊缩放；归零时动画恢复基准材质。 */
   private onDockMotion(): void {
     if (this.dockMotion <= 0) {
-      this.getUIContext().animateTo({ duration: 260, curve: Curve.EaseOut }, () => {
+      this.getUIContext().animateTo({ duration: Motion.DOCK_RELEASE_MS, curve: Curve.EaseOut }, () => {
         this.dockBlur = 0;
         this.sliderScale = 1;
       });
@@ -425,12 +428,17 @@ struct Index {
   // ---------- navigation (ArkUI Navigation + NavPathStack) ----------
 
   private open(route: Route): void {
+    const now = Date.now();
+    if (now < this.openLockUntil) {
+      return;
+    }
     if (this.routes.length > 0) {
       const top = this.routes[this.routes.length - 1];
       if (routeIdentity(top) === routeIdentity(route)) {
         return;
       }
     }
+    this.openLockUntil = now + 260;
     this.routes = this.routes.concat([route]);
     this.navStack.pushPathByName(route.name, route, (info: PopInfo) => {
       this.onRoutePopped();
@@ -572,15 +580,15 @@ struct Index {
       if (isEnter) {
         // 一镜到底：禁用侧滑进入动画，几何与圆角插值交给两端 geometryTransition。
         AppStorage.setOrCreate('heroExitDim', 1);
-        return [{ duration: 320, curve: Curve.EaseOut, event: () => {
+        return [{ duration: Motion.HERO_ENTER_MS, curve: Curve.EaseOut, event: () => {
         } }];
       }
       if (HeroAnchor.isAlive(r.heroId)) {
-        return [{ duration: 300, curve: Curve.EaseInOut, event: () => {
+        return [{ duration: Motion.HERO_EXIT_MS, curve: Curve.EaseInOut, event: () => {
         } }];
       }
       // 源卡片已被回收/不在视口：退场降级为淡出 + 轻微缩放收起，不空飞。
-      return [{ duration: 240, curve: Curve.EaseOut, event: () => {
+      return [{ duration: Motion.FALLBACK_OUT_MS, curve: Curve.EaseOut, event: () => {
         AppStorage.setOrCreate('heroExitDim', 0);
       } }];
     })
@@ -833,7 +841,7 @@ struct Index {
     .border({ width: 0.5, color: Theme.isLight() ? '#33000000' : '#40FFFFFF' })
     .clip(true)
     .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
-      .animation({ duration: 180, curve: Curve.EaseOut }))
+      .animation({ duration: Motion.DOCK_FADE_MS, curve: Curve.EaseOut }))
   }
 
   build() {
@@ -878,7 +886,7 @@ struct Index {
                     .backdropBlur(this.dockBlur)
                     .hitTestBehavior(HitTestMode.None)
                     .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
-                      .animation({ duration: 180, curve: Curve.EaseOut }))
+                      .animation({ duration: Motion.DOCK_FADE_MS, curve: Curve.EaseOut }))
                   this.dockBar()
                 }
               }

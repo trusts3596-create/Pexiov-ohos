@@ -7,6 +7,7 @@ import { Illust } from '../common/Types';
 import { Route, ROUTE_ACTOR, ROUTE_VIEWER } from '../common/Router';
 import { HeroAnchor } from '../common/Hero';
 import { Haptics } from '../common/Haptics';
+import { Motion } from '../common/Motion';
 import { PixivService, BookmarkTagState } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { DownloadManager } from '../services/DownloadManager';
@@ -127,8 +128,13 @@ export struct DetailPage {
     if (url.length === 0) {
       return;
     }
+    // 首帧接力：列表页已解码的封面直接上屏，高清/详情封面就绪后只在变化时替换，避免闪烁占位。
+    const cached = ImageLoader.peek(url);
+    if (cached !== undefined) {
+      this.cover = cached;
+    }
     ImageLoader.load(url).then((pm: image.PixelMap | undefined) => {
-      if (pm !== undefined) {
+      if (pm !== undefined && pm !== this.cover) {
         this.cover = pm;
       }
     });
@@ -522,7 +528,6 @@ export struct DetailPage {
                 .width('100%')
                 .constraintSize({ maxHeight: 520 })
                 .objectFit(ImageFit.Contain)
-                .borderRadius(Radius.medium)
                 .onClick(() => {
                   this.onOpen(new Route(ROUTE_VIEWER, this.illust, undefined, undefined, undefined, this.heroId));
                 })
@@ -564,7 +569,7 @@ export struct DetailPage {
           .scale({ x: this.heroScale, y: this.heroScale })
           .onAppear(() => {
             if (this.heroDim < 1) {
-              this.getUIContext().animateTo({ duration: 260, curve: Curve.EaseOut }, () => {
+              this.getUIContext().animateTo({ duration: Motion.FALLBACK_IN_MS, curve: Curve.EaseOut }, () => {
                 this.heroDim = 1;
                 this.heroScale = 1;
               });

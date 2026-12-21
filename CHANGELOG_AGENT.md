@@ -10,6 +10,7 @@
 - x64 工具链解锁（`6fa7be6`）经核实：KGP 2.4 `-Xfragment-sources` 下需 `ohosShared` 源目录，双架构 libkn 与注册符号 `org_cpf_kotlin_akinterop_register` 均验证通过，但用户决定取消模拟器路线 → `039afcf` 回滚锁定 akinterop 1.2.0 / arm64-v8a / `ohosMain`；x64 候选库留存 `artifacts/x64_candidate/libkn_ohosx64.so`，配方保留在 `6fa7be6`（可 cherry-pick）。
 - 限制补齐：看图分享优先用 `ImagePacker` 将当前页 PixelMap 打成 JPEG 写缓存 + `fileUri` 走 `general.jpeg` 分享，失败回退作品链接文本；页码恢复持久化到 Prefs `viewer_idx_<id>`（内存→Prefs→首页兜底）；星标页长按移除、看图下载补触感。
 - 构建/产物：Clean + Debug 0 error / 0 warning；真机（7FE0226305002039）已装此前版本并拉起（`round14_install_home.jpeg`）；最新包 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap` 16,653,053 B / `24277ed8…`，Downloads 副本刷新。**真机/模拟器观感验收项（浅色三项、四板块 hero、下滑退场、图片分享面板、横屏断点）仍待实测。**
+- 收尾打磨（第十五轮）：新增 `common/Motion.ets` 统一时长档位（Tab 滑块/Dock 吸附 320、Dock 释放 260、淡入淡出 180、hero 进 320/退 300、兜底 240/260、下滑回弹 240/退场 200、换图 180），替换 Index/Detail/Viewer 散点数值；`open()` 加 260ms 连点防抖；详情页封面首帧 `ImageLoader.peek` 同步接力、仅变化时替换，移除内层 Image 圆角让 Stack 单层圆角+clip；看图 `loadPage` 缓存同步上屏 + 高清换图淡入，按真实像素比例居中适配视口（宽屏节点矩形=绘制矩形，退场锚点不飞偏）；`gridMargin/gridGap` 增 ≥1200vp 32 档，四页 Scroll 内容列 `maxWidth: GRID_MAX_WIDTH(1280)` 居中防超宽拉长/空洞。代码中不存在 Side Rail，导航保留底部居中 Dock。Clean 0/0，签名 HAP 16,664,752 B / `62b93813…`。
 
 ## 2026-12-21（第十三轮）— Dock 防透字 + 卡片对比度 + 多形态断点 + 图标包核对
 - Dock 材质：新增 `Theme.dockScrim` 中性高不透明底（浅 `#E6F1F3F5` / 深 `#E0000000`）叠在 `backgroundBlurStyle(COMPONENT_THICK)` 上，消除暖灰偏色与下层卡片文字/点赞数重影；第十二轮动态模糊独立层、滑块居中、单层避让、`COLOR_MODE_NOT_SET` 全部保持。

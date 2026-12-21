@@ -5,7 +5,7 @@ import { heroIdFor } from '../common/Hero';
 import { Haptics } from '../common/Haptics';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
-import { GlassBackground, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GRID_MAX_WIDTH, GlassBackground, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
@@ -130,6 +130,7 @@ export struct FavoritesPage {
             }
             .padding({ left: gridMargin(), right: gridMargin(), bottom: dockContentInset(this.bottomIndicatorHeight) })
             .width('100%')
+            .constraintSize({ maxWidth: GRID_MAX_WIDTH })
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)

@@ -10,6 +10,7 @@ import { Radius } from '../common/Radius';
 import { HeroAnchor } from '../common/Hero';
 import { Prefs } from '../common/Prefs';
 import { Haptics } from '../common/Haptics';
+import { Motion } from '../common/Motion';
 import { Theme } from '../components/Glass';
 import { Icon, ICON_DOWNLOAD } from '../components/Icon';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
@@ -33,6 +34,10 @@ export struct ViewerPage {
   @State dragDim: number = 1;
   @State heroDim: number = 1;
   @State heroScale: number = 1;
+  @State imgRatio: number = 0;
+  @State imgAlpha: number = 1;
+  @State stageW: number = 0;
+  @State stageH: number = 0;
   private baseScale: number = 1.0;
 
   aboutToAppear(): void {
@@ -78,20 +83,72 @@ export struct ViewerPage {
     return base.replace(new RegExp('_p\\d+_'), '_p' + index + '_');
   }
 
+  private applyPixel(pm: image.PixelMap, fade: boolean): void {
+    try {
+      const info = pm.getImageInfoSync();
+      if (info.size.width > 0 && info.size.height > 0) {
+        this.imgRatio = info.size.width / info.size.height;
+      }
+    } catch (e) {
+    }
+    if (fade && this.pixel !== undefined) {
+      this.imgAlpha = 0;
+      this.pixel = pm;
+      this.getUIContext().animateTo({ duration: Motion.IMG_SWAP_MS, curve: Curve.EaseOut }, () => {
+        this.imgAlpha = 1;
+      });
+    } else {
+      this.pixel = pm;
+      this.imgAlpha = 1;
+    }
+  }
+
+  /** 主图按实际像素比例居中适配视口：宽屏下节点矩形即绘制矩形，退场锚点不飞偏。 */
+  private fitWidth(): Length {
+    const w = this.stageW;
+    const h = this.stageH;
+    if (w <= 0 || h <= 0) {
+      return '100%';
+    }
+    const ratio = this.imgRatio > 0 ? this.imgRatio : 0.72;
+    return w / h > ratio ? h * ratio : w;
+  }
+
+  private fitHeight(): Length {
+    const w = this.stageW;
+    const h = this.stageH;
+    if (w <= 0 || h <= 0) {
+      return '100%';
+    }
+    const ratio = this.imgRatio > 0 ? this.imgRatio : 0.72;
+    return w / h > ratio ? h : w / ratio;
+  }
+
   private async loadPage(index: number): Promise<void> {
     this.index = index;
     AppStorage.setOrCreate('viewerIdx_' + this.illust.id, index);
     Prefs.putString('viewer_idx_' + this.illust.id, '' + index);
     this.zoom = 1.0;
-    this.pixel = undefined;
     this.imageError = '';
-    this.loadingImage = true;
+    const url = this.pageUrl(index);
+    // 首帧接力：同 URL 或详情已缓存的封面同步上屏，高清就绪后再淡入替换，避免闪占位。
+    let cached = ImageLoader.peek(url);
+    if (cached === undefined && index === 0) {
+      const cover = this.illust.masterUrl.length > 0 ? this.illust.masterUrl : (this.illust.coverUrl.length > 0 ? this.illust.coverUrl : this.illust.thumbUrl);
+      cached = ImageLoader.peek(cover);
+    }
+    if (cached !== undefined) {
+      this.applyPixel(cached, false);
+      this.loadingImage = false;
+    } else {
+      this.pixel = undefined;
+      this.loadingImage = true;
+    }
     try {
-      const url = this.pageUrl(index);
       const pm = await ImageLoader.load(url);
       if (pm !== undefined) {
-        this.pixel = pm;
-      } else {
+        this.applyPixel(pm, this.pixel !== undefined && pm !== this.pixel);
+      } else if (cached === undefined) {
         this.imageError = '图片加载失败（可能需要重试或当前网络无法访问 i.pximg.net）';
       }
     } finally {
@@ -167,20 +224,20 @@ export struct ViewerPage {
   }
 
   private springBack(): void {
-    this.getUIContext().animateTo({ duration: 240, curve: Curve.EaseOut }, () => {
+    this.getUIContext().animateTo({ duration: Motion.SWIPE_SETTLE_MS, curve: Curve.EaseOut }, () => {
       this.dragY = 0;
       this.dragDim = 1;
     });
   }
 
   private finishDismiss(): void {
-    this.getUIContext().animateTo({ duration: 200, curve: Curve.EaseIn }, () => {
+    this.getUIContext().animateTo({ duration: Motion.SWIPE_DISMISS_MS, curve: Curve.EaseIn }, () => {
       this.dragY = 700;
       this.dragDim = 0;
     });
     setTimeout(() => {
       this.onBack();
-    }, 210);
+    }, Motion.SWIPE_DISMISS_MS + 10);
   }
 
   private pageCount(): number {
@@ -212,15 +269,15 @@ export struct ViewerPage {
       Stack() {
         if (this.pixel !== undefined) {
           Image(this.pixel)
-            .width('100%')
-            .height('100%')
+            .width(this.fitWidth())
+            .height(this.fitHeight())
             .objectFit(ImageFit.Contain)
             .geometryTransition(this.geoId(), { follow: true })
-            .opacity(this.heroDim)
+            .opacity(this.heroDim * this.imgAlpha)
             .scale({ x: this.zoom * this.heroScale, y: this.zoom * this.heroScale })
             .onAppear(() => {
               if (this.heroDim < 1) {
-                this.getUIContext().animateTo({ duration: 260, curve: Curve.EaseOut }, () => {
+                this.getUIContext().animateTo({ duration: Motion.FALLBACK_IN_MS, curve: Curve.EaseOut }, () => {
                   this.heroDim = 1;
                   this.heroScale = 1;
                 });
@@ -281,6 +338,10 @@ export struct ViewerPage {
       .layoutWeight(1)
       .width('100%')
       .backgroundColor(Color.Black)
+      .onAreaChange((oldValue: Area, newValue: Area) => {
+        this.stageW = Number(newValue.width);
+        this.stageH = Number(newValue.height);
+      })
       .gesture(
         PanGesture({ direction: PanDirection.Vertical, distance: 8 })
           .onActionStart(() => {

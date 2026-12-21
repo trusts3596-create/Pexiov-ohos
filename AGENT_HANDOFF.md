@@ -3,6 +3,7 @@
 - 交接时间：2026-12-21（Asia/Shanghai）
 - 原 Agent 平台：TraeCode（本地 Windows 开发环境，模型 DeepSeek-V4.1-Flash-1214）
 - 当前完成阶段（2026-12-22 00:45 更新，第十四轮）：**浅色修复 + 共享元素转场 + 看图手势/分享/触感 + 断点避让联动**——根容器/窗口底色取官方背景值消除浅色白条，Dock `COMPONENT_ULTRA_THICK`+75% 中性底，浅色卡片 `cardBorder` 分层；`helper Hero.ets` 实现 `hero_<tab>_<id>` 计数锚点、四板块卡片→详情→看图共享元素 `geometryTransition` 与回收兜底；看图下滑退场、`systemShare` 图片文件分享（回退链接）、页码 Prefs 持久化恢复；`Haptics.light()` 星标/刷新/下载/移除；`gridMargin()/gridGap()` ≥840vp 24vp 与 `syncInsets()`。x64 解锁已回滚（`039afcf`，配方留 `6fa7be6`，候选库 `artifacts/x64_candidate/`）。Clean 0/0，最新包 16,653,053 B / `24277ed8…` 已发布；**真机观感验收（浅色三项/hero/下滑/分享/横屏）仍待实测**。详见 `CHANGELOG_AGENT.md` 第十四轮与 docs/multi-form-dock-contrast.md。上一轮（第十三轮）为 Dock 防透字+卡片对比度+多形态断点；第十二轮为 Dock 动态模糊（docs/dock-dynamic-blur.md）；第十一轮为卡片网格统一（docs/grid-landscape-fix.md）
+- 第十五轮（2026-12-22 00:34 收尾打磨）：`common/Motion.ets` 统一时长档位；open 防连点；详情/看图首帧缓存接力+换图淡入；看图按真实比例居中适配（宽屏退场锚点不偏）；≥1200vp 边距/间距 32 + 内容列 maxWidth 1280 居中；代码无 Side Rail，保持底部居中 Dock。Clean 0/0，HAP 16,664,752 B / `62b93813…`。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 

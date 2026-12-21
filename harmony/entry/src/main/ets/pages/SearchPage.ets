@@ -8,7 +8,7 @@ import { NavManager } from '../common/NavManager';
 import { PixivService } from '../services/PixivService';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
 import { core } from '../common/Bridge';
-import { GlassBackground, gridMargin, IllustGrid, StatusHint, Theme, gridColumns } from '../components/Glass';
+import { GRID_MAX_WIDTH, GlassBackground, gridMargin, IllustGrid, StatusHint, Theme, gridColumns } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import {
@@ -1039,6 +1039,7 @@ export struct SearchPage {
           }
           .padding({ left: gridMargin(), right: gridMargin(), bottom: dockContentInset(this.bottomIndicatorHeight) })
           .width('100%')
+          .constraintSize({ maxWidth: GRID_MAX_WIDTH })
         }
         .layoutWeight(1)
         .scrollBar(BarState.Off)

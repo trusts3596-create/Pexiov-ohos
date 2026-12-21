@@ -356,15 +356,30 @@ export struct IllustCard {
 export const GRID_MARGIN: number = 16;
 export const GRID_GAP: number = 16;
 
-/** 断点联动的页边距与网格间距：宽度 ≥840vp（横屏/折叠展开/平板）放大一档。 */
+/** 超宽屏内容最大宽度：超出后网格居中留白，避免卡片被拉长变形或两侧空洞。 */
+export const GRID_MAX_WIDTH: number = 1280;
+
+/** 断点联动的页边距与网格间距：≥840vp 24vp，≥1200vp 32vp，超宽内容受 GRID_MAX_WIDTH 约束居中。 */
 export function gridMargin(): number {
   const w = AppStorage.get<number>('windowWidthVp');
-  return w !== undefined && w >= 840 ? 24 : GRID_MARGIN;
+  if (w === undefined) {
+    return GRID_MARGIN;
+  }
+  if (w >= 1200) {
+    return 32;
+  }
+  return w >= 840 ? 24 : GRID_MARGIN;
 }
 
 export function gridGap(): number {
   const w = AppStorage.get<number>('windowWidthVp');
-  return w !== undefined && w >= 840 ? 24 : GRID_GAP;
+  if (w === undefined) {
+    return GRID_GAP;
+  }
+  if (w >= 1200) {
+    return 32;
+  }
+  return w >= 840 ? 24 : GRID_GAP;
 }
 
 /** 横屏/宽屏断点列数：对齐官方 GridRow 默认断点 ["320vp","600vp","840vp"]（WindowSize 参考）。
@@ -441,9 +456,9 @@ export struct IllustGrid {
   }
 
   build() {
-    Column({ space: this.windowWidthVp >= 840 ? 24 : GRID_GAP }) {
+    Column({ space: this.windowWidthVp >= 1200 ? 32 : (this.windowWidthVp >= 840 ? 24 : GRID_GAP) }) {
       ForEach(this.rows(), (row: Illust[], rowIndex: number) => {
-        Row({ space: this.windowWidthVp >= 840 ? 24 : GRID_GAP }) {
+        Row({ space: this.windowWidthVp >= 1200 ? 32 : (this.windowWidthVp >= 840 ? 24 : GRID_GAP) }) {
           ForEach(row, (item: Illust) => {
             Column() {
               IllustCard({
