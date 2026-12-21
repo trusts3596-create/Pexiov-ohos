@@ -295,7 +295,7 @@ export struct IllustCard {
               .borderRadius(Radius.badge)
           }
         }
-        .padding(6)
+        .padding(8)
         .opacity(this.heroActive > 0 ? 0 : 1)
 
         if (this.illust.isUgoira) {
@@ -304,10 +304,9 @@ export struct IllustCard {
         }
       }
       .width('100%')
-      // 封面高度由 Stack 自身 aspectRatio 定死：百分比高度子节点在内容自适应 Stack 中
-      // 会按 maxHeight 约束解析，把封面撑到 maxHeight 露出灰块。
+      // 封面高度由 Stack 自身 aspectRatio 定死（不再叠 maxHeight：封顶会触发百分比子节点
+      // 重新解析，使 Image 在横屏被 Contain 式内缩露出两侧灰底）。
       .aspectRatio(this.coverRatio())
-      .constraintSize({ maxHeight: this.windowHeightVp * 0.5 })
       .borderRadius(Radius.medium)
       .clip(true)
       .geometryTransition(this.geoId())
@@ -404,9 +403,9 @@ export function gridColumns(base: number): number {
   const gap = gridGap();
   const rail = width >= 600 ? 72 : 0;
   const avail = Math.max(width - rail - margin * 2, 0);
-  // 目标卡片最小宽约 195vp，按容器可用宽度自适应多列（3..6），替代宽屏固定 2/4 列。
+  // 目标卡片最小宽约 195vp，按容器可用宽度自适应多列；宽屏（可用宽 ≥760vp）4 列起步，上限 6。
   const fit = Math.floor((avail + gap) / (195 + gap));
-  const floorCols = width < 840 || (h !== undefined && h > 0 && h < 500) ? 3 : 4;
+  const floorCols = avail >= 760 ? 4 : 3;
   return Math.max(base, floorCols, Math.min(fit, 6));
 }
 

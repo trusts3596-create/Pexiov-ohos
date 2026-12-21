@@ -869,8 +869,8 @@ struct Index {
     .padding({ left: this.leftInset, top: 16, bottom: Math.max(this.bottomIndicatorHeight, 12) })
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
-    .backgroundColor(Theme.glass)
-    .border({ width: { right: 0.5 }, color: Theme.isLight() ? '#33000000' : '#40FFFFFF' })
+    // 与右侧内容区共用同一语义底色（透明贯穿上下安全区），不设独立实心底/分割线。
+    .backgroundColor(Color.Transparent)
   }
 
   @Builder
