@@ -1,0 +1,52 @@
+Pexiov for HarmonyOS (Pexiov-ohos)
+Copyright (C) 2026 trusts3596-create and contributors
+
+This repository is an unofficial native HarmonyOS NEXT port of Pexiov:
+  Upstream project: https://github.com/Rinrroy/Pexiov
+  Upstream copyright: Copyright (C) Rinrroy and contributors
+
+Pexiov-ohos is a modified version of the upstream work. The data layer, URL and
+parsing rules, search/content-filter logic and download state machine are ported
+from the upstream Kotlin code (Kotlin Multiplatform shared modules under shared/);
+application UI, networking, storage, login WebView, image decoding, media playback
+and file/album access are implemented natively in ArkTS / ArkUI + NAPI for
+HarmonyOS NEXT (API 26, arm64-v8a). It is distributed under the same license as the
+upstream project, the GNU Affero General Public License, version 3 (AGPL-3.0).
+A summary of the differences from the Android version is available in
+DIFFERENCES.md.
+
+This program is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License as published by the Free Software
+Foundation, version 3.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+
+The full license text is included in the LICENSE file in this repository.
+The corresponding source code for this port is published at:
+  https://github.com/trusts3596-create/Pexiov-ohos
+
+Maintainer and contributions:
+  Maintainer / repository owner: trusts3596-create
+  Upstream Android implementation: Rinrroy and Pexiov contributors
+  Scripts, documentation and HarmonyOS UI iterations in this repository were
+  carried out in AI-assisted sessions; the AI tools below have no GitHub identity
+  and are credited here rather than in the GitHub contributors graph:
+    - DeepSeek 4.1 Flash: implementation instructions and code changes
+    - Gemini: instruction review and optimization guidance
+    - Qwen 4 Max: small-scope UI improvements
+  All commits are authored by the maintainer's GitHub account identity.
+
+Third-party and upstream credits:
+  - NexioUI / SoftGlass (upstream Android UI references, design lineage)
+  - CPF-KMP-CMP Kotlin / akinterop toolchain (shared Kotlin layer for OpenHarmony)
+  - HarmonyOS NEXT SDK (ArkUI, ArkWeb, ImageKit, MediaKit, CoreFileKit,
+    MediaLibraryKit, ShareKit, SensorServiceKit, Asset Store Kit)
+  - Application launcher icon design follows the upstream Pexiov icon
+    (Alittlejelly), AGPL-3.0.
+
+This project is not affiliated with pixiv Inc. or the upstream author.

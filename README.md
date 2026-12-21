@@ -2,6 +2,10 @@
 
 非官方 **HarmonyOS NEXT（API 26 / ArkTS / ArkUI）** pixiv 客户端，基于上游 [Rinrroy/Pexiov](https://github.com/Rinrroy/Pexiov) v1.6.119 业务逻辑移植；Android 端 `app/` 原样保留未改动，鸿蒙实现位于 `harmony/` + `shared/`。
 
+- **维护者**：`trusts3596-create`（GitHub 账号邮箱提交）；上游 Android 实现版权归 **Rinrroy 与 Pexiov 贡献者** 所有（AGPL-3.0，见 [LICENSE](LICENSE) / [NOTICE](NOTICE)）。
+- **AI 协作声明**：脚本、文档与鸿蒙 UI 迭代在 AI 辅助下完成——**DeepSeek 4.1 Flash**（实现指令与代码改动）、**Gemini**（指令审阅与优化建议）、**Qwen 4 Max**（小范围 UI 改进）。AI 工具无 GitHub 身份，故在此与 [NOTICE](NOTICE) 中署名，不体现在 Contributors 图。
+- **与 Android 原版差异**：见 [DIFFERENCES.md](DIFFERENCES.md)（技术栈对照、架构、界面形态与功能对齐情况）。
+
 > 本项目与 pixiv 官方无关。数据来自 pixiv 公开网页接口与 app-api，请遵守 pixiv 服务条款并控制请求频率。
 > 上游 Android 版说明见 [README_UPSTREAM.md](README_UPSTREAM.md)（多语言 README_en / README_ja / README_zh-TW 同上游）。
 
@@ -96,6 +100,8 @@ hdc install -r entry/build/default/outputs/default/entry-default-signed.hap
 
 ## 文档
 
+- [DIFFERENCES.md](DIFFERENCES.md) — 与 Android 原版差异（技术栈 / 架构 / 界面 / 功能对齐）
+- [NOTICE](NOTICE) — 版权归属、AGPL-3.0 声明、AI 协作与第三方致谢
 - [docs/multi-form-dock-contrast.md](docs/multi-form-dock-contrast.md) — Dock 材质、卡片对比度、多形态断点与卡片网格
 - [docs/dock-dynamic-blur.md](docs/dock-dynamic-blur.md) — Dock 动态模糊
 - [docs/x64-unlock-handover.md](docs/x64-unlock-handover.md) — x64 工具链解锁交接与回滚说明
@@ -103,4 +109,4 @@ hdc install -r entry/build/default/outputs/default/entry-default-signed.hap
 
 ## 许可
 
-沿用上游 **GNU AGPL-3.0**（见 [LICENSE](LICENSE)）。本项目为社区非官方移植，原 Android 实现版权归 [Rinrroy/Pexiov](https://github.com/Rinrroy/Pexiov) 作者所有。
+沿用上游 **GNU AGPL-3.0**（见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)）。本项目为社区非官方移植，原 Android 实现版权归 [Rinrroy/Pexiov](https://github.com/Rinrroy/Pexiov) 作者及贡献者所有；再分发或修改时请保留上游归属、许可证与 NOTICE。对应源码发布于 https://github.com/trusts3596-create/Pexiov-ohos 。
