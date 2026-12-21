@@ -4,6 +4,8 @@
  * Monochrome single-layer symbols tinted by the caller so the stroke/fill weight, size and
  * dark/light adaptation stay consistent across the whole app.
  */
+import { Radius } from '../common/Radius';
+
 export const ICON_RECOMMEND: string = 'house';
 export const ICON_RECOMMEND_FILL: string = 'house_fill';
 export const ICON_RANKING: string = 'ranking';
@@ -103,7 +105,7 @@ export struct IconButton {
       Icon({ name: this.name, iconSize: this.iconSize, color: this.color })
     }
     .padding(this.iconPad)
-    .borderRadius(999)
+    .borderRadius(Radius.capsule)
     .opacity(this.pressed ? 0.5 : (this.isEnabled ? 1 : 0.35))
     .onTouch((event: TouchEvent) => {
       if (!this.isEnabled) {

@@ -4,6 +4,7 @@ import { vibrator } from '@kit.SensorServiceKit';
 import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { NavManager, routeIdentity } from '../common/NavManager';
+import { DockMotion } from '../common/DockMotion';
 import {
   Route,
   ROUTE_ACTOR,
@@ -65,6 +66,8 @@ const TAB_SEARCH: number = 2;
 const DOCK_HEIGHT: number = 60;
 const DOCK_PAD: number = 4;
 const DOCK_SLIDER_GAP: number = 2;
+// 动态模糊附加半径上限（vp）：基准材质 COMPONENT_THICK 之上叠加的 backdropBlur 封顶值。
+const DOCK_BLUR_MAX: number = 24;
 
 /**
  * Pexiov HarmonyOS root page (ArkUI).
@@ -99,6 +102,10 @@ struct Index {
   @State dockTabWidth: number = 0;
   @State sliderX: number = 0;
   @State dragHover: number = -1;
+  // 动态模糊：dockMotion 为归一化活动度（DockMotion 节流发布），dockBlur 为附加模糊半径。
+  @StorageProp('dockMotion') @Watch('onDockMotion') dockMotion: number = 0;
+  @State dockBlur: number = 0;
+  @State sliderScale: number = 1;
   private dragging: boolean = false;
   private dragStartX: number = 0;
   private topInsetPx: number = 0;
@@ -300,9 +307,10 @@ struct Index {
     this.dragging = true;
     this.dragStartX = this.tab * this.dockTabWidth;
     this.dragHover = this.tab;
+    DockMotion.report(0.3);
   }
 
-  private onDockPanUpdate(offsetX: number): void {
+  private onDockPanUpdate(offsetX: number, velocityX: number): void {
     if (this.dockTabWidth <= 0) {
       return;
     }
@@ -313,12 +321,14 @@ struct Index {
       this.dragHover = hover;
       this.hapticLight();
     }
+    DockMotion.dragVelocity(velocityX);
   }
 
   private onDockPanEnd(): void {
     if (!this.dragging) {
       return;
     }
+    DockMotion.release();
     const target = this.dragHover >= 0 ? this.dragHover : this.nearestTabForX(this.sliderX);
     this.dragging = false;
     this.dragHover = -1;
@@ -336,6 +346,21 @@ struct Index {
       this.switchTab(target);
     }
     this.hapticLight();
+  }
+
+  /** 活动度 → 附加模糊半径 / 滑块胶囊缩放；归零时动画恢复基准材质。 */
+  private onDockMotion(): void {
+    if (this.dockMotion <= 0) {
+      this.getUIContext().animateTo({ duration: 260, curve: Curve.EaseOut }, () => {
+        this.dockBlur = 0;
+        this.sliderScale = 1;
+      });
+      return;
+    }
+    this.dockBlur = Math.min(DOCK_BLUR_MAX, this.dockMotion * DOCK_BLUR_MAX);
+    if (this.dragging) {
+      this.sliderScale = 1 + 0.06 * this.dockMotion;
+    }
   }
 
   // ---------- navigation (ArkUI Navigation + NavPathStack) ----------
@@ -668,6 +693,7 @@ struct Index {
           .height(DOCK_HEIGHT - 8)
           .borderRadius(Radius.group)
           .backgroundColor(Theme.accent)
+          .scale({ x: this.sliderScale, y: this.sliderScale })
           .translate({ x: this.sliderX + DOCK_SLIDER_GAP, y: 4 })
         Row() {
           ForEach(TABS, (item: TabItem) => {
@@ -699,7 +725,7 @@ struct Index {
               this.onDockPanStart();
             })
             .onActionUpdate((event: GestureEvent) => {
-              this.onDockPanUpdate(event.offsetX);
+              this.onDockPanUpdate(event.offsetX, event.velocityX);
             })
             .onActionEnd(() => {
               this.onDockPanEnd();
@@ -758,6 +784,19 @@ struct Index {
                 .height('100%')
 
                 if (!this.searchEditing && !this.keyboardShown) {
+                  // 动态模糊层：与 Dock 同足迹的透明层，仅在此层插值 backdropBlur，
+                  // 避免 backdropBlur(0) 覆盖底座 backgroundBlurStyle 的材质模糊。
+                  Row()
+                    .width('94%')
+                    .constraintSize({ maxWidth: 560 })
+                    .height(DOCK_HEIGHT)
+                    .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
+                    .borderRadius(Radius.large)
+                    .clip(true)
+                    .backdropBlur(this.dockBlur)
+                    .hitTestBehavior(HitTestMode.None)
+                    .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
+                      .animation({ duration: 180, curve: Curve.EaseOut }))
                   this.dockBar()
                 }
               }

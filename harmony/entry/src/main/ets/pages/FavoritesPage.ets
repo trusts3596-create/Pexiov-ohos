@@ -4,6 +4,7 @@ import { Route } from '../common/Router';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { DockMotion } from '../common/DockMotion';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 /**
@@ -127,6 +128,9 @@ export struct FavoritesPage {
           .scrollBar(BarState.Off)
           .edgeEffect(EdgeEffect.Spring)
           .align(Alignment.Top)
+          .onDidScroll((xOffset: number, yOffset: number, state: ScrollState) => {
+            DockMotion.scroll(yOffset, state);
+          })
         }
       }
       .width('100%')

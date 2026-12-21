@@ -8,6 +8,7 @@ import { PixivService } from '../services/PixivService';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
 import { core } from '../common/Bridge';
 import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { DockMotion } from '../common/DockMotion';
 import {
   Icon,
   ICON_CLOSE,
@@ -1040,6 +1041,9 @@ export struct SearchPage {
         .width('100%')
         .edgeEffect(EdgeEffect.Spring)
         .align(Alignment.Top)
+        .onDidScroll((xOffset: number, yOffset: number, state: ScrollState) => {
+          DockMotion.scroll(yOffset, state);
+        })
       }
       .width('100%')
       .height('100%')

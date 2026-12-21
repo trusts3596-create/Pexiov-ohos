@@ -2,6 +2,13 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-21（第十二轮）— Dock 动态模糊（仅公开 ArkUI API）
+- 新增 `common/DockMotion.ets`：拖拽 `GestureEvent.velocityX` / 滚动 `onDidScroll` 逐帧偏移归一化为 0..1 活动度，32ms + 死区 0.04 节流写 `AppStorage('dockMotion')`，Idle/松手立即归零 + 140ms 空闲兜底。
+- `Index.ets` 双层材质：底座 `backgroundBlurStyle(COMPONENT_THICK)` 不变；新增与 Dock 同足迹的透明层 `backdropBlur(dockBlur)`（上限 24vp、`HitTestMode.None` 不拦手势），归零时 260ms EaseOut 恢复基准；拖拽期滑块胶囊 `scale 1→1.06` 中心缩放过渡。踩坑：外壳直接叠 `backdropBlur(0)` 会覆盖材质模糊（静态底座消失），故改独立层；证据 `round12_regression_single_layer.jpeg`。
+- 五板块滚动挂点：推荐/排行/星标/搜索主 `Scroll` 用 `(xOffset,yOffset,state)` 签名，`ProfilePage` `List` 用 `(scrollOffset,state)` 签名（SDK d.ts 核实）。
+- 圆角统一：`Icon.ets` IconButton 唯一数字圆角 `999` → `Radius.capsule`；其余板块已全 Token 化。
+- 构建 0 error / 0 warning；模拟器实测静态底座、fling 增强、拖拽中滑块跟随+增强模糊、松手吸附居中（`round12_dock_*.jpeg`）。HAP 16,595,604 B / `07f58131…`，旧包归档 `…-20261221-2308.hap`，Downloads 副本同步刷新。文档 `docs/dock-dynamic-blur.md`。
+
 ## 2026-12-21（第十一轮）— 卡片网格统一 + 横屏/宽屏断点
 - 统一度量：`Glass.ets` 新增 `GRID_MARGIN=12` / `GRID_GAP=12` / `gridColumns(base)`；推荐/排行/星标三页边距、行列间距、卡片文本内边距（10/10/6/8）统一；网格 `Scroll` 补 `.align(Alignment.Top)` 消除星标页垂直居中空白。
 - 行内等高：`IllustGrid.rowRatio` 取行内最高封面比例（收敛 0.66–1.45）作为 `coverRatioOverride`，同行封面等高、文字基线对齐；`IllustCard` 封面 `constraintSize({ maxHeight: windowHeightVp * 0.5 })` 防横屏标题裁切。

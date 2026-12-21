@@ -5,6 +5,7 @@ import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
 import { Icon, ICON_DOWNLOAD, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_SETTINGS } from '../components/Icon';
 import { Radius } from '../common/Radius';
+import { DockMotion } from '../common/DockMotion';
 import { HiddenMediaStore } from 'hidden_media';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
@@ -320,6 +321,9 @@ export struct ProfilePage {
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
         .contentEndOffset(80 + this.bottomIndicatorHeight)
+        .onDidScroll((scrollOffset: number, state: ScrollState) => {
+          DockMotion.scroll(scrollOffset, state);
+        })
       }
       .width('100%')
       .height('100%')

@@ -5,6 +5,7 @@ import { Route, ROUTE_LOGIN } from '../common/Router';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { DockMotion } from '../common/DockMotion';
 import { Icon, ICON_REFRESH } from '../components/Icon';
 
 /** 首页推荐（对应上游推荐页：登录后按账号口味推荐，支持游标翻页）。 */
@@ -181,6 +182,9 @@ export struct RecommendPage {
           .scrollBar(BarState.Off)
           .edgeEffect(EdgeEffect.Spring)
           .align(Alignment.Top)
+          .onDidScroll((xOffset: number, yOffset: number, state: ScrollState) => {
+            DockMotion.scroll(yOffset, state);
+          })
         }
       }
       .width('100%')
