@@ -1,0 +1,7 @@
+{
+  "modelVersion": "6.0.0",
+  "description": "Pexiov HarmonyOS client (ArkTS + ArkUI UI over a shared KMP business layer).",
+  "dependencies": {},
+  "devDependencies": {},
+  "dynamicDependencies": {}
+}

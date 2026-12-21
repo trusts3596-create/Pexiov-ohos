@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Pexiov HarmonyOS 客户端入口模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Pexiov 非官方 pixiv 客户端"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Pexiov"
+    },
+    {
+      "name": "internet_permission_reason",
+      "value": "用于访问 pixiv 接口、加载作品图片与下载内容"
+    },
+    {
+      "name": "network_info_permission_reason",
+      "value": "用于判断网络状态并在断网时提示与重试"
+    }
+  ]
+}

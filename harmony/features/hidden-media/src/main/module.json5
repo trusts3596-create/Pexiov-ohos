@@ -1,0 +1,10 @@
+{
+  "module": {
+    "name": "hidden_media",
+    "type": "har",
+    "deviceTypes": [
+      "phone",
+      "tablet"
+    ]
+  }
+}

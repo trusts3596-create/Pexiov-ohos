@@ -1,0 +1,404 @@
+import { AppState } from '../common/AppState';
+import { Illust, Novel, PixivUser } from '../common/Types';
+import { Route } from '../common/Router';
+import { PixivService } from '../services/PixivService';
+import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { ImageLoader } from '../common/ImageLoader';
+import { image } from '@kit.ImageKit';
+
+interface SortChip {
+  value: number;
+  label: string;
+}
+
+const SORTS: SortChip[] = [
+  { value: 0, label: '热门' },
+  { value: 1, label: '最新' },
+  { value: 2, label: '最早' },
+];
+
+@Component
+struct UserRow {
+  user: PixivUser = { userId: 0, name: '', avatarUrl: '', profileUrl: '' };
+  onTap: (user: PixivUser) => void = () => {
+  };
+  @State avatar: image.PixelMap | undefined = undefined;
+
+  aboutToAppear(): void {
+    if (this.user.avatarUrl.length > 0) {
+      ImageLoader.load(this.user.avatarUrl).then((pm: image.PixelMap | undefined) => {
+        if (pm !== undefined) {
+          this.avatar = pm;
+        }
+      });
+    }
+  }
+
+  build() {
+    Row({ space: 12 }) {
+      if (this.avatar !== undefined) {
+        Image(this.avatar).width(44).height(44).borderRadius(22).objectFit(ImageFit.Cover)
+      } else {
+        Column() { Text('画').fontSize(12).fontColor(Theme.textSecondary) }
+          .width(44).height(44).borderRadius(22).backgroundColor(Theme.glassStrong).justifyContent(FlexAlign.Center)
+      }
+      Column({ space: 2 }) {
+        Text(this.user.name).fontSize(15).fontColor(Theme.textPrimary)
+        Text('UID ' + this.user.userId).fontSize(11).fontColor(Theme.textSecondary)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      Text('›').fontSize(18).fontColor(Theme.textMuted)
+    }
+    .width('100%')
+    .padding(12)
+    .borderRadius(14)
+    .backgroundColor(Theme.glass)
+    .border({ width: 1, color: Theme.glassBorder })
+    .onClick(() => {
+      this.onTap(this.user);
+    })
+  }
+}
+
+@Component
+struct NovelRow {
+  novel: Novel = {
+    id: 0, title: '', userName: '', userId: 0, description: '', tags: [], textCount: 0, bookmarkCount: 0,
+    coverUrl: '', createDate: '', isOriginal: false, seriesId: 0, seriesTitle: '', seriesOrder: 0, content: '',
+    characterCount: 0, readingTime: 0, viewCount: 0, charLabel: '', readMinutes: 0,
+  };
+  onTap: (novel: Novel) => void = () => {
+  };
+  @State cover: image.PixelMap | undefined = undefined;
+
+  aboutToAppear(): void {
+    if (this.novel.coverUrl.length > 0) {
+      ImageLoader.load(this.novel.coverUrl).then((pm: image.PixelMap | undefined) => {
+        if (pm !== undefined) {
+          this.cover = pm;
+        }
+      });
+    }
+  }
+
+  build() {
+    Row({ space: 12 }) {
+      if (this.cover !== undefined) {
+        Image(this.cover).width(56).height(76).borderRadius(8).objectFit(ImageFit.Cover)
+      } else {
+        Column() { Text('小说').fontSize(11).fontColor(Theme.textSecondary) }
+          .width(56).height(76).borderRadius(8).backgroundColor(Theme.glassStrong).justifyContent(FlexAlign.Center)
+      }
+      Column({ space: 3 }) {
+        Text(this.novel.title).fontSize(14).fontColor(Theme.textPrimary).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text(this.novel.userName + ' · ' + this.novel.charLabel).fontSize(11).fontColor(Theme.textSecondary)
+        Text(this.novel.description).fontSize(11).fontColor(Theme.textMuted).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .padding(12)
+    .borderRadius(14)
+    .backgroundColor(Theme.glass)
+    .border({ width: 1, color: Theme.glassBorder })
+    .onClick(() => {
+      this.onTap(this.novel);
+    })
+  }
+}
+
+/** 搜索页（作品 / 画师 / 小说，`#标签` 精确标签搜索，排序与翻页跟随共享层规则）。 */
+@Component
+export struct SearchPage {
+  onOpen: (route: Route) => void = () => {
+  };
+  @State query: string = '';
+  @State mode: string = 'works';
+  @State sort: number = 0;
+  @State items: Illust[] = [];
+  @State novels: Novel[] = [];
+  @State users: PixivUser[] = [];
+  @State nextUrl: string = '';
+  @State page: number = 1;
+  @State loading: boolean = false;
+  @State loadingMore: boolean = false;
+  @State error: string = '';
+  @State searched: boolean = false;
+  @State history: string[] = [];
+
+  aboutToAppear(): void {
+    this.history = AppState.get().searchHistory.slice();
+  }
+
+  private async doSearch(reset: boolean): Promise<void> {
+    if (this.query.trim().length === 0) {
+      return;
+    }
+    if (reset) {
+      this.page = 1;
+      this.nextUrl = '';
+      this.items = [];
+      this.novels = [];
+      this.users = [];
+      this.error = '';
+      this.searched = true;
+      await AppState.get().addSearchHistory(this.query.trim());
+      this.history = AppState.get().searchHistory.slice();
+    }
+    if (this.mode === 'works' && !reset && this.nextUrl.length === 0 && this.items.length > 0) {
+      return;
+    }
+    this.loading = true;
+    try {
+      if (this.mode === 'works') {
+        const batch = await PixivService.search(this.query, this.page, this.sort, '', '', reset ? '' : this.nextUrl);
+        if (PixivService.lastError.length > 0 && batch.items.length === 0) {
+          this.error = PixivService.lastError;
+        } else {
+          const known = new Set<number>(this.items.map((i: Illust) => i.id));
+          const merged: Illust[] = this.items.slice();
+          batch.items.forEach((item: Illust) => {
+            if (!known.has(item.id)) {
+              merged.push(item);
+              known.add(item.id);
+            }
+          });
+          this.items = merged;
+          this.nextUrl = batch.nextUrl === null ? '' : batch.nextUrl;
+          const appMode = batch.nextUrl !== null;
+          if (!appMode && batch.items.length < 20) {
+            this.nextUrl = '';
+          }
+        }
+      } else if (this.mode === 'users') {
+        this.users = await PixivService.searchUsers(this.query);
+      } else {
+        this.novels = await PixivService.novelSearch(this.query, this.page);
+        if (PixivService.lastError.length > 0 && this.novels.length === 0) {
+          this.error = PixivService.lastError;
+        }
+      }
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  @Builder
+  resultArea() {
+    if (!this.searched) {
+      Column({ space: 10 }) {
+        Text('搜索作品、画师或小说')
+          .fontSize(14)
+          .fontColor(Theme.textSecondary)
+        Text('关键词前加 # 可精确搜索标签，例如：#猫 #女の子')
+          .fontSize(12)
+          .fontColor(Theme.textMuted)
+        if (this.history.length > 0) {
+          Text('搜索历史（长按可删除）')
+            .fontSize(12)
+            .fontColor(Theme.textSecondary)
+            .margin({ top: 12 })
+          Flex({ wrap: FlexWrap.Wrap }) {
+            ForEach(this.history, (kw: string) => {
+              Text(kw)
+                .fontSize(12)
+                .fontColor(Theme.textPrimary)
+                .backgroundColor(Theme.glass)
+                .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+                .borderRadius(12)
+                .margin({ right: 8, bottom: 8 })
+                .onClick(() => {
+                  this.query = kw;
+                  this.doSearch(true);
+                })
+                .gesture(LongPressGesture().onAction(async () => {
+                  await AppState.get().removeSearchHistory(kw);
+                  this.history = AppState.get().searchHistory.slice();
+                }))
+            }, (kw: string, idx: number) => kw + '_' + idx)
+          }
+          .margin({ top: 8 })
+        }
+      }
+      .width('100%')
+      .padding({ top: 30 })
+    } else if (this.loading) {
+      StatusHint({ text: '正在搜索…', loading: true })
+    } else if (this.error.length > 0) {
+      StatusHint({
+        text: this.error,
+        loading: false,
+        onRetry: () => {
+          this.doSearch(true);
+        },
+      })
+    } else if (this.mode === 'works') {
+      if (this.items.length === 0) {
+        StatusHint({ text: '没有找到相关作品，换个关键词试试', loading: false })
+      } else {
+        Column({ space: 10 }) {
+          IllustGrid({
+            items: this.items,
+            columns: AppState.get().columns,
+            onTap: (illust: Illust) => {
+              this.onOpen(new Route('detail', illust));
+            },
+          })
+          if (this.nextUrl.length > 0 || this.canPageNext()) {
+            Button(this.loadingMore ? '加载中…' : '加载更多')
+              .fontSize(13)
+              .backgroundColor(Theme.glassStrong)
+              .fontColor(Theme.textPrimary)
+              .enabled(!this.loadingMore)
+              .onClick(() => {
+                this.page++;
+                this.loadingMore = true;
+                this.doSearch(false).finally(() => {
+                  this.loadingMore = false;
+                });
+              })
+          } else {
+            Text('已经到底了').fontSize(12).fontColor(Theme.textMuted)
+          }
+        }
+      }
+    } else if (this.mode === 'users') {
+      if (this.users.length === 0) {
+        StatusHint({ text: '没有找到相关画师', loading: false })
+      } else {
+        Column({ space: 8 }) {
+          ForEach(this.users, (user: PixivUser) => {
+            UserRow({
+              user: user,
+              onTap: (u: PixivUser) => {
+                this.onOpen(new Route('actor', undefined, undefined, u.userId));
+              },
+            })
+          }, (user: PixivUser) => '' + user.userId)
+        }
+      }
+    } else {
+      if (this.novels.length === 0) {
+        StatusHint({ text: '没有找到相关小说', loading: false })
+      } else {
+        Column({ space: 8 }) {
+          ForEach(this.novels, (novel: Novel) => {
+            NovelRow({
+              novel: novel,
+              onTap: (n: Novel) => {
+                this.onOpen(new Route('novel_reader', undefined, n));
+              },
+            })
+          }, (novel: Novel) => '' + novel.id)
+          Button('加载下一页')
+            .fontSize(13)
+            .backgroundColor(Theme.glassStrong)
+            .fontColor(Theme.textPrimary)
+            .onClick(() => {
+              this.page++;
+              this.doSearch(false);
+            })
+        }
+      }
+    }
+  }
+
+  private canPageNext(): boolean {
+    if (this.items.length === 0) {
+      return false;
+    }
+    // Web search fallback (not logged in) uses page numbers; app-api search uses next_url cursor.
+    return this.nextUrl.length > 0 || this.items.length >= 20;
+  }
+
+  build() {
+    Stack() {
+      GlassBackground()
+      Column() {
+        Row() {
+          Text('搜索')
+            .fontSize(24)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Theme.textPrimary)
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 14, bottom: 6 })
+
+        Row({ space: 8 }) {
+          TextInput({ placeholder: '关键词，或 #标签', text: this.query })
+            .layoutWeight(1)
+            .height(40)
+            .backgroundColor(Theme.glass)
+            .borderRadius(20)
+            .onChange((value: string) => {
+              this.query = value;
+            })
+            .onSubmit(() => {
+              this.doSearch(true);
+            })
+          Button('搜索')
+            .height(40)
+            .fontSize(14)
+            .backgroundColor(Theme.accentStrong)
+            .onClick(() => {
+              this.doSearch(true);
+            })
+        }
+        .padding({ left: 16, right: 16, bottom: 8 })
+
+        Row({ space: 8 }) {
+          ForEach(['works', 'users', 'novels'], (m: string) => {
+            Text(m === 'works' ? '作品' : (m === 'users' ? '画师' : '小说'))
+              .fontSize(12)
+              .fontColor(this.mode === m ? Color.White : Theme.textSecondary)
+              .backgroundColor(this.mode === m ? Theme.accentStrong : Theme.glass)
+              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+              .borderRadius(14)
+              .onClick(() => {
+                this.mode = m;
+                this.page = 1;
+                if (this.searched) {
+                  this.doSearch(true);
+                }
+              })
+          }, (m: string) => m)
+
+          if (this.mode === 'works') {
+            Blank()
+            ForEach(SORTS, (s: SortChip) => {
+              Text(s.label)
+                .fontSize(12)
+                .fontColor(this.sort === s.value ? Theme.accent : Theme.textSecondary)
+                .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+                .onClick(() => {
+                  this.sort = s.value;
+                  if (this.searched) {
+                    this.doSearch(true);
+                  }
+                })
+            }, (s: SortChip) => '' + s.value)
+          }
+        }
+        .padding({ left: 16, right: 16, bottom: 8 })
+        .width('100%')
+
+        Scroll() {
+          Column() {
+            this.resultArea()
+          }
+          .padding({ left: 16, right: 16, bottom: 20 })
+          .width('100%')
+        }
+        .layoutWeight(1)
+        .scrollBar(BarState.Off)
+        .width('100%')
+      }
+      .width('100%')
+      .height('100%')
+    }
+    .width('100%')
+    .height('100%')
+  }
+}

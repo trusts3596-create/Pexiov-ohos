@@ -1,0 +1,8 @@
+# Gradle / Kotlin build outputs
+.gradle/
+build/
+**/build/
+local.properties
+.kotlin/
+*.iml
+.idea/

@@ -1,0 +1,336 @@
+import { promptAction } from '@kit.ArkUI';
+import { image } from '@kit.ImageKit';
+import { AppState } from '../common/AppState';
+import { emptyIllust } from '../common/Defaults';
+import { Illust } from '../common/Types';
+import { Route, ROUTE_ACTOR, ROUTE_VIEWER } from '../common/Router';
+import { PixivService } from '../services/PixivService';
+import { AuthService } from '../services/AuthService';
+import { DownloadManager } from '../services/DownloadManager';
+import { ImageLoader } from '../common/ImageLoader';
+import { Theme } from '../components/Glass';
+import { core } from '../common/Bridge';
+
+/** 作品详情：原图查看、多图浏览、本地星标 + 账号收藏同步、下载、相关推荐、屏蔽。 */
+@Component
+export struct DetailPage {
+  seed: Illust = emptyIllust();
+  onOpen: (route: Route) => void = () => {
+  };
+  onBack: () => void = () => {
+  };
+  @State illust: Illust = emptyIllust();
+  @State related: Illust[] = [];
+  @State loading: boolean = true;
+  @State error: string = '';
+  @State cover: image.PixelMap | undefined = undefined;
+  @State favorite: boolean = false;
+  @State syncing: boolean = false;
+  @State downloading: boolean = false;
+
+  aboutToAppear(): void {
+    this.illust = this.seed;
+    this.favorite = AppState.get().isFavorite(this.seed.id);
+    this.loadCover(this.seed);
+    this.load();
+    AppState.get().addHistory(this.seed);
+  }
+
+  private async load(): Promise<void> {
+    this.loading = true;
+    this.error = '';
+    try {
+      const detail = await PixivService.illustDetail(this.illust.id);
+      if (detail !== undefined) {
+        // Web detail carries full metadata; keep list fields when missing.
+        const merged: Illust = detail;
+        merged.id = this.illust.id > 0 ? this.illust.id : detail.id;
+        merged.coverUrl = detail.coverUrl.length > 0 ? detail.coverUrl : this.illust.coverUrl;
+        merged.thumbUrl = detail.thumbUrl.length > 0 ? detail.thumbUrl : this.illust.thumbUrl;
+        merged.userId = this.illust.userId > 0 && detail.userId === 0 ? this.illust.userId : detail.userId;
+        merged.userName = detail.userName.length > 0 ? detail.userName : this.illust.userName;
+        merged.pageCount = detail.pageCount > 1 ? detail.pageCount : this.illust.pageCount;
+        merged.masterUrl = detail.masterUrl.length > 0 ? detail.masterUrl : this.illust.masterUrl;
+        merged.pageUrls = detail.pageUrls.length > 0 ? detail.pageUrls : this.illust.pageUrls;
+        merged.ratingLabel = detail.ratingLabel !== null ? detail.ratingLabel : this.illust.ratingLabel;
+        merged.pageLabel = detail.pageLabel !== null ? detail.pageLabel : this.illust.pageLabel;
+        merged.isUgoira = detail.isUgoira || this.illust.isUgoira;
+        merged.isManga = detail.isManga || this.illust.isManga;
+        merged.type = detail.type > 0 ? detail.type : this.illust.type;
+        merged.typeLabel = detail.typeLabel;
+        this.illust = merged;
+        this.favorite = AppState.get().isFavorite(merged.id);
+        this.loadCover(merged);
+        AppState.get().addHistory(merged);
+      } else if (PixivService.lastError.length > 0) {
+        this.error = PixivService.lastError;
+      }
+    } finally {
+      this.loading = false;
+    }
+    const rel = await PixivService.related(this.illust.id);
+    this.related = rel.filter((item: Illust) => item.id !== this.illust.id).slice(0, 12);
+  }
+
+  private loadCover(illust: Illust): void {
+    const url = illust.masterUrl.length > 0 ? illust.masterUrl : (illust.coverUrl.length > 0 ? illust.coverUrl : illust.thumbUrl);
+    if (url.length === 0) {
+      return;
+    }
+    ImageLoader.load(url).then((pm: image.PixelMap | undefined) => {
+      if (pm !== undefined) {
+        this.cover = pm;
+      }
+    });
+  }
+
+  private imageUrl(): string {
+    const a = this.illust;
+    if (a.masterUrl.length > 0) {
+      return a.masterUrl;
+    }
+    if (a.coverUrl.length > 0) {
+      return a.coverUrl;
+    }
+    return a.thumbUrl;
+  }
+
+  private async toggleFavorite(): Promise<void> {
+    const next = await AppState.get().toggleLocalFavorite(this.illust);
+    this.favorite = next;
+    promptAction.showToast({ message: next ? '已加入本地星标' : '已移除本地星标' });
+    // 已登录时同步账号收藏（新收藏默认私密，与上游一致）；失败不回退本地状态。
+    if (AuthService.loggedIn) {
+      this.syncing = true;
+      const result = await PixivService.changeBookmark(this.illust.id, next ? 'private' : '', '');
+      this.syncing = false;
+      promptAction.showToast({ message: result.ok ? (next ? '已同步为私密收藏' : '已从账号收藏移除') : '账号同步失败：' + result.message });
+    }
+  }
+
+  private async downloadAll(): Promise<void> {
+    this.downloading = true;
+    const pages: number[] = [];
+    const count = Math.max(1, this.illust.pageUrls.length > 0 ? this.illust.pageUrls.length : this.illust.pageCount);
+    for (let i = 0; i < count; i++) {
+      pages.push(i);
+    }
+    const added = await DownloadManager.enqueueIllust(this.illust, pages);
+    this.downloading = false;
+    promptAction.showToast({ message: added > 0 ? '已加入下载队列 ' + added + ' 项' : '已在队列中' });
+  }
+
+  private async mute(kind: string, value: string, label: string): Promise<void> {
+    await AppState.get().toggleMute(kind, value, label);
+    promptAction.showToast({ message: AppState.get().isMuted(kind, kind === 'tag' ? value.trim().toLowerCase() : value.trim()) ? '已屏蔽，可到设置中解除' : '已取消屏蔽' });
+  }
+
+  build() {
+    Column() {
+      Row() {
+        Text('‹ 返回')
+          .fontSize(16)
+          .fontColor(Theme.accent)
+          .onClick(() => this.onBack())
+        Blank()
+        Text(this.loading ? '详情加载中…' : this.illust.typeLabel)
+          .fontSize(13)
+          .fontColor(Theme.textSecondary)
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 12, bottom: 6 })
+
+      Scroll() {
+        Column({ space: 12 }) {
+          Stack({ alignContent: Alignment.BottomEnd }) {
+            if (this.cover !== undefined) {
+              Image(this.cover)
+                .width('100%')
+                .constraintSize({ maxHeight: 520 })
+                .objectFit(ImageFit.Contain)
+                .borderRadius(18)
+                .onClick(() => {
+                  this.onOpen(new Route(ROUTE_VIEWER, this.illust));
+                })
+            } else {
+              Column() {
+                if (this.loading) {
+                  LoadingProgress().width(32).height(32).color(Theme.accent)
+                } else {
+                  Text(this.error.length > 0 ? this.error : '封面加载失败，点「看图」重试')
+                    .fontSize(12)
+                    .fontColor(Theme.textSecondary)
+                }
+              }
+              .width('100%')
+              .height(260)
+              .justifyContent(FlexAlign.Center)
+              .borderRadius(18)
+              .backgroundColor(Theme.glass)
+            }
+            if (this.illust.pageLabel !== null || this.illust.ratingLabel !== null) {
+              Row({ space: 6 }) {
+                if (this.illust.ratingLabel !== null) {
+                  Text(this.illust.ratingLabel).fontSize(11).fontColor(Color.White)
+                    .backgroundColor('#CCFF5C7A').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(8)
+                }
+                if (this.illust.pageLabel !== null) {
+                  Text(this.illust.pageLabel).fontSize(11).fontColor(Color.White)
+                    .backgroundColor('#99000000').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(8)
+                }
+              }
+              .padding(10)
+            }
+          }
+          .width('100%')
+
+          Text(this.illust.title.length > 0 ? this.illust.title : '未命名作品')
+            .fontSize(19)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Theme.textPrimary)
+            .width('100%')
+
+          Row({ space: 8 }) {
+            Text(this.illust.userName.length > 0 ? this.illust.userName : '未知画师')
+              .fontSize(13)
+              .fontColor(Theme.accent)
+              .onClick(() => {
+                if (this.illust.userId > 0) {
+                  this.onOpen(new Route(ROUTE_ACTOR, undefined, undefined, this.illust.userId));
+                }
+              })
+            if (this.illust.userId > 0) {
+              Text('屏蔽画师')
+                .fontSize(11)
+                .fontColor(Theme.textMuted)
+                .onClick(() => {
+                  this.mute('user', '' + this.illust.userId, this.illust.userName);
+                })
+            }
+            Blank()
+            Text('♥ ' + this.illust.bookmarkCount)
+              .fontSize(12)
+              .fontColor(Theme.accent2)
+          }
+          .width('100%')
+
+          Row({ space: 14 }) {
+            Text('浏览 ' + this.illust.viewCount).fontSize(12).fontColor(Theme.textSecondary)
+            Text('点赞 ' + this.illust.likeCount).fontSize(12).fontColor(Theme.textSecondary)
+            Text(this.illust.createDateLabel).fontSize(12).fontColor(Theme.textSecondary)
+          }
+          .width('100%')
+
+          if (this.illust.tags.length > 0) {
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach(this.illust.tags, (tag: string) => {
+                Text('#' + tag)
+                  .fontSize(12)
+                  .fontColor(AppState.get().isMuted('tag', tag.toLowerCase()) ? Theme.textMuted : Theme.textPrimary)
+                  .backgroundColor(Theme.glass)
+                  .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                  .borderRadius(12)
+                  .margin({ right: 6, bottom: 6 })
+                  .gesture(LongPressGesture().onAction(() => {
+                    this.mute('tag', tag, tag);
+                  }))
+              }, (tag: string) => tag)
+            }
+            .width('100%')
+          }
+
+          // Actions
+          Row({ space: 8 }) {
+            Button('看图 / 多图')
+              .fontSize(13)
+              .layoutWeight(1)
+              .backgroundColor(Theme.accentStrong)
+              .onClick(() => {
+                this.onOpen(new Route(ROUTE_VIEWER, this.illust));
+              })
+            Button(this.syncing ? '同步中…' : (this.favorite ? '★ 已收藏' : '☆ 收藏'))
+              .fontSize(13)
+              .layoutWeight(1)
+              .backgroundColor(Theme.glassStrong)
+              .fontColor(this.favorite ? Theme.accent : Theme.textPrimary)
+              .enabled(!this.syncing)
+              .onClick(() => {
+                this.toggleFavorite();
+              })
+            Button(this.downloading ? '入队中…' : '下载')
+              .fontSize(13)
+              .layoutWeight(1)
+              .backgroundColor(Theme.glassStrong)
+              .fontColor(Theme.textPrimary)
+              .enabled(!this.downloading)
+              .onClick(() => {
+                this.downloadAll();
+              })
+          }
+          .width('100%')
+
+          if (this.illust.isUgoira) {
+            Text('动图为多帧播放：当前 HarmonyOS 版本以封面/首帧展示，逐帧 AVPlayer 播放排在后续阶段（见迁移记录）。')
+              .fontSize(11)
+              .fontColor(Theme.textMuted)
+              .width('100%')
+          }
+          if (this.illust.isManga) {
+            Text('漫画可在「看图 / 多图」中左右翻页阅读，支持双指缩放。')
+              .fontSize(11)
+              .fontColor(Theme.textMuted)
+              .width('100%')
+          }
+          if (this.illust.comment.length > 0) {
+            Text(this.illust.comment.replace(new RegExp('</?[^>]+>', 'g'), ''))
+              .fontSize(12)
+              .fontColor(Theme.textSecondary)
+              .width('100%')
+          }
+
+          if (this.related.length > 0) {
+            Text('相关推荐')
+              .fontSize(15)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(Theme.textPrimary)
+              .width('100%')
+              .margin({ top: 6 })
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach(this.related, (item: Illust) => {
+                Column() {
+                  Text(item.title)
+                    .fontSize(12)
+                    .fontColor(Theme.textPrimary)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .width('100%')
+                  Text(item.userName)
+                    .fontSize(10)
+                    .fontColor(Theme.textSecondary)
+                    .width('100%')
+                }
+                .padding(10)
+                .width('48%')
+                .margin({ right: '2%', bottom: 8 })
+                .borderRadius(12)
+                .backgroundColor(Theme.glass)
+                .alignItems(HorizontalAlign.Start)
+                .onClick(() => {
+                  this.onOpen(new Route('detail', item));
+                })
+              }, (item: Illust) => '' + item.id)
+            }
+            .width('100%')
+          }
+        }
+        .padding({ left: 16, right: 16, bottom: 24 })
+        .width('100%')
+      }
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(Theme.bgTop)
+  }
+}

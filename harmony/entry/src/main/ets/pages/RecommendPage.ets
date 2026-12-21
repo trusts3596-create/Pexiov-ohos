@@ -1,0 +1,178 @@
+import { AppState } from '../common/AppState';
+import { Illust } from '../common/Types';
+import { Route, ROUTE_LOGIN } from '../common/Router';
+import { PixivService } from '../services/PixivService';
+import { AuthService } from '../services/AuthService';
+import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+
+/** 首页推荐（对应上游推荐页：登录后按账号口味推荐，支持游标翻页）。 */
+@Component
+export struct RecommendPage {
+  onOpen: (route: Route) => void = () => {
+  };
+  @State items: Illust[] = [];
+  @State nextUrl: string = '';
+  @State loading: boolean = false;
+  @State loadingMore: boolean = false;
+  @State error: string = '';
+  @State loggedIn: boolean = false;
+  private loadedOnce: boolean = false;
+
+  aboutToAppear(): void {
+    this.loggedIn = AuthService.loggedIn;
+    if (this.loggedIn) {
+      this.reload();
+    }
+  }
+
+  /** Called by the shell when this tab becomes visible again (e.g. after login). */
+  refreshIfNeeded(): void {
+    const nowLogged = AuthService.loggedIn;
+    this.loggedIn = nowLogged;
+    if (nowLogged && !this.loadedOnce) {
+      this.reload();
+    }
+  }
+
+  async reload(): Promise<void> {
+    this.loading = true;
+    this.error = '';
+    this.items = [];
+    this.nextUrl = '';
+    try {
+      const batch = await PixivService.recommended('');
+      this.items = batch.items;
+      this.nextUrl = batch.nextUrl === null ? '' : batch.nextUrl;
+      if (this.items.length === 0 && PixivService.lastError.length > 0) {
+        this.error = PixivService.lastError;
+      }
+      this.loadedOnce = true;
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  async loadMore(): Promise<void> {
+    if (this.nextUrl.length === 0 || this.loadingMore) {
+      return;
+    }
+    this.loadingMore = true;
+    try {
+      const batch = await PixivService.recommended(this.nextUrl);
+      const known = new Set<number>(this.items.map((i: Illust) => i.id));
+      batch.items.forEach((item: Illust) => {
+        if (!known.has(item.id)) {
+          this.items = this.items.concat([item]);
+          known.add(item.id);
+        }
+      });
+      this.nextUrl = batch.nextUrl === null ? '' : batch.nextUrl;
+    } finally {
+      this.loadingMore = false;
+    }
+  }
+
+  build() {
+    Stack() {
+      GlassBackground()
+      Column() {
+        Row() {
+          Text('推荐')
+            .fontSize(24)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Theme.textPrimary)
+          Blank()
+          if (this.loggedIn) {
+            Text('刷新')
+              .fontSize(13)
+              .fontColor(Theme.accent)
+              .onClick(() => {
+                this.reload();
+              })
+          }
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 14, bottom: 8 })
+
+        if (!this.loggedIn) {
+          Column({ space: 12 }) {
+            Text('登录后可查看个性化推荐')
+              .fontSize(15)
+              .fontColor(Theme.textPrimary)
+            Text('推荐接口需要 pixiv 登录态。你也可以直接在「排行」「搜索」「星标」浏览公开内容。')
+              .fontSize(12)
+              .fontColor(Theme.textSecondary)
+              .textAlign(TextAlign.Center)
+            Button('去登录')
+              .fontSize(14)
+              .backgroundColor(Theme.accentStrong)
+              .onClick(() => {
+                this.onOpen(new Route(ROUTE_LOGIN));
+              })
+          }
+          .width('86%')
+          .padding(20)
+          .margin({ top: 60 })
+          .borderRadius(18)
+          .backgroundColor(Theme.glass)
+          .border({ width: 1, color: Theme.glassBorder })
+        } else if (this.loading) {
+          StatusHint({ text: '正在加载推荐…', loading: true })
+        } else if (this.error.length > 0 && this.items.length === 0) {
+          StatusHint({
+            text: this.error,
+            loading: false,
+            onRetry: () => {
+              this.reload();
+            },
+          })
+        } else if (this.items.length === 0) {
+          StatusHint({
+            text: '暂无推荐内容',
+            loading: false,
+            onRetry: () => {
+              this.reload();
+            },
+          })
+        } else {
+          Scroll() {
+            Column({ space: 10 }) {
+              IllustGrid({
+                items: this.items,
+                columns: AppState.get().columns,
+                onTap: (illust: Illust) => {
+                  this.onOpen(new Route('detail', illust));
+                },
+              })
+              if (this.nextUrl.length > 0) {
+                Button(this.loadingMore ? '加载中…' : '加载更多')
+                  .fontSize(13)
+                  .backgroundColor(Theme.glassStrong)
+                  .fontColor(Theme.textPrimary)
+                  .enabled(!this.loadingMore)
+                  .onClick(() => {
+                    this.loadMore();
+                  })
+              } else {
+                Text('已经到底了')
+                  .fontSize(12)
+                  .fontColor(Theme.textMuted)
+                  .margin({ top: 4, bottom: 8 })
+              }
+            }
+            .padding({ left: 16, right: 16, bottom: 16 })
+          }
+          .layoutWeight(1)
+          .scrollBar(BarState.Off)
+        }
+      }
+      .width('100%')
+      .height('100%')
+    }
+    .width('100%')
+    .height('100%')
+    .onAppear(() => {
+      this.refreshIfNeeded();
+    })
+  }
+}

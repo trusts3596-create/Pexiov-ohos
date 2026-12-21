@@ -1,0 +1,262 @@
+import { common } from '@kit.AbilityKit';
+import { core, parseContentSettings, parseIllusts, parseJson } from './Bridge';
+import { Prefs } from './Prefs';
+import { ContentSettings, Illust, MuteEntryJson } from './Types';
+import { AuthService } from '../services/AuthService';
+
+const KEY_R18: string = 'content.r18';
+const KEY_R18G: string = 'content.r18g';
+const KEY_AI_CONTENT: string = 'content.showAi';
+const KEY_COLUMNS: string = 'ui.columns';
+const KEY_THEME: string = 'ui.theme';
+const KEY_RENAME: string = 'download.renamed';
+const KEY_BY_TYPE: string = 'download.byType';
+const KEY_AI_ENABLED: string = 'ai.enabled';
+const KEY_AI_ENDPOINT: string = 'ai.endpoint';
+const KEY_AI_MODEL: string = 'ai.model';
+const KEY_AI_TARGET: string = 'ai.targetLang';
+const KEY_AI_NO_THINKING: string = 'ai.noThinking';
+const KEY_AI_OLLAMA: string = 'ai.ollama';
+const KEY_AI_RULES_ENABLED: string = 'ai.rulesEnabled';
+const KEY_AI_RULES: string = 'ai.rules';
+const KEY_FAVORITES: string = 'favorites.json';
+const KEY_HISTORY: string = 'history.json';
+const KEY_MUTE: string = 'mute.json';
+const KEY_NOVEL_PROGRESS: string = 'novel_progress.json';
+const KEY_SEARCH_HISTORY: string = 'search_history.json';
+
+/**
+ * Main application state holder (settings, local favorites, history, mute rules).
+ * Hidden media extension state is intentionally NOT part of this class: it lives in its own
+ * isolated Preferences file inside the hidden_media HAR.
+ */
+export class AppState {
+  private static inst: AppState | undefined = undefined;
+  static get(): AppState {
+    if (AppState.inst === undefined) {
+      AppState.inst = new AppState();
+    }
+    return AppState.inst;
+  }
+
+  // content / appearance / download / AI settings
+  r18: boolean = false;
+  r18g: boolean = false;
+  showAi: boolean = true;
+  columns: number = 2;
+  theme: string = 'dark';
+  downloadRenamed: boolean = true;
+  downloadByType: boolean = true;
+  aiEnabled: boolean = false;
+  aiEndpoint: string = 'https://api.openai.com/v1/chat/completions';
+  aiModel: string = 'gpt-4o-mini';
+  aiTargetLang: string = '简体中文';
+  aiNoThinking: boolean = true;
+  aiOllama: boolean = false;
+  aiRulesEnabled: boolean = false;
+  aiRules: string = '';
+  aiKey: string = '';
+
+  // user library
+  favorites: Illust[] = [];
+  history: Illust[] = [];
+  mute: MuteEntryJson[] = [];
+  novelProgress: Record<string, number> = {};
+  searchHistory: string[] = [];
+
+  private initialized: boolean = false;
+
+  async init(context: common.Context): Promise<void> {
+    if (this.initialized) {
+      return;
+    }
+    this.initialized = true;
+    await Prefs.init(context);
+    await AuthService.init();
+    this.r18 = await Prefs.getBool(KEY_R18, false);
+    this.r18g = await Prefs.getBool(KEY_R18G, false);
+    this.showAi = await Prefs.getBool(KEY_AI_CONTENT, true);
+    this.columns = await Prefs.getInt(KEY_COLUMNS, 2);
+    this.theme = await Prefs.getString(KEY_THEME, 'dark');
+    this.downloadRenamed = await Prefs.getBool(KEY_RENAME, true);
+    this.downloadByType = await Prefs.getBool(KEY_BY_TYPE, true);
+    this.aiEnabled = await Prefs.getBool(KEY_AI_ENABLED, false);
+    this.aiEndpoint = await Prefs.getString(KEY_AI_ENDPOINT, this.aiEndpoint);
+    this.aiModel = await Prefs.getString(KEY_AI_MODEL, this.aiModel);
+    this.aiTargetLang = await Prefs.getString(KEY_AI_TARGET, this.aiTargetLang);
+    this.aiNoThinking = await Prefs.getBool(KEY_AI_NO_THINKING, true);
+    this.aiOllama = await Prefs.getBool(KEY_AI_OLLAMA, false);
+    this.aiRulesEnabled = await Prefs.getBool(KEY_AI_RULES_ENABLED, false);
+    this.aiRules = await Prefs.getString(KEY_AI_RULES, '');
+    this.aiKey = await AuthService.loadAiKey();
+    this.favorites = parseIllusts(await Prefs.getString(KEY_FAVORITES, '[]'));
+    this.history = parseIllusts(await Prefs.getString(KEY_HISTORY, '[]'));
+    this.mute = parseJson<MuteEntryJson[]>(await Prefs.getString(KEY_MUTE, '[]'), []);
+    this.novelProgress = parseJson<Record<string, number>>(await Prefs.getString(KEY_NOVEL_PROGRESS, '{}'), {});
+    this.searchHistory = parseJson<string[]>(await Prefs.getString(KEY_SEARCH_HISTORY, '[]'), []);
+    const locked = parseContentSettings(core().applyContentInterlock(this.r18, this.r18g, this.showAi));
+    this.r18 = locked.r18;
+    this.r18g = locked.r18g;
+    this.showAi = locked.showAi;
+  }
+
+  contentSettingsJson(): string {
+    return '{"r18":' + (this.r18 ? 'true' : 'false') + ',"r18g":' + (this.r18g ? 'true' : 'false') +
+      ',"showAi":' + (this.showAi ? 'true' : 'false') + '}';
+  }
+
+  /** Apply the shared content filter (R-18 / R-18G / AI / mute rules) through the Kotlin layer. */
+  filterIllusts(items: Illust[]): Illust[] {
+    if (items.length === 0) {
+      return items;
+    }
+    const filtered = core().filterIllusts(JSON.stringify(items), this.contentSettingsJson(), JSON.stringify(this.mute));
+    return parseIllusts(filtered);
+  }
+
+  async updateContentSettings(r18: boolean, r18g: boolean, showAi: boolean): Promise<void> {
+    const next = parseContentSettings(core().applyContentInterlock(r18, r18g, showAi));
+    this.r18 = next.r18;
+    this.r18g = next.r18g;
+    this.showAi = next.showAi;
+    await Prefs.putBool(KEY_R18, this.r18);
+    await Prefs.putBool(KEY_R18G, this.r18g);
+    await Prefs.putBool(KEY_AI_CONTENT, this.showAi);
+  }
+
+  async updateAppearance(columns: number, theme: string): Promise<void> {
+    this.columns = Math.max(1, Math.min(5, Math.round(columns)));
+    this.theme = theme;
+    await Prefs.putInt(KEY_COLUMNS, this.columns);
+    await Prefs.putString(KEY_THEME, this.theme);
+  }
+
+  async updateDownloadSettings(renamed: boolean, byType: boolean): Promise<void> {
+    this.downloadRenamed = renamed;
+    this.downloadByType = byType;
+    await Prefs.putBool(KEY_RENAME, renamed);
+    await Prefs.putBool(KEY_BY_TYPE, byType);
+  }
+
+  async updateAiSettings(enabled: boolean, endpoint: string, model: string, targetLang: string, noThinking: boolean, ollama: boolean, key: string, rulesEnabled: boolean, rules: string): Promise<void> {
+    this.aiEnabled = enabled;
+    this.aiEndpoint = endpoint.trim();
+    this.aiModel = model.trim();
+    this.aiTargetLang = targetLang.trim().length > 0 ? targetLang.trim() : '简体中文';
+    this.aiNoThinking = noThinking;
+    this.aiOllama = ollama;
+    this.aiKey = key.trim();
+    this.aiRulesEnabled = rulesEnabled && rules.trim().length > 0;
+    this.aiRules = core().translationRulesNormalize(rules);
+    await Prefs.putBool(KEY_AI_ENABLED, this.aiEnabled);
+    await Prefs.putString(KEY_AI_ENDPOINT, this.aiEndpoint);
+    await Prefs.putString(KEY_AI_MODEL, this.aiModel);
+    await Prefs.putString(KEY_AI_TARGET, this.aiTargetLang);
+    await Prefs.putBool(KEY_AI_NO_THINKING, this.aiNoThinking);
+    await Prefs.putBool(KEY_AI_OLLAMA, this.aiOllama);
+    await Prefs.putBool(KEY_AI_RULES_ENABLED, this.aiRulesEnabled);
+    await Prefs.putString(KEY_AI_RULES, this.aiRules);
+    await AuthService.saveAiKey(this.aiKey);
+  }
+
+  // ---------- favorites / history ----------
+
+  isFavorite(id: number): boolean {
+    return this.favorites.some((item: Illust) => item.id === id);
+  }
+
+  async toggleLocalFavorite(illust: Illust): Promise<boolean> {
+    if (this.isFavorite(illust.id)) {
+      this.favorites = this.favorites.filter((item: Illust) => item.id !== illust.id);
+    } else {
+      this.favorites = [illust].concat(this.favorites);
+    }
+    await Prefs.putString(KEY_FAVORITES, JSON.stringify(this.favorites));
+    return this.isFavorite(illust.id);
+  }
+
+  async removeFavorite(id: number): Promise<void> {
+    this.favorites = this.favorites.filter((item: Illust) => item.id !== id);
+    await Prefs.putString(KEY_FAVORITES, JSON.stringify(this.favorites));
+  }
+
+  /** Merge remote favorites (e.g. account public bookmarks snapshot) into the local list. */
+  async mergeFavorites(incoming: Illust[]): Promise<number> {
+    const known = new Set<number>(this.favorites.map((item: Illust) => item.id));
+    const merged: Illust[] = this.favorites.slice();
+    let added = 0;
+    incoming.forEach((item: Illust) => {
+      if (!known.has(item.id)) {
+        known.add(item.id);
+        merged.push(item);
+        added++;
+      }
+    });
+    if (added > 0) {
+      this.favorites = merged;
+      await Prefs.putString(KEY_FAVORITES, JSON.stringify(this.favorites));
+    }
+    return added;
+  }
+
+  async addHistory(illust: Illust): Promise<void> {
+    const rest = this.history.filter((item: Illust) => item.id !== illust.id);
+    this.history = [illust].concat(rest).slice(0, 200);
+    await Prefs.putString(KEY_HISTORY, JSON.stringify(this.history));
+  }
+
+  async clearHistory(): Promise<void> {
+    this.history = [];
+    this.novelProgress = {};
+    await Prefs.putString(KEY_HISTORY, '[]');
+    await Prefs.putString(KEY_NOVEL_PROGRESS, '{}');
+  }
+
+  // ---------- mute rules ----------
+
+  isMuted(kind: string, value: string): boolean {
+    return this.mute.some((entry: MuteEntryJson) => entry.kind === kind && entry.value === value);
+  }
+
+  async toggleMute(kind: string, value: string, label: string): Promise<void> {
+    const normalized = kind === 'tag' ? value.trim().toLowerCase() : value.trim();
+    if (this.isMuted(kind, normalized)) {
+      this.mute = this.mute.filter((entry: MuteEntryJson) => !(entry.kind === kind && entry.value === normalized));
+    } else {
+      const entry: MuteEntryJson = { kind: kind, value: normalized, label: label.length > 0 ? label : normalized };
+      this.mute = [entry].concat(this.mute);
+    }
+    await Prefs.putString(KEY_MUTE, JSON.stringify(this.mute));
+  }
+
+  async clearMute(): Promise<void> {
+    this.mute = [];
+    await Prefs.putString(KEY_MUTE, '[]');
+  }
+
+  // ---------- novel progress / search history ----------
+
+  novelPos(id: number): number {
+    const v = this.novelProgress['' + id];
+    return v === undefined ? 0 : v;
+  }
+
+  async saveNovelProgress(id: number, offset: number): Promise<void> {
+    this.novelProgress['' + id] = offset;
+    await Prefs.putString(KEY_NOVEL_PROGRESS, JSON.stringify(this.novelProgress));
+  }
+
+  async addSearchHistory(keyword: string): Promise<void> {
+    const kw = keyword.trim();
+    if (kw.length === 0) {
+      return;
+    }
+    this.searchHistory = [kw].concat(this.searchHistory.filter((k: string) => k !== kw)).slice(0, 30);
+    await Prefs.putString(KEY_SEARCH_HISTORY, JSON.stringify(this.searchHistory));
+  }
+
+  async removeSearchHistory(keyword: string): Promise<void> {
+    this.searchHistory = this.searchHistory.filter((k: string) => k !== keyword);
+    await Prefs.putString(KEY_SEARCH_HISTORY, JSON.stringify(this.searchHistory));
+  }
+}

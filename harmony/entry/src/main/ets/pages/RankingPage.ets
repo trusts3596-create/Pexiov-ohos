@@ -1,0 +1,182 @@
+import { AppState } from '../common/AppState';
+import { Illust } from '../common/Types';
+import { Route } from '../common/Router';
+import { PixivService } from '../services/PixivService';
+import { AuthService } from '../services/AuthService';
+import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+
+interface RankingChip {
+  value: string;
+  label: string;
+  r18: boolean;
+}
+
+const CHIPS: RankingChip[] = [
+  { value: 'daily', label: '日排行', r18: false },
+  { value: 'weekly', label: '周排行', r18: false },
+  { value: 'monthly', label: '月排行', r18: false },
+  { value: 'rookie', label: '新人', r18: false },
+  { value: 'original', label: '原创', r18: false },
+  { value: 'male', label: '男性向', r18: false },
+  { value: 'female', label: '女性向', r18: false },
+  { value: 'daily_r18', label: 'R-18 日', r18: true },
+  { value: 'weekly_r18', label: 'R-18 周', r18: true },
+  { value: 'male_r18', label: 'R-18 男性向', r18: true },
+  { value: 'female_r18', label: 'R-18 女性向', r18: true },
+];
+
+/** 排行榜（对应上游排行页：网页排行 + 登录后的 app-api R18 排行）。 */
+@Component
+export struct RankingPage {
+  onOpen: (route: Route) => void = () => {
+  };
+  @State mode: string = 'daily';
+  @State items: Illust[] = [];
+  @State page: number = 1;
+  @State loading: boolean = false;
+  @State error: string = '';
+  @State loggedIn: boolean = false;
+  @State r18Allowed: boolean = false;
+
+  aboutToAppear(): void {
+    this.syncFlags();
+    this.load(true);
+  }
+
+  private syncFlags(): void {
+    this.loggedIn = AuthService.loggedIn;
+    this.r18Allowed = AppState.get().r18;
+  }
+
+  async load(reset: boolean): Promise<void> {
+    this.syncFlags();
+    this.loading = true;
+    this.error = '';
+    if (reset) {
+      this.page = 1;
+      this.items = [];
+    }
+    try {
+      const list = await PixivService.ranking(this.mode, this.page, '');
+      if (list.length === 0 && PixivService.lastError.length > 0) {
+        this.error = PixivService.lastError;
+      } else {
+        const known = new Set<number>(this.items.map((i: Illust) => i.id));
+        const merged: Illust[] = this.items.slice();
+        list.forEach((item: Illust) => {
+          if (!known.has(item.id)) {
+            merged.push(item);
+            known.add(item.id);
+          }
+        });
+        this.items = merged;
+      }
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  private selectMode(value: string, r18: boolean): void {
+    this.syncFlags();
+    if (r18 && (!this.loggedIn || !this.r18Allowed)) {
+      this.error = '成人排行需要登录并在「设置 → 内容过滤」中手动开启 R-18 显示';
+      this.items = [];
+      return;
+    }
+    this.mode = value;
+    this.load(true);
+  }
+
+  build() {
+    Stack() {
+      GlassBackground()
+      Column() {
+        Row() {
+          Text('排行')
+            .fontSize(24)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Theme.textPrimary)
+          Blank()
+          Text('刷新')
+            .fontSize(13)
+            .fontColor(Theme.accent)
+            .onClick(() => {
+              this.load(true);
+            })
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 14, bottom: 6 })
+
+        Scroll() {
+          Row({ space: 8 }) {
+            ForEach(CHIPS, (chip: RankingChip) => {
+              Text(chip.label)
+                .fontSize(12)
+                .fontColor(this.mode === chip.value ? Color.White : (chip.r18 && !this.r18Allowed ? Theme.textMuted : Theme.textSecondary))
+                .backgroundColor(this.mode === chip.value ? Theme.accentStrong : Theme.glass)
+                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+                .borderRadius(14)
+                .border({ width: 1, color: Theme.glassBorder })
+                .onClick(() => {
+                  this.selectMode(chip.value, chip.r18);
+                })
+            }, (chip: RankingChip) => chip.value)
+          }
+          .padding({ left: 16, right: 16 })
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .width('100%')
+        .margin({ bottom: 8 })
+
+        if (this.loading && this.items.length === 0) {
+          StatusHint({ text: '正在加载排行…', loading: true })
+        } else if (this.error.length > 0 && this.items.length === 0) {
+          StatusHint({
+            text: this.error,
+            loading: false,
+            onRetry: () => {
+              this.load(true);
+            },
+          })
+        } else if (this.items.length === 0) {
+          StatusHint({
+            text: '暂无排行内容',
+            loading: false,
+            onRetry: () => {
+              this.load(true);
+            },
+          })
+        } else {
+          Scroll() {
+            Column({ space: 10 }) {
+              IllustGrid({
+                items: this.items,
+                columns: AppState.get().columns,
+                onTap: (illust: Illust) => {
+                  this.onOpen(new Route('detail', illust));
+                },
+              })
+              Button(this.loading ? '加载中…' : '加载下一页（第 ' + (this.page + 1) + ' 页）')
+                .fontSize(13)
+                .backgroundColor(Theme.glassStrong)
+                .fontColor(Theme.textPrimary)
+                .enabled(!this.loading)
+                .onClick(() => {
+                  this.page++;
+                  this.load(false);
+                })
+            }
+            .padding({ left: 16, right: 16, bottom: 16 })
+          }
+          .layoutWeight(1)
+          .scrollBar(BarState.Off)
+        }
+      }
+      .width('100%')
+      .height('100%')
+    }
+    .width('100%')
+    .height('100%')
+  }
+}

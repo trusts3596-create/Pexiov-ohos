@@ -1,0 +1,12 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "Pexiov HarmonyOS entry module (ArkUI pages + NAPI bridge to libkn.so).",
+  "main": "",
+  "author": "",
+  "license": "AGPL-3.0",
+  "dependencies": {
+    "libentry.so": "file:./src/main/cpp/types/libentry",
+    "hidden_media": "file:../features/hidden-media"
+  }
+}

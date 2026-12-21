@@ -1,0 +1,12 @@
+{
+  "app": {
+    // HarmonyOS 移植工程：与上游 Android 应用 com.nexio.pixiv 区分包名，可同机安装。
+    "bundleName": "com.nexio.pixiv.harmony",
+    "vendor": "nexio",
+    "versionCode": 289,
+    "versionName": "1.6.119",
+    "icon": "$media:layered_image",
+    "label": "$string:app_name",
+    "configuration": "$profile:configuration"
+  }
+}
