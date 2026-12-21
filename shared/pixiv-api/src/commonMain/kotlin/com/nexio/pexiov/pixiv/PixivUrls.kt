@@ -12,7 +12,7 @@ object PixivUrls {
     const val APP_API_BASE: String = "https://app-api.pixiv.net"
     const val OAUTH_TOKEN_URL: String = "https://oauth.secure.pixiv.net/auth/token"
     const val IMAGE_REFERER: String = "https://www.pixiv.net/"
-    const val USER_AGENT_WEB: String = "Mozilla/5.0 (Linux; Android 14; Pixel 8) Pexiov-Harmony"
+    const val USER_AGENT_WEB: String = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     const val USER_AGENT_APP: String = "PixivAndroidApp/5.0.234 (Android 14; Pixel 8)"
 
     /** 等价于 Java `URLEncoder.encode(value, "UTF-8")`（表单编码：空格 -> '+'）。 */
@@ -36,7 +36,7 @@ object PixivUrls {
 
     /** 网页排行：date 为 YYYYMMDD，可翻历史。 */
     fun ranking(mode: RankingMode, page: Int, date: String?): String {
-        val datePart = if (date != null) "&date=$date" else ""
+        val datePart = if (!date.isNullOrBlank()) "&date=$date" else ""
         return "$WEB_BASE/ranking.php?mode=${mode.apiValue}&content=illust&p=$page$datePart&format=json"
     }
 
@@ -51,7 +51,7 @@ object PixivUrls {
     /** R18 排行（app-api）：date 为 YYYYMMDD 时转成 YYYY-MM-DD。 */
     fun r18Ranking(mode: RankingMode, page: Int, date: String?): String {
         val offset = (page - 1) * 30
-        val datePart = if (date != null && date.length == 8) {
+        val datePart = if (!date.isNullOrBlank() && date.length == 8) {
             "&date=${date.substring(0, 4)}-${date.substring(4, 6)}-${date.substring(6, 8)}"
         } else {
             ""

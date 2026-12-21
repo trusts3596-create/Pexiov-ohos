@@ -6,6 +6,7 @@ import {
   parseNovel,
   parseNovels,
   parseProfile,
+  parseSearchInput,
   parseTagInfo,
   parseUsers,
 } from '../common/Bridge';
@@ -36,6 +37,14 @@ export interface BookmarkDetailState {
 export interface BookmarkChangeResult {
   ok: boolean;
   message: string;
+}
+
+export interface SearchFilteredResult {
+  items: Illust[];
+  nextPage: number;
+  nextUrl: string;
+  endReached: boolean;
+  error: string;
 }
 
 function emptyBatch(): IllustBatch {
@@ -142,9 +151,91 @@ export class PixivService {
     return out;
   }
 
+  /**
+   * Search with local threshold filters (min bookmarks / views) plus mixed-input tag filtering,
+   * auto-paging up to the shared SearchRules budget (mirrors upstream PixivRepository.searchFiltered).
+   */
+  static async searchFiltered(query: string, startPage: number, sort: number, startDate: string, endDate: string, startNextUrl: string, target: number = 20, pageBudget: number = 6): Promise<SearchFilteredResult> {
+    const state = AppState.get();
+    const loggedIn = AuthService.loggedIn;
+    const minBookmarks = loggedIn ? state.minBookmarks : 0;
+    const minViews = loggedIn ? state.minViews : 0;
+    const parsed = parseSearchInput(query);
+    const requiredTags = parsed.keywords.length > 0 && parsed.tags.length > 0 ? parsed.tags : [];
+    const filtered = minBookmarks > 0 || minViews > 0 || requiredTags.length > 0;
+    const budget = filtered ? Math.max(1, Math.min(10, pageBudget)) : 1;
+    const requiredCsv = requiredTags.join(',');
+    const out: Illust[] = [];
+    const seen = new Set<number>();
+    let page = startPage;
+    let cursor = startNextUrl;
+    let end = false;
+    let used = 0;
+    let lastNextUrl = '';
+    while (used < budget) {
+      if (used > 0) {
+        await new Promise<void>((resolve: () => void) => {
+          setTimeout(() => resolve(), 120);
+        });
+      }
+      const batch = await PixivService.search(query, page, sort, startDate, endDate, cursor);
+      if (PixivService.lastError.length > 0 && batch.items.length === 0) {
+        if (used === 0) {
+          return { items: out, nextPage: page, nextUrl: '', endReached: true, error: PixivService.lastError };
+        }
+        end = true;
+        break;
+      }
+      if (batch.items.length === 0) {
+        end = true;
+        break;
+      }
+      const items = filtered ? state.filterIllustsWithRules(batch.items, minBookmarks, minViews, requiredCsv) : batch.items;
+      items.forEach((item: Illust) => {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          out.push(item);
+        }
+      });
+      page += 1;
+      used += 1;
+      const followCursor = loggedIn && sort === 0 && AuthService.premiumKnown && AuthService.isPremium;
+      if (followCursor) {
+        cursor = batch.nextUrl === null ? '' : batch.nextUrl;
+        lastNextUrl = cursor;
+        if (cursor.length === 0) {
+          end = true;
+        }
+      } else {
+        lastNextUrl = '';
+        if (batch.items.length < 20) {
+          end = true;
+        }
+        if (sort === 0 && loggedIn) {
+          end = true;
+        }
+      }
+      if (end || out.length >= target) {
+        break;
+      }
+    }
+    return { items: out, nextPage: page, nextUrl: lastNextUrl, endReached: end, error: '' };
+  }
+
   static async searchUsers(query: string): Promise<PixivUser[]> {
-    const specJson = core().searchUsersRequest(query);
-    return parseUsers(stripError(await runSpec(specJson, 'search_users')));
+    PixivService.lastError = '';
+    const token = await AuthService.ensureAccessToken();
+    if (token.length === 0) {
+      PixivService.lastError = '画师搜索需要先登录 pixiv 账号';
+      return [];
+    }
+    const specJson = core().searchUsersRequest(query, token);
+    const text = await runSpec(specJson, 'search_users');
+    if (text.startsWith('ERR:')) {
+      PixivService.lastError = text.substring(4);
+      return [];
+    }
+    return parseUsers(text);
   }
 
   static async novelSearch(query: string, page: number): Promise<Novel[]> {

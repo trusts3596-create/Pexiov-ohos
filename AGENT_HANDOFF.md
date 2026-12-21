@@ -2,7 +2,7 @@
 
 - 交接时间：2026-12-21（Asia/Shanghai）
 - 原 Agent 平台：TraeCode（本地 Windows 开发环境，模型 DeepSeek-V4.1-Flash-1214）
-- 当前完成阶段（2026-12-21 20:55 更新）：**已签名 HAP 已产出；已在本机 Pura 90 模拟器安装成功、启动成功、首页（推荐 Tab）正常渲染**；FFI 调用/接口数据/登录/详情等业务运行时尚未验证
+- 当前完成阶段（2026-12-21 21:15 更新，第四轮）：**已签名 HAP 已产出并安装到 Pura 90 模拟器；登录（ArkWeb+PKCE+Asset Store，重装后仍保持登录）、推荐、排行、搜索、详情、封面图片加载均已在模拟器实测通过**；修复排行 404/HTML/收藏数 0 与画师搜索缺鉴权；新增原图下载候选回退、收藏编辑弹窗、屏蔽解除列表、搜索门槛筛选（新功能均编译通过，部分仅 UI 层上机）
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 
@@ -49,11 +49,16 @@
   - `model/Models.ets`、`store/HiddenMediaStore.ets`、`source/MediaSourceRegistry.ets`（DirectLinkProvider/HlsLinkProvider/LocalFileProvider）、`player/HiddenPlayerController.ets`（AVPlayer 封装、`attachSubtitle`）、`components/HiddenMediaWidgets.ets`、`pages/HiddenMediaHome.ets`、`pages/HiddenSourcesPage.ets`、`pages/HiddenPlayerPage.ets`、`Index.ets`
 - 宿主单测（JVM target）：`shared/core/src/commonTest/.../CoreInfoTest.kt`（1 例）、`shared/pixiv-api/src/commonTest/.../PixivPortTest.kt`（10 例）→ 11/11 通过
 
-### 正在开发 / 部分实现（编译通过，运行时未验证或仅部分功能）
-- 登录、推荐、排行、搜索、详情、看图、画师、小说阅读、设置、下载队列、隐藏媒体播放器均已编译进 HAP，但**无真机/模拟器验证**；`docs/migration-status.md` 第 1 节中所有 🟡 项均为部分实现或未验证
+### 正在开发 / 部分实现（编译通过，部分已上机验证）
+- 已在模拟器验证：登录（WebView PKCE + token 换取 + Asset Store 持久化）、推荐（登录后）、排行（日排行）、搜索（登录态热门搜索 + 历史 + 筛选面板显示）、详情（web 详情 + 相关推荐）、封面图片（Referer + ImageKit）、收藏编辑弹窗打开读取、本地星标切换、设置页渲染
+- 仅编译通过 / 未上机验证：看图页（多图/缩放/下载本页）、画师主页、小说搜索与阅读、下载队列（含新接入的原图候选回退与相册导出）、设置页屏蔽管理解除列表、隐藏媒体（7 连击解锁 + AVPlayer 播放器）、画师搜索（已补 Authorization）、搜索门槛筛选结果与自动翻页、收藏编辑保存/删除与写后校验
+
+### 2026-12-21 第四轮已完成（详情见 `docs/migration-status.md` 第 3 节）
+- 修复：`PixivUrls.ranking/r18Ranking` 空白日期导致 `&date=`（排行 HTTP 404）；`USER_AGENT_WEB` 改为上游桌面 Chrome UA（否则 ranking.php 返回 HTML）；`parseRankingWeb` 的 `bookmark_count` 缺失时回退 `rating_count`；`searchUsers` 补 access token（`PixivRequests.searchUsers(query, accessToken)` / `PexiovCore.searchUsersRequest(query, accessToken)` / `Bridge.ets` / `PixivService.searchUsers`）
+- 新功能：`Http.fetchBytesWithStatus` + `DownloadManager` 原图 jpg→png→gif 候选回退（仅 403/404 换候选）；`DetailPage`「收藏设置」弹窗（公开/私密、标签增删、删除账号收藏、写后校验；已选标签只取 `is_registered`）；`SettingsPage` 屏蔽管理列表（`AppState.removeMute`）；`SearchPage` 门槛筛选面板 + `PixivService.searchFiltered`（`AppState.minBookmarks/minViews/filterIllustsWithRules/updateSearchFilters`）
 
 ### 尚未开始（详见 `docs/migration-status.md`）
-- 🟡/⬜ 项：热门标签墙封面补齐、搜索门槛筛选 UI、在线标签联想、页面切换动画、连续竖读漫画、动图 ugoira 逐帧播放、收藏编辑弹窗（可见性/标签）、屏蔽管理解除列表、关注列表/分组、通知/画师新作提醒、小说导出 TXT、AI 批量翻译/漫画气泡回填/翻译缓存、主题/壁纸取色/模糊顶栏、图片缓存管理、检查更新、多语言 I18n、首次引导、原图下载候选回退接入、后台下载/断点续传、ECH、系统分享/链接接管、x86_64 模拟器产物
+- 🟡/⬜ 项：热门标签墙封面补齐与 UI、在线标签联想、页面切换动画、连续竖读漫画、动图 ugoira 逐帧播放、关注列表/分组、通知/画师新作提醒、小说导出 TXT、AI 批量翻译/漫画气泡回填/翻译缓存、主题/壁纸取色/模糊顶栏、图片缓存管理、检查更新、多语言 I18n、首次引导、后台下载/断点续传、ECH、系统分享/链接接管、x86_64 模拟器产物
 
 ### 最近一次成功编译 / 测试状态（2026-12-21，本机）
 - KMP OHOS 链接：`cd shared; JAVA_HOME=jdk-21; .\gradlew.bat :ohos-bridge:linkDebugSharedOhosArm64 --no-daemon --console=plain` → `BUILD SUCCESSFUL`；产出 `harmony/entry/libs/arm64-v8a/libkn.so`（12.95 MB）与 `harmony/entry/src/main/cpp/types/libentry/ffi_export.d.ts`
@@ -63,6 +68,10 @@
   - 签名构建：`hvigorw assembleHap ...` → `BUILD SUCCESSFUL`，`SignHap` 正常执行，产出 `harmony/entry/build/default/outputs/default/entry-default-signed.hap`（16,234,523 字节 / 15.48 MB，sha256 `0F73139BDC575F038EEBD98BA6DDFBE4353D0466FA84F408829EA8DA8B8599AC`），已复制到 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`；`artifacts/Pexiov-1.6.119-harmony-arm64-debug-unsigned.hap` 同步更新（16,038,719 字节）。
   - 签名的来源：DevEco 26 Project Structure → 签名配置 中「自动生成签名文件」（团队：余航，包名 `com.nexio.pixiv.harmony`），DevEco 生成签名材料并写入 **`harmony/.sign/sign-config.json5`**（含加密后的 keyPassword/storePassword，**已被 `harmony/.gitignore` 忽略，禁止提交/外泄**）；`build-profile.json5` 的 `signingConfigs` 保持 `[]`，hvigor 会自动读取 `.sign/sign-config.json5` 完成签名（本轮已实测）。
   - 模拟器：`Pura 90`（HarmonyOS 6.1.1 `phone_all_x86`，API 26，序列号 `7FE0226305002039`，机型 LMR-AL00）在线运行中；`hdc install -r entry-default-signed.hap` → `install bundle successfully.`；`aa start -a EntryAbility -b com.nexio.pixiv.harmony` → `start ability successfully.`；进程存在（`pidof com.nexio.pixiv.harmony` 有值），`snapshot_display` 截图确认首页渲染正常（深色主题「推荐」页 + 未登录提示卡「登录后可查看个性化推荐…去登录」+ 底部 5 Tab：推荐/排行/搜索/星标/我的）。
+  - **2026-12-21 21:15（第四轮，最新）**：
+    - 模拟器内需开启 FlClash VPN（`com.follow.clash`，`vpn-tun` 接口存在），否则 `www.pixiv.net` DNS 被污染、请求超时。上机实测通过：ArkWeb 登录（真实账号 `Yun_mua` / UID 85328589；用户手动完成安全设置确认）/ 推荐 / 排行 / 搜索 / 详情 / 图片；重装 HAP 后登录仍保持（Asset Store 持久化）。
+    - 修复：排行 404（空白日期）、排行 HTML→JSON（桌面 UA）、排行收藏数 0（`rating_count` 回退）、画师搜索缺鉴权；新增功能见 B 节。
+    - 签名 HAP：`harmony/entry/build/default/outputs/default/entry-default-signed.hap`（16,327,766 字节，sha256 `2e734a859fcbf1180814c7be2ce272bdc748eed91fa7b4d7509c63f2db44ef45`），已复制到 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap` 并安装到模拟器（安装后未强制拉起，当时用户在用模拟器）。
 
 ## C. 当前技术环境（本机实测值）
 
@@ -93,39 +102,43 @@
 
 ## D. 当前问题
 
-0. **（2026-12-21 20:55，第三轮，最新状态）签名 / 模拟器 / 上机验证已打通**：
-   - **签名方式**：DevEco 自动签名材料在 `C:\Users\muzi\.ohos\config\default_harmony_tgv-6hGy3gcQIexTr7S0LWQDQ0fOwRGaFN-TADB1YvQ=.p12/.cer/.p7b`，DevEco 已写入 `harmony/.sign/sign-config.json5`（该文件含加密凭据，**已 gitignore，严禁提交**；`build-profile.json5` 的 `signingConfigs: []` 保持不变即可，hvigor 会自动读取 `.sign/sign-config.json5`）。若 `.sign/` 丢失：DevEco 打开 `harmony` → Ctrl+Shift+Alt+S（项目结构）→ 签名配置 → 确认勾选「自动生成签名文件」→ 点「应用」再「确定」（先在 DevEco 重新登录华为账号）。
-   - **模拟器**：Pura 90 运行中，hdc 序列号 `7FE0226305002039`；镜像已装入 `%LOCALAPPDATA%\Huawei\Sdk\system-image\HarmonyOS-6.1.1\phone_all_x86`，`Pura 90/config.ini` 的 `sdkPath` 与 `deployed/lists.json` 的 `harmonyos.sdk.path` 已指向 `C:/Users/muzi/AppData/Local/Huawei/Sdk`（否则启动报找不到镜像；这是本机特殊改动，勿被 DevEco 重写覆盖）。
-   - **hdc 端口**：`FlClashCore` 占用 8710 → 所有 hdc 命令前先 `$env:OHOS_HDC_SERVER_PORT='8711'`；用户环境变量已永久设置 `OHOS_HDC_SERVER_PORT=8711`，但已运行的 DevEco/Emulator 不一定继承，必要时重启 IDE/模拟器。
-   - **已完成验证**：CLI 签名构建成功（`SignHap` 执行，`entry-default-signed.hap` 16,234,523 B）；`hdc install -r` 成功；`aa start` 成功；应用进程存活；首页「推荐」Tab 正常渲染（截图在仓库外 `d:\12.21\.shots\emu1.jpeg`，复现命令：`hdc shell snapshot_display -f /data/local/tmp/px.jpeg` + `hdc file recv`）。
-   - **未验证**：点击各 Tab、FFI（`PexiovCore` 构造 / `sharedCoreVersion()` / 接口调用）、图片加载、登录（ArkWeb + PKCE）、排行/搜索/详情/小说/设置/下载/隐藏媒体播放器、hilog 中的 native 错误。下一步见 E 节。
+0. **（2026-12-21 21:15，第四轮，最新状态）上机验证推进到核心浏览链路**：
+   - **模拟器网络**：必须在模拟器内开启 FlClash VPN（进程 `com.follow.clash` / `com.follow.clash:vpn`，`ifconfig` 可见 `vpn-tun`）；未开 VPN 时 `www.pixiv.net` 被解析到 Facebook IP（污染），请求超时（NETSTACK `CURLcode result 28`）。宿主机也连不上 pixiv（DNS 同样被污染；FlClashCore 进程在但宿主 curl 仍超时），所以一切真实验证都在模拟器里做。
+   - **上机实测通过**：ArkWeb 登录 PKCE 全链路（回调 `pixiv://` 截获 → `tokenExchangeRequest` → `parseResponse('token')` → Asset Store 持久化；重装 HAP 后仍保持登录，账号 `Yun_mua` / UID 85328589）；推荐 Tab（登录后个性化推荐 + 封面/收藏数）；排行 Tab（日排行封面/标题/画师/收藏数）；搜索 Tab（登录态热门搜索 popular-preview、搜索历史、筛选面板显示与门槛选择）；详情页（web 详情、封面、标签、相关推荐）；「收藏设置」弹窗打开并读取 `bookmark_detail`；「收藏」按钮本地星标切换；设置页渲染（内容过滤/外观/下载/AI/关于）。
+   - **本轮修复（均有单测或日志证据）**：
+     - 排行 HTTP 404：`PixivService.ranking` 传 `date=""`，`PixivUrls.ranking` 用 `date != null` 拼出 `&date=` → 改为 `!date.isNullOrBlank()`（`ranking` 与 `r18Ranking`）。
+     - 排行 200 但返回 HTML：`ranking.php?format=json` 只对桌面 UA 返回 JSON → `PixivUrls.USER_AGENT_WEB` 改为上游 `UserAgents.DESKTOP`（Chrome/120 Windows）。
+     - 排行收藏数恒 0：2026 版 ranking JSON 已无 `bookmark_count`，只有 `rating_count` → `PixivParsers.parseRankingWeb` 回退 `rating_count`。
+     - 画师搜索无鉴权：`PixivRequests.searchUsers(query, accessToken)` app-api 带 Bearer；`PexiovCore.searchUsersRequest(query, accessToken)`；未登录时 ArkTS 提示「画师搜索需要先登录」。
+   - **新增功能**：`Http.fetchBytesWithStatus` + `DownloadManager` 原图 jpg→png→gif 候选回退（仅 403/404 换候选）；`DetailPage`「收藏设置」弹窗（公开/私密、`is_registered` 语义的已选标签 + 建议标签、保存写后校验、二次确认删除；收藏按钮不覆盖已有账号收藏、取消本地星标不删公开收藏）；`SettingsPage` 屏蔽管理解除列表（`AppState.removeMute`）；`SearchPage` 筛选面板（收藏 8 档 / 浏览 4 档，持久化 `search.minBookmarks/minViews`）+ `PixivService.searchFiltered`（混合关键词+#标签逐条过滤、最多 10 页预算、游标/页码策略同上游）。
+   - **未验证**：见 E 节第 2 步。
 
-1. **上机验证仅完成到首页**：应用已安装启动并在前台渲染，但业务逻辑（FFI 注册、网络、登录、图片、媒体播放）尚未逐项验证；发现运行期错误时用 `hdc shell hilog -x` 结合 `d:\12.21\.shots\` 截图定位。
+1. **模拟器被用户共用**：用户会在模拟器上自己测试/用 QQ/浏览器；自动化点按前先 `snapshot_display` 确认当前是 Pexiov 前台，若不是先不要盲点（`aa start -a EntryAbility -b com.nexio.pixiv.harmony` 可重新拉起）。`hdc install -r` 会杀掉应用进程（数据保留），用户在用模拟器时尽量安装后不自动拉起。
 2. **`.sign/sign-config.json5` 是签名关键**：不能删除、不能提交；若误删需按上文在 DevEco 重新生成。
 3. **KMP 首次下载 LLVM 卡住（已绕过）**：官方下载器在 `cache-redirector.jetbrains.com` → `maven.eazytec-cloud.com` 回退时长时间 0 字节；已用 curl 分段下载并手动解压到 `.konan` + 追加 `.extracted`。**不要重复尝试**直接等待官方下载器重新下载（除非清空缓存重来）。
 4. **`C:\Program Files\Java\jdk-17.0.19+10` 无 `java.exe`**：不要把它设为 `JAVA_HOME`；使用 Adoptium JDK 21。
 5. **Gradle CLI 需显式环境**：`JAVA_HOME` 指向 JDK 21；hvigor 需把 `D:\ai\DevEco Studio\tools\node` 与 `...\tools\hvigor\bin` 加入 PATH，并设 `DEVECO_SDK_HOME=D:\ai\DevEco Studio\sdk`。hvigor 的 `cmd /c` 类命令在本 Agent shell 中被安全策略拦截（与构建无关）。
 6. **akinterop 仅 arm64**：KSP 只配置 `ohosArm64`；`harmony/entry/build-profile.json5` 的 `abiFilters` 仅 `arm64-v8a`。若需模拟器 x86_64，需先确认 akinterop 对 `ohosX64` 的 KSP/注册支持，不要直接加 abiFilters。
-7. **潜在运行时风险（均未验证）**：
-   - `import nativeModule from 'libentry.so'` + `new ns.PexiovCore()` 在 ArkTS 编译通过，但 `Bridge.ets` 使用 `ESObject` 绕过了生成类型检查；运行期若 `PexiovCore` 构造失败需改为命名导入/对齐生成 d.ts。
-   - `SecureStore`（Asset Store Kit）签名编译通过，但别名冲突/设备不支持时的回退未验证；`put` 先 `remove` 再 `add`。
-   - ArkWeb 回调 URL 截获条件：`url.startsWith('pixiv://') || url.indexOf('auth/pixiv/callback') >= 0`；pixiv 实际回调可能是 `pixiv://account.pixiv/...?code=`，若登录无响应优先检查 `onPageBegin`/`onLoadIntercept` 是否触发。
+7. **潜在运行时风险（部分已验证，其余仍未验证）**：
+   - ~~`PexiovCore` 构造失败/FFI 未注册~~：已验证可用（登录、推荐、排行、搜索、详情、设置均通过 FFI 调用 `PexiovCore`）。注意 FFI 中 Kotlin 可空 `String?` 参数从 ArkTS 传 `''` 时是**非 null 空串**，Kotlin 侧必须用 `isNullOrBlank()` 判断（排行 404 即此坑）。
+   - ~~`SecureStore`~~：Asset Store 读写已验证（重装后 token 仍可读出）；别名冲突/不支持设备的回退仍未验证。
+   - ~~ArkWeb 回调截获~~：已验证 `pixiv://` 回调可截获并成功换 token；登录页在回调后会立即 `onBack()` 返回上一页。
    - `HiddenPlayerController.attachSubtitle` 使用 `typeof this.player.addSubtitleFromFd === 'function'` 运行期检测；未在播放页提供字幕选择入口。
    - `DownloadManager.exportToAlbum` 的 `photoAccessHelper.createAsset` 编译告警提示可能需要 `ohos.permission.WRITE_IMAGEVIDEO`（当前未声明），失败会回退为「已存沙箱，未能写入相册」。
    - `HiddenMediaHome` 里 `itemRow` 是 @Builder，事件冒泡可能与行点击冲突，界面行为未验证。
-8. **测试范围**：`repository/translation/download` 无测试；`ohosArm64` 原生测试未运行；ArkTS 无自动化 UI 测试。
+   - `ranking.php` 网页 JSON 新格式（2026）字段已变（`bookmark_count` 消失、`rating_count` 保留、`illust_content_type.sexual` 等）；`parseRankingWeb` 已兼容 `rating_count`，如后续再变以模拟器日志为准。
+8. **测试范围**：`repository/translation/download` 无测试；`ohosArm64` 原生测试未运行；ArkTS 无自动化 UI 测试；JVM 单测 13 例覆盖 `core`/`pixiv-api` 纯逻辑。
 9. **敏感信息**：仓库内无 Token/Cookie/API Key/签名文件；`AuthService` 的 `HASH_SALT` 为上游公开常量；`PixivAuth` 的 `CLIENT_ID/CLIENT_SECRET` 为上游公开 Android 客户端凭据（与上游源码一致）。
 
 ## E. 当前任务状态
 
 - 当前正在处理：无进行中的半成品代码；工作区在本轮提交后干净。
-- 已完成到哪一步：Phase 1/2、Phase 3/5 全部编译通过；**签名 HAP 已产出，模拟器安装/启动/首页渲染已通过**（2026-12-21 20:54）。
+- 已完成到哪一步：Phase 1/2、Phase 3/5 编译通过；**签名 HAP 已产出并装在模拟器；登录/推荐/排行/搜索/详情/图片/收藏编辑弹窗打开/设置页 已在模拟器实测通过**（2026-12-21 21:15）。
 - 下一步应该做什么（按优先级）：
-  1. **冒烟验证 FFI**：`hdc shell hilog -x` 看 `libkn.so`/dlopen/akinterop 日志；点开各 Tab / 拍快照（`snapshot_display` + `file recv`）确认是否有 native 崩溃；必要时临时在 `Bridge.ets`/`Index.ets` 页面展示 `sharedCoreVersion()` 结果。构建/安装命令见 F 节命令块。
-  2. 按 `docs/migration-status.md` 逐项核对：排行/搜索（公开接口，无需登录即可验证）→ 详情 → 看图（Referer 图片加载）→ 登录（ArkWeb + PKCE + Asset Store）→ 收藏/画师/小说/设置/下载/隐藏媒体（版本号 7 连击解锁 + AVPlayer）。
-  3. 修复运行期问题并更新 `docs/migration-status.md` 状态与已知问题（发现即记录）。
-  4. 补齐高价值缺口：原图下载候选回退接入 `DownloadManager`、收藏编辑弹窗、屏蔽管理解除列表、ugoira 帧播放、AI 批量翻译与漫画气泡回填、`hidden_media` HAR 的 `applyToProducts` 告警清理确认。
-  5. 每次修改后重新执行：KMP link + `:core:jvmTest :pixiv-api:jvmTest` + `hvigorw assembleHap`；把 signed HAP 复制到 `artifacts/`；提交并更新本文件。
+  1. **继续上机验证（模拟器需开 FlClash VPN）**：看图页（多图浏览、缩放、下载本页）→ 画师主页 → 小说搜索/阅读 → 下载队列（重点验证原图 jpg→png→gif 候选回退与相册导出权限 `WRITE_IMAGEVIDEO`）→ 设置页屏蔽管理解除列表 → 收藏编辑保存/删除（公开/私密、标签写后校验）→ 搜索画师（已补 token）/小说模式与门槛筛选结果/自动翻页 → 隐藏媒体（版本号 7 连击解锁 + AVPlayer）。
+  2. 修复运行期问题并更新 `docs/migration-status.md` 状态与已知问题（发现即记录）。
+  3. 补齐高价值缺口：热门标签墙（trending tags + 封面补齐）、ugoira 逐帧播放、AI 批量翻译与漫画气泡回填、小说导出 TXT、关注列表/分组、主题/壁纸取色、图片缓存管理、检查更新、I18n、首次引导、`hidden_media` 的 `applyToProducts` 告警确认。
+  4. 每次修改后重新执行：KMP link + `:core:jvmTest :pixiv-api:jvmTest` + `hvigorw assembleHap`；把 signed HAP 复制到 `artifacts/`；提交并更新本文件。
 
 ### 常用命令（2026-12-21 实测可用）
 ```powershell
@@ -148,7 +161,12 @@ $env:OHOS_HDC_SERVER_PORT = "8711"
 - 模拟器不在线时：查看 `C:\Users\muzi\AppData\Local\Huawei\Emulator\deployed\Pura 90\Log\Emulator.log`；启动命令参考 idea.log：`"D:/ai/DevEco Studio/tools/emulator/Emulator.exe" -hvd "Pura 90" -path C:\Users\muzi\AppData\Local\Huawei\Emulator\deployed -imageRoot C:\Users\muzi\AppData\Local\Huawei\Sdk`（需带 `OHOS_HDC_SERVER_PORT=8711`），或直接在 DevEco 右上角设备下拉选 Pura 90 点运行。
 - 桌面 GUI 辅助脚本（截图/点按/激活窗口）在仓库外 `d:\12.21\.shots\helper.ps1`（`ActivateDeveco`/`ActivateAny`/`ClickAt`/`Shot`/`Keys`）。注意：TRAE/QQ 会在每个 shell 调用间抢前台，**必须在同一次 shell 调用内先激活目标窗口（`ActivateAny`/`ActivateDeveco`）再键鼠操作并立即截图**；DevEco 的「项目结构」是 JCEF 对话框（窗口标题 `项目结构`，class `SunAwtDialog`，尺寸约 1960x1222 @ (421,214)）；签名配置 Tab≈物理坐标 (1119,330)、应用≈(2048,1354)、确定≈(2230,1354)（按 s55 截图换算，操作前先 `Shot` 校准）。
 - 可能存在未提交修改：无（本文件提交后工作区应干净；若后续 Agent 看到未提交修改，先核实再提交，不得丢弃他人改动）。
-- 是否存在未验证代码：**是，大量** —— 全部 ArkTS 运行时行为、隐藏媒体播放器、登录、下载相册导出等均未在设备上执行；JVM 单测只覆盖 `core`/`pixiv-api` 纯逻辑。
+- 是否存在未验证代码：**是，仍有不少** —— 看图/画师/小说/下载/隐藏媒体播放器等未上机；JVM 单测只覆盖 `core`/`pixiv-api` 纯逻辑。
+- Git Bash 下操作模拟器备忘（本轮实测）：
+  - `export OHOS_HDC_SERVER_PORT=8711; HDC="/d/ai/DevEco Studio/sdk/default/openharmony/toolchains/hdc.exe"`
+  - 截图：`MSYS_NO_PATHCONV=1 "$HDC" -t 7FE0226305002039 shell "snapshot_display -f /data/local/tmp/px.jpeg"`，再 `MSYS_NO_PATHCONV=1 "$HDC" -t 7FE0226305002039 file recv "/data/local/tmp/px.jpeg" "D:\\12.21\\.shots\\x.jpeg"`（目标必须反斜杠 Windows 路径，否则 hdc 报 no such file）
+  - 点按：`MSYS_NO_PATHCONV=1 "$HDC" ... shell "uitest uiInput click <x> <y>"`（或 `uinput -T -m x y x y 20`）；文字输入：`uitest uiInput inputText <x> <y> miku`；返回键：`uitest uiInput keyEvent Back`。屏幕物理坐标 1276×2848（截图按 920 宽展示时乘 ≈1.387 换算）；底部 5 Tab 中心 y≈2621，x≈153/392/638/881/1123（推荐/排行/搜索/星标/我的）。
+  - 日志：`MSYS_NO_PATHCONV=1 "$HDC" ... shell "hilog -x | grep Pexiov\|<pid> | tail -30"`；临时调试可在 ArkTS 用 `hilog.info(0x0000, 'PexiovDbg', ...)`（用完请移除）。
 
 ## F. Git 状态
 
@@ -158,7 +176,8 @@ $env:OHOS_HDC_SERVER_PORT = "8711"
   - `3f6451d` feat(harmony): audit docs, KMP shared layer, ArkUI client and hidden-media HAR
   - `1bfc225` test(shared): add JVM host tests for ported parsers/rules and update docs
   - `065d887` docs: add AGENT_HANDOFF and handoff history record (2026-12-21-01)
-- 第三轮提交（本文件随该提交更新）：`handoff: signed HAP built and installed on emulator; record signing/hdc/emulator setup`（含 `build-profile.json5` SDK 版本修正、`.gitignore`、本轮 signed/unsigned HAP、本文件；**不含 `harmony/.sign/` 等签名凭据**）
+- 第三轮提交：`62ca312` handoff: signed HAP built and installed on emulator; record signing/hdc/emulator setup（含 `build-profile.json5` SDK 版本修正、`.gitignore`、signed/unsigned HAP、本文件；不含 `harmony/.sign/`）
+- 第四轮提交（本文件随该提交更新）：`fix(harmony): runtime fixes for ranking/search auth and add bookmark editor, mute list, search filters, original download fallback`（含 `PixivUrls.kt`/`PixivParsers.kt`/`Requests.kt`/`BridgeModule.kt`/`Bridge.ets`/`Http.ets`/`AppState.ets`/`PixivService.ets`/`DownloadManager.ets`/`DetailPage.ets`/`SettingsPage.ets`/`SearchPage.ets`/单测/文档/artifacts 新 HAP；**不含签名凭据**）
 - 未提交修改：无（提交本文件后）
 - 未跟踪文件：仓库外临时目录 `d:\12.21\.shots`（截图 + `helper.ps1`）、`d:\12.21\hvigor-*.log`、`d:\12.21\.research`、`d:\12.21\.upstream-audit`、`d:\12.21\pexiv-src.zip`（非仓库内容，可删）；仓库内 `harmony/.sign/sign-config.json5`、`harmony/.clang-tidy`、`harmony/.clangd` 为 DevEco 本机生成/签名相关，已 ignore，**不要提交**
 - 是否存在未完成合并：否

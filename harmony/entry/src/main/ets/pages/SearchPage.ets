@@ -17,6 +17,10 @@ const SORTS: SortChip[] = [
   { value: 2, label: '最早' },
 ];
 
+// Mirrors SearchRules.BOOKMARK_LEVELS / SearchRules.bookmarkLabel in the shared Kotlin layer.
+const BOOKMARK_LEVELS: number[] = [0, 250, 500, 1000, 5000, 10000, 50000, 100000];
+const VIEW_LEVELS: number[] = [0, 1000, 5000, 10000];
+
 @Component
 struct UserRow {
   user: PixivUser = { userId: 0, name: '', avatarUrl: '', profileUrl: '' };
@@ -127,9 +131,39 @@ export struct SearchPage {
   @State error: string = '';
   @State searched: boolean = false;
   @State history: string[] = [];
+  @State endReached: boolean = false;
+  @State showFilter: boolean = false;
+  @State minBookmarks: number = 0;
+  @State minViews: number = 0;
 
   aboutToAppear(): void {
     this.history = AppState.get().searchHistory.slice();
+    this.minBookmarks = AppState.get().minBookmarks;
+    this.minViews = AppState.get().minViews;
+  }
+
+  private bookmarkLabel(level: number): string {
+    if (level <= 0) {
+      return '不限';
+    }
+    if (level % 10000 === 0) {
+      return Math.floor(level / 10000) + '万+';
+    }
+    if (level >= 10000) {
+      return Math.floor(level / 1000) + '千+';
+    }
+    return level + '+';
+  }
+
+  private viewLabel(level: number): string {
+    return level <= 0 ? '不限' : level + '+';
+  }
+
+  private async applyFilters(): Promise<void> {
+    await AppState.get().updateSearchFilters(this.minBookmarks, this.minViews);
+    if (this.searched && this.mode === 'works') {
+      this.doSearch(true);
+    }
   }
 
   private async doSearch(reset: boolean): Promise<void> {
@@ -139,6 +173,7 @@ export struct SearchPage {
     if (reset) {
       this.page = 1;
       this.nextUrl = '';
+      this.endReached = false;
       this.items = [];
       this.novels = [];
       this.users = [];
@@ -147,33 +182,34 @@ export struct SearchPage {
       await AppState.get().addSearchHistory(this.query.trim());
       this.history = AppState.get().searchHistory.slice();
     }
-    if (this.mode === 'works' && !reset && this.nextUrl.length === 0 && this.items.length > 0) {
+    if (this.mode === 'works' && !reset && this.endReached) {
       return;
     }
     this.loading = true;
     try {
       if (this.mode === 'works') {
-        const batch = await PixivService.search(this.query, this.page, this.sort, '', '', reset ? '' : this.nextUrl);
-        if (PixivService.lastError.length > 0 && batch.items.length === 0) {
-          this.error = PixivService.lastError;
+        const result = await PixivService.searchFiltered(this.query, reset ? 1 : this.page, this.sort, '', '', reset ? '' : this.nextUrl);
+        if (result.error.length > 0 && result.items.length === 0) {
+          this.error = result.error;
         } else {
           const known = new Set<number>(this.items.map((i: Illust) => i.id));
           const merged: Illust[] = this.items.slice();
-          batch.items.forEach((item: Illust) => {
+          result.items.forEach((item: Illust) => {
             if (!known.has(item.id)) {
               merged.push(item);
               known.add(item.id);
             }
           });
           this.items = merged;
-          this.nextUrl = batch.nextUrl === null ? '' : batch.nextUrl;
-          const appMode = batch.nextUrl !== null;
-          if (!appMode && batch.items.length < 20) {
-            this.nextUrl = '';
-          }
+          this.page = result.nextPage;
+          this.nextUrl = result.nextUrl;
+          this.endReached = result.endReached;
         }
       } else if (this.mode === 'users') {
         this.users = await PixivService.searchUsers(this.query);
+        if (PixivService.lastError.length > 0 && this.users.length === 0) {
+          this.error = PixivService.lastError;
+        }
       } else {
         this.novels = await PixivService.novelSearch(this.query, this.page);
         if (PixivService.lastError.length > 0 && this.novels.length === 0) {
@@ -246,14 +282,13 @@ export struct SearchPage {
               this.onOpen(new Route('detail', illust));
             },
           })
-          if (this.nextUrl.length > 0 || this.canPageNext()) {
+          if (!this.endReached) {
             Button(this.loadingMore ? '加载中…' : '加载更多')
               .fontSize(13)
               .backgroundColor(Theme.glassStrong)
               .fontColor(Theme.textPrimary)
               .enabled(!this.loadingMore)
               .onClick(() => {
-                this.page++;
                 this.loadingMore = true;
                 this.doSearch(false).finally(() => {
                   this.loadingMore = false;
@@ -303,14 +338,6 @@ export struct SearchPage {
         }
       }
     }
-  }
-
-  private canPageNext(): boolean {
-    if (this.items.length === 0) {
-      return false;
-    }
-    // Web search fallback (not logged in) uses page numbers; app-api search uses next_url cursor.
-    return this.nextUrl.length > 0 || this.items.length >= 20;
   }
 
   build() {
@@ -383,6 +410,77 @@ export struct SearchPage {
         }
         .padding({ left: 16, right: 16, bottom: 8 })
         .width('100%')
+
+        if (this.mode === 'works') {
+          Column() {
+            Column({ space: 6 }) {
+              Row({ space: 8 }) {
+                Text('筛选').fontSize(12).fontColor(Theme.textPrimary)
+                Text('收藏 ' + this.bookmarkLabel(this.minBookmarks) + ' · 浏览 ' + this.viewLabel(this.minViews))
+                  .fontSize(12)
+                  .fontColor(this.minBookmarks > 0 || this.minViews > 0 ? Theme.accent : Theme.textMuted)
+                  .layoutWeight(1)
+                Text(this.showFilter ? '收起' : '调整')
+                  .fontSize(12)
+                  .fontColor(Theme.accent)
+                  .onClick(() => {
+                    this.showFilter = !this.showFilter;
+                  })
+              }
+              .width('100%')
+
+              if (this.showFilter) {
+                Text('收藏门槛（登录后生效）').fontSize(11).fontColor(Theme.textMuted).width('100%')
+                Flex({ wrap: FlexWrap.Wrap }) {
+                  ForEach(BOOKMARK_LEVELS, (lv: number) => {
+                    Text(this.bookmarkLabel(lv))
+                      .fontSize(12)
+                      .fontColor(this.minBookmarks === lv ? Color.White : Theme.textSecondary)
+                      .backgroundColor(this.minBookmarks === lv ? Theme.accentStrong : Theme.glass)
+                      .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                      .borderRadius(12)
+                      .margin({ right: 6, bottom: 6 })
+                      .onClick(() => {
+                        this.minBookmarks = lv;
+                        this.applyFilters();
+                      })
+                  }, (lv: number) => 'bm_' + lv)
+                }
+                .width('100%')
+
+                Text('浏览量门槛（登录后生效）').fontSize(11).fontColor(Theme.textMuted).width('100%')
+                Flex({ wrap: FlexWrap.Wrap }) {
+                  ForEach(VIEW_LEVELS, (lv: number) => {
+                    Text(this.viewLabel(lv))
+                      .fontSize(12)
+                      .fontColor(this.minViews === lv ? Color.White : Theme.textSecondary)
+                      .backgroundColor(this.minViews === lv ? Theme.accentStrong : Theme.glass)
+                      .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                      .borderRadius(12)
+                      .margin({ right: 6, bottom: 6 })
+                      .onClick(() => {
+                        this.minViews = lv;
+                        this.applyFilters();
+                      })
+                  }, (lv: number) => 'mv_' + lv)
+                }
+                .width('100%')
+
+                Text('筛选结果不足时会自动往后翻页（最多 10 页）；混合关键词 + #标签时标签会逐条过滤。')
+                  .fontSize(10)
+                  .fontColor(Theme.textMuted)
+                  .width('100%')
+              }
+            }
+            .padding(10)
+            .width('100%')
+            .borderRadius(14)
+            .backgroundColor(Theme.glass)
+            .border({ width: 1, color: Theme.glassBorder })
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, bottom: 8 })
+        }
 
         Scroll() {
           Column() {

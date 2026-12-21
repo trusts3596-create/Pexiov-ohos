@@ -48,6 +48,20 @@ class PixivPortTest {
     }
 
     @Test
+    fun parsesWebRankingRatingCountFallback() {
+        val json = """
+            {"contents":[{"illust_id":153406509,"width":1350,"height":1686,"user_id":743604,"rank":1,
+             "yes_rank":1,"rating_count":1959,"view_count":77293,"title":"t","date":"2026年12月19日 17:31",
+             "tags":["a"],"url":"https://i.pximg.net/c/480x960/img-master/img/2026/12/19/17/31/51/153406509_p0_master1200.jpg",
+             "illust_type":"0","illust_page_count":"1","user_name":"u"}]}
+        """.trimIndent()
+        val list = PixivParsers.parseRankingWeb(json)
+        assertEquals(1, list.size)
+        assertEquals(1959, list[0].bookmarkCount)
+        assertEquals(77293, list[0].viewCount)
+    }
+
+    @Test
     fun parsesAppIllustBatchWithCursor() {
         val body = """
             {"illusts":[{"id":11,"title":"t","user":{"id":7,"name":"u"},
@@ -106,6 +120,12 @@ class PixivPortTest {
         assertEquals(null, PixivUrls.appSearch("猫", 2, 0, isPremium = false))
         assertTrue(PixivUrls.appSearch("猫", 1, 0, isPremium = true)!!.contains("popular_desc"))
         assertEquals("https://www.pixiv.net/ranking.php?mode=daily&content=illust&p=1&format=json", PixivUrls.ranking(RankingMode.DAILY, 1, null))
+        // Blank dates come from ArkTS FFI calls (String? arrives as ""), must not produce "&date=".
+        assertEquals("https://www.pixiv.net/ranking.php?mode=daily&content=illust&p=1&format=json", PixivUrls.ranking(RankingMode.DAILY, 1, ""))
+        assertEquals(
+            "https://app-api.pixiv.net/v1/illust/ranking?mode=day_r18&filter=for_android&offset=0",
+            PixivUrls.r18Ranking(RankingMode.DAILY_R18, 1, ""),
+        )
     }
 
     @Test

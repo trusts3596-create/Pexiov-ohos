@@ -118,7 +118,7 @@ class PexiovCore {
 
     fun tagInfoRequest(tag: String): String = PixivRequests.tagInfo(tag).toJson()
 
-    fun searchUsersRequest(query: String): String = PixivRequests.searchUsers(query).toJson()
+    fun searchUsersRequest(query: String, accessToken: String): String = PixivRequests.searchUsers(query, accessToken).toJson()
 
     fun trendingTagsRequest(accessToken: String?): String = PixivRequests.trendingTags(accessToken).toJson()
 

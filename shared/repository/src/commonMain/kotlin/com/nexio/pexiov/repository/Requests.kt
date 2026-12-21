@@ -89,10 +89,11 @@ object PixivRequests {
         headers = baseHeaders(PixivUrls.USER_AGENT_APP, language = ACCEPT_ZH, token = accessToken),
     )
 
-    fun searchUsers(query: String): HttpRequestSpec = HttpRequestSpec(
+    /** 画师搜索走 app-api，需要登录令牌（未登录时调用方直接返回空列表）。 */
+    fun searchUsers(query: String, accessToken: String): HttpRequestSpec = HttpRequestSpec(
         method = "GET",
         url = PixivUrls.searchUsers(query),
-        headers = baseHeaders(PixivUrls.USER_AGENT_WEB, referer = PixivUrls.IMAGE_REFERER, language = ACCEPT_JA),
+        headers = baseHeaders(PixivUrls.USER_AGENT_APP, language = ACCEPT_ZH, token = accessToken),
     )
 
     /**

@@ -1,8 +1,16 @@
 # 迁移状态与阶段记录
 
-- 最近更新：2026-12-21
+- 最近更新：2026-12-21（第四轮：模拟器实测登录/推荐/排行/搜索/详情/图片，修复排行 404 与空结果、画师搜索缺鉴权）
 - 上游基线：`Rinrroy/Pexiov` `2f335c9`（v1.6.119）
 - 当前分支：`harmony`
+
+> 运行时验证状态（2026-12-21 21:15 更新，Pura 90 模拟器 + 模拟器内 FlClash VPN）：
+> ✅ 已上机验证：应用启动/首页/我的/设置页渲染；ArkWeb 登录 PKCE 全链路与 Asset Store 持久化（重装后仍保持登录）；
+> 推荐 Tab（登录后 app-api 个性化推荐 + 封面渲染）；排行 Tab（日排行 JSON 解析 + 封面 + 收藏数）；
+> 搜索 Tab（登录态热门搜索 popular-preview、搜索历史、筛选面板显示与门槛选择）；详情页（web ajax 详情、封面、标签、相关推荐）；
+> 收藏编辑弹窗（读取 bookmark_detail、可见性/标签/删除按钮渲染）；「收藏」按钮本地星标切换。
+> ⚠️ 已修复但需复核：排行 404（空白日期参数）、排行空结果（网页 UA 改为上游桌面 Chrome UA）、排行收藏数恒 0（新 JSON 无 bookmark_count，回退 rating_count）；
+> 画师搜索补 Authorization；收藏编辑弹窗已选标签语义（仅 is_registered）；原图下载候选回退、阈值筛选结果、屏蔽解除列表尚未上机验证。
 
 ## 1. 功能迁移状态总览
 
@@ -12,14 +20,14 @@
 
 | 功能 | 状态 | 说明 / 代码位置 |
 | --- | --- | --- |
-| 首页推荐（登录后，游标翻页） | ✅ | `RecommendPage.ets` + `PixivService.recommended` + Kotlin `PixivUrls.recommended` / `parseRecommendBatch` |
-| 排行榜（网页排行，多档位分页） | ✅ | `RankingPage.ets`；日/周/月/新人/原创/男性向/女性向；R-18 档位需登录 + 设置开启 |
+| 首页推荐（登录后，游标翻页） | ✅ | `RecommendPage.ets` + `PixivService.recommended` + Kotlin `PixivUrls.recommended` / `parseRecommendBatch`；**已上机验证**（登录后加载出推荐流与封面） |
+| 排行榜（网页排行，多档位分页） | ✅ | `RankingPage.ets`；日/周/月/新人/原创/男性向/女性向；R-18 档位需登录 + 设置开启；**已上机验证**（日排行内容/封面/收藏数正常）。修复：空白日期参数导致 404；网页 UA 改为上游桌面 Chrome UA（否则 ranking.php 返回 HTML）；`bookmark_count` 缺失时回退 `rating_count` |
 | R-18 排行（app-api） | ✅ 编译通过 | `rankingR18Request` + `parseAppRanking` |
 | 推荐标签墙（trending-tags + 封面补齐 + 缓存） | 🟡 | Kotlin `parseTrendingTags` / `trendingTags` 已有；ArkTS 未做标签墙 UI 与封面并发补齐 |
-| 搜索入口 / 作品搜索（排序、`#标签`、日期参数、游标/页码翻页） | ✅ | `SearchPage.ets`；排序 0/1/2；`#`/`＃` 标签解析；搜索历史 |
-| 搜索画师 | ✅ | `PixivService.searchUsers` + `UserRow` → 画师主页 |
+| 搜索入口 / 作品搜索（排序、`#标签`、日期参数、游标/页码翻页） | ✅ | `SearchPage.ets`；排序 0/1/2；`#`/`＃` 标签解析；搜索历史；**已上机验证**（登录态热门搜索 popular-preview 结果/封面/收藏数正常） |
+| 搜索画师 | ✅ | `PixivService.searchUsers` + `UserRow` → 画师主页；已补 app-api `Authorization` 头（上游要求登录，未登录返回提示）；**待复核** |
 | 搜索小说（列表 + 翻页） | ✅ | `PixivService.novelSearch` → `NovelReaderPage` |
-| 搜索筛选（收藏门槛、浏览量、标签过滤、自动翻页预算） | 🟡 | Kotlin `SearchRules` 与 `filterIllustsWithRules` 已实现并导出；ArkTS 搜索页未接入门槛 UI |
+| 搜索筛选（收藏门槛、浏览量、标签过滤、自动翻页预算） | ✅ 已实现，部分上机 | `SearchPage.ets` 筛选面板（收藏门槛 8 档 / 浏览量门槛 4 档 persisting to `search.minBookmarks`/`search.minViews`）+ `PixivService.searchFiltered`（混合关键词+标签逐条过滤、最多 10 页预算、游标/页码策略同上游 `searchFiltered`）；上机验证面板显示与门槛选择，筛选结果列表待复核 |
 | 在线标签联想 / 热门标签 | ⬜ | 未实现 |
 | 收藏入口（本地星标 + 账号公开收藏同步） | ✅ | `FavoritesPage.ets`；本地星标独立；登录后可拉取公开收藏合并 |
 | 底部导航 + 页面切换 | ✅ | `Index.ets`（自定义玻璃底栏 + 5 Tab；未做 Compose 式滑动动画） |
@@ -34,7 +42,7 @@
 | --- | --- | --- |
 | 作品卡片网格（自适应列数 1–5） | ✅ | `Glass.ets` IllustCard/IllustGrid；封面等比、分级/多页/AI 角标 |
 | 作品瀑布流 | 🟡 | 当前为等高网格（按列数分行），不是真 Masonry；保持了图片比例 |
-| 作品详情（元数据、标签、相关推荐） | ✅ | `DetailPage.ets`；Web 详情 `ajax/illust/{id}` + app-api `related` |
+| 作品详情（元数据、标签、相关推荐） | ✅ | `DetailPage.ets`；Web 详情 `ajax/illust/{id}` + app-api `related`；**已上机验证**（详情/封面/标签/关联推荐均正常） |
 | 原图查看 / 多图浏览 / 漫画阅读（左右翻页） | ✅ | `ViewerPage.ets`：页切换、双指缩放、下载本页；漫画标注提示 |
 | 连续竖读漫画 | ⬜ | 未实现 |
 | 动图（ugoira）逐帧播放 | ⬜ | 仅展示首帧并提示；未移植 `Ugoira.kt`/`UgoiraArchive.kt` |
@@ -46,16 +54,16 @@
 
 | 功能 | 状态 | 说明 |
 | --- | --- | --- |
-| 登录（WebView + PKCE） | ✅ 编译通过，运行时未验证 | `LoginPage.ets` ArkWeb + `AuthService.beginLogin/exchangeCode`；`X-Client-Time/X-Client-Hash`（MD5）已实现 |
+| 登录（WebView + PKCE） | ✅ 已上机验证 | `LoginPage.ets` ArkWeb + `AuthService.beginLogin/exchangeCode`；`X-Client-Time/X-Client-Hash`（MD5）已实现；模拟器上完成真实账号登录并在重装后保持登录 |
 | Refresh Token 登录 | ✅ | `LoginPage.ets` 备选模式 |
-| Token 安全存储 | ✅ 编译通过，运行时未验证 | Asset Store Kit（`SecureStore.ets`） |
+| Token 安全存储 | ✅ 已上机验证（持久化） | Asset Store Kit（`SecureStore.ets`） |
 | Token 自动续期 | ✅ | `ensureAccessToken()`，到期前 120 秒刷新，互斥通过单飞逻辑简化 |
 | 用户主页 / 个人资料 | 🟡 | 「我的」显示登录状态/UID/会员；完整账号资料页（邮箱、认证、等级）未做 UI |
 | 画师主页（资料 + 作品 + 关注） | ✅ | `ActorPage.ets`；`userInfo`/`userWorkIds`/`userWorks`/`followDetail`/`followChange` |
 | 收藏同步（单作品星标 → 私密同步 + 写后校验） | ✅ | `PixivService.changeBookmark`：写入后读取 `bookmark_detail` 校验状态一致 |
-| 收藏编辑（公开/私密、标签编辑、删除账号收藏） | 🟡 | 仅默认私密同步与取消；完整编辑弹窗（标签、可见性选择）未做 |
+| 收藏编辑（公开/私密、标签编辑、删除账号收藏） | ✅ 已实现，部分上机 | 详情页「收藏设置」弹窗：读取 `bookmark_detail`（已选标签取 `is_registered`，其余与作品标签作为建议）、公开/私密切换、标签增删、保存（写后校验）、二次确认删除；上机验证弹窗读取与渲染，保存/删除待复核。「收藏」按钮：不覆盖已有账号收藏；取消本地星标时不删公开收藏 |
 | 历史记录 | ✅ | `AppState.history` + 「我的」列表 + 清空（同时清空小说进度，与上游一致） |
-| 屏蔽管理（作品/标签/画师/小说） | 🟡 | 数据与过滤已生效（`MuteRules` + `AppState.mute`），设置页无解除屏蔽列表 UI |
+| 屏蔽管理（作品/标签/画师/小说） | ✅ 已实现，待上机 | 数据与过滤已生效（`MuteRules` + `AppState.mute`）；设置页新增「屏蔽管理」列表（逐项解除 + 全部解除，`AppState.removeMute`） |
 | 关注列表 / 分组（公开、匿名） | ⬜ | 请求构造已具备，无页面 |
 | 通知 / 画师新作提醒 | ⬜ | 未实现 |
 
@@ -95,7 +103,7 @@
 | 批量入队全部页 / 指定页 | ✅ | 详情页「下载」全部；看图页「下载本页」 |
 | 暂停 / 继续 / 单项重试 / 全部重试 / 清理已完成 | ✅ | `DownloadsPage.ets` |
 | 命名规则（画师-标题-id_p页，非法字符清理） | ✅ | Kotlin `SaveFileName.base` |
-| 原图下载（jpg→png→gif 候选回退） | 🟡 | Kotlin `PixivOriginal.candidates` 已导出；`DownloadManager` 目前直接取 `masterUrl` 页面地址，未接原图候选回退 |
+| 原图下载（jpg→png→gif 候选回退） | ✅ 已实现，待上机 | Kotlin `PixivOriginal.candidates` → `DownloadManager.run` 逐一尝试；仅 HTTP 403/404 换下一个候选，其余错误直接失败（同上游 ImageSaver）；按成功候选 URL 决定扩展名 |
 | 文件保存位置 | 🟡 | 保存到应用沙箱 `files/Downloads/Pexiov/...`，并尝试用 MediaLibraryKit `createAsset` 导出到相册；相册导出需要的权限与运行时行为**未验证** |
 | 后台下载 / 下载通知 / 断点续传 | ⬜ | 未实现（仅前台运行期间顺序下载） |
 | 小说导出 | ⬜ | 未实现 |
@@ -189,15 +197,35 @@
 - 隐藏媒体已按第五阶段目标完成独立模块与播放器页面（编译通过，未上机）。
 - 优化、性能/内存/网络测试、兼容性测试均未开展（无设备与签名环境）。
 
+### 2026-12-21 第四轮：模拟器上机验证 + 运行期修复（进行中）
+
+- 环境：Pura 90 模拟器（`7FE0226305002039`）+ 模拟器内 FlClash VPN（`com.follow.clash`）；hdc 需 `OHOS_HDC_SERVER_PORT=8711`。
+- 上机验证通过：
+  - ArkWeb 登录页加载与真实账号 PKCE 登录：回调截获、`tokenExchangeRequest`、`parseResponse('token')`、Asset Store 写入全部生效；重装 HAP 后仍保持登录（「我的」显示 Yun_mua / UID 85328589）。
+  - 推荐 Tab：登录后 app-api 推荐流、封面（`ImageLoader` Referer + ImageKit）、收藏数/多页角标正常。
+  - 排行 Tab：修复后日排行封面/标题/画师/收藏数正常（见下）。
+  - 搜索 Tab：登录态热门搜索返回结果、搜索历史、筛选面板（收藏/浏览量门槛）显示并可选择。
+  - 详情页：web 详情元数据、封面、标签、相关推荐正常；本地星标切换与「收藏设置」弹窗（读取 `bookmark_detail`）正常渲染。
+  - 设置页：内容过滤/外观/下载/AI 翻译/关于渲染正常（用户侧切换过 R-18 等开关）。
+- 本轮修复：
+  1. **排行 HTTP 404**：ArkTS 传空字符串 `date=""`，Kotlin `if (date != null)` 生成 `&date=` → 改为 `!date.isNullOrBlank()`（`PixivUrls.ranking/r18Ranking`），补单测。
+  2. **排行 200 但 HTML/空结果**：网页版 `ranking.php?format=json` 仅在桌面 UA 下返回 JSON；`PixivUrls.USER_AGENT_WEB` 改为上游 `UserAgents.DESKTOP`（Chrome/120 Windows）。
+  3. **排行收藏数恒 0**：2026 版 ranking JSON 无 `bookmark_count`，只有 `rating_count`；`PixivParsers.parseRankingWeb` 做回退并补单测。
+  4. **画师搜索 401**：上游 `searchUsers` 走 app-api 且要求登录；`PixivRequests.searchUsers` 增加 `accessToken`，`PexiovCore.searchUsersRequest(query, accessToken)` 签名更新，未登录时 ArkTS 直接提示。
+  5. 新增功能：原图下载候选回退（`Http.fetchBytesWithStatus` + `DownloadManager`）、收藏编辑弹窗（`DetailPage`）、屏蔽管理解除列表（`SettingsPage` + `AppState.removeMute`）、搜索门槛筛选 UI 与 `PixivService.searchFiltered`（`AppState.minBookmarks/minViews/filterIllustsWithRules/updateSearchFilters`）。
+- 测试：JVM 单测 13 例全部通过（新增 2 例）；KMP link 成功；HAP 签名构建成功（16,327,766 字节；sha256 `2e734a859fcbf1180814c7be2ce272bdc748eed91fa7b4d7509c63f2db44ef45`）。
+
 ## 4. 已知问题与未验证清单（重要）
 
-1. **无真机/模拟器验证**：`hdc list targets` 为空；所有 ArkTS 页面、Kotlin 共享层运行时行为（FFI 注册、`import nativeModule from 'libentry.so'`、Asset Store、WebView、AVPlayer、ImageKit、相册导出）均未实机验证。
-2. **未签名**：`harmony/build-profile.json5` 的 `signingConfigs` 为空，HAP 未签名；需在 DevEco Studio 打开 `harmony/` 目录并登录华为账号配置自动签名（勾选 Support HarmonyOS + Automatically generate signature）后才能安装。
-3. **API 版本声明**：本机仅装 API 26 SDK；`build-profile.json5` 沿用模板的 `targetSdkVersion 6.0.1(21)` / `compatibleSdkVersion 5.0.5(17)`，在 API 26 工具链下编译通过，但 17/21 系统上的运行兼容性未验证。
-4. **`base64UrlNoPad` 实现细节**：按 3 字节分组编码，若输入长度不是 3 的倍数且 `remain === 1` 时只输出 2 个字符（正确），`remain === 2` 输出 3 个字符（正确）；`==` 填充已去除，符合 RFC 7636 的 BASE64URL 无填充要求。若实机登录失败，优先核对 verifier/challenge 与回调截获。
-5. **akinterop 生成代码告警**：链接阶段 C++ 出现大量 `-Wreorder` 类告警（生成胶水），非错误；未影响链接。
-6. **KMP 单元测试范围**：已通过新增 `jvm()` 目标在宿主运行 `:core:jvmTest` 与 `:pixiv-api:jvmTest`（11/11 通过）。`ohosArm64/ohosX64` 原生目标上的测试未执行（无设备）；`repository/translation/download` 尚无测试用例（`jvmTest NO-SOURCE`）。
-7. **下载原图候选回退、字幕挂载、AVPlayer 自定义请求头、相册写入**均只停留在编译通过或代码路径存在，运行时未验证；`DownloadManager.exportToAlbum` 的 `createAsset` 可能需要 `ohos.permission.WRITE_IMAGEVIDEO`（编译告警提示），当前 `module.json5` 未声明该权限，失败时会回退为「已存沙箱，未能写入相册」。
-8. **`SettingsPage.testAi` 请求格式**：使用 `postJson` 直接发送 Kotlin 生成的 JSON body；未对真实 OpenAI/Ollama 服务联调。
-9. **`SearchPage` 翻页策略**：网页搜索（未登录）用页码，app-api 用 `next_url` 游标；当 `batch.nextUrl === null` 且返回数量 >= 20 时仍允许按页码请求（兼容网页接口），但登录后非会员热度翻页会在 `searchRequest` 返回空串时立即结束，符合上游语义。
-10. **Mute 规则字段兼容**：Kotlin `MuteCodec` 与上游一致（`kind/value/label`）；ArkTS `AppState.mute` 使用同结构 JSON 直接传给 Kotlin 过滤，没有单独调用 `MuteCodec.decode`。
+1. **上机验证进度**：截至 2026-12-21 21:15，登录/推荐/排行/搜索/详情/图片/收藏编辑弹窗打开已在模拟器验证（见上方运行时验证状态）；**未验证**：看图页（多图浏览/缩放/下载本页）、画师主页、小说阅读、下载队列（含原图候选回退与相册导出）、设置页屏蔽解除列表、隐藏媒体（7 连击解锁 + AVPlayer 播放器）、搜索画师/小说模式、门槛筛选后的结果列表、收藏编辑保存/删除写后校验。
+2. **模拟器网络**：模拟器内需开启 FlClash VPN（`com.follow.clash`）；直连时 `www.pixiv.net` DNS 被污染。宿主机（Windows）无法直连 pixiv，调试验证一律走模拟器。
+3. **`rating_count` 回退口径**：2026 版 ranking JSON 只给 `rating_count`，当前按收藏数展示；若 pixiv 后续恢复 `bookmark_count` 会自动优先使用。
+4. **`hdc file recv` 路径**：Git Bash 下需 `MSYS_NO_PATHCONV=1` 且目标路径用反斜杠 Windows 路径（`D:\12.21\...`），远程路径保持 `/data/local/tmp/...`。
+5. **签名**：已配置 DevEco 自动签名（材料 `harmony/.sign/sign-config.json5`，不入库），`hvigorw assembleHap` 会执行 `SignHap` 并产出 `entry-default-signed.hap`。
+6. **API 版本声明**：本机仅装 API 26 SDK；`build-profile.json5` 沿用模板的 `targetSdkVersion 6.0.1(21)` / `compatibleSdkVersion 5.0.5(17)`，在 API 26 工具链下编译通过，但 17/21 系统上的运行兼容性未验证。
+7. **akinterop 生成代码告警**：链接阶段 C++ 出现大量 `-Wreorder` 类告警（生成胶水），非错误；未影响链接。
+8. **KMP 单元测试范围**：`:core:jvmTest` 与 `:pixiv-api:jvmTest` 共 13 例通过；`ohosArm64/ohosX64` 原生目标测试未执行；`repository/translation/download` 尚无测试用例。
+9. **下载原图候选回退、字幕挂载、AVPlayer 自定义请求头、相册写入**均未上机验证；`DownloadManager.exportToAlbum` 的 `createAsset` 可能需要 `ohos.permission.WRITE_IMAGEVIDEO`（当前 `module.json5` 未声明），失败时会回退为「已存沙箱，未能写入相册」。
+10. **`SettingsPage.testAi` 请求格式**：使用 `postJson` 直接发送 Kotlin 生成的 JSON body；未对真实 OpenAI/Ollama 服务联调。
+11. **`SearchPage` 翻页策略**：已改为 `PixivService.searchFiltered` 统一处理（会员热度走游标，否则页码；一页不足 20 视为到底；登录后非会员热度首页即到底；`SearchRules` 预算最多 10 页），与上游 `searchFiltered` 一致。
+12. **Mute 规则字段兼容**：Kotlin `MuteCodec` 与上游一致（`kind/value/label`）；ArkTS `AppState.mute` 使用同结构 JSON 直接传给 Kotlin 过滤。

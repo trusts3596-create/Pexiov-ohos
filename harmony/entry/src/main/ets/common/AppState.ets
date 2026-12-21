@@ -24,6 +24,8 @@ const KEY_HISTORY: string = 'history.json';
 const KEY_MUTE: string = 'mute.json';
 const KEY_NOVEL_PROGRESS: string = 'novel_progress.json';
 const KEY_SEARCH_HISTORY: string = 'search_history.json';
+const KEY_MIN_BOOKMARKS: string = 'search.minBookmarks';
+const KEY_MIN_VIEWS: string = 'search.minViews';
 
 /**
  * Main application state holder (settings, local favorites, history, mute rules).
@@ -63,6 +65,8 @@ export class AppState {
   mute: MuteEntryJson[] = [];
   novelProgress: Record<string, number> = {};
   searchHistory: string[] = [];
+  minBookmarks: number = 0;
+  minViews: number = 0;
 
   private initialized: boolean = false;
 
@@ -94,6 +98,8 @@ export class AppState {
     this.mute = parseJson<MuteEntryJson[]>(await Prefs.getString(KEY_MUTE, '[]'), []);
     this.novelProgress = parseJson<Record<string, number>>(await Prefs.getString(KEY_NOVEL_PROGRESS, '{}'), {});
     this.searchHistory = parseJson<string[]>(await Prefs.getString(KEY_SEARCH_HISTORY, '[]'), []);
+    this.minBookmarks = await Prefs.getInt(KEY_MIN_BOOKMARKS, 0);
+    this.minViews = await Prefs.getInt(KEY_MIN_VIEWS, 0);
     const locked = parseContentSettings(core().applyContentInterlock(this.r18, this.r18g, this.showAi));
     this.r18 = locked.r18;
     this.r18g = locked.r18g;
@@ -112,6 +118,22 @@ export class AppState {
     }
     const filtered = core().filterIllusts(JSON.stringify(items), this.contentSettingsJson(), JSON.stringify(this.mute));
     return parseIllusts(filtered);
+  }
+
+  /** Content filter + search threshold rules (min bookmarks / views / required tags). */
+  filterIllustsWithRules(items: Illust[], minBookmarks: number, minViews: number, requiredTagsCsv: string): Illust[] {
+    if (items.length === 0) {
+      return items;
+    }
+    const filtered = core().filterIllustsWithRules(JSON.stringify(items), this.contentSettingsJson(), JSON.stringify(this.mute), minBookmarks, minViews, requiredTagsCsv);
+    return parseIllusts(filtered);
+  }
+
+  async updateSearchFilters(minBookmarks: number, minViews: number): Promise<void> {
+    this.minBookmarks = Math.max(0, Math.round(minBookmarks));
+    this.minViews = Math.max(0, Math.round(minViews));
+    await Prefs.putInt(KEY_MIN_BOOKMARKS, this.minBookmarks);
+    await Prefs.putInt(KEY_MIN_VIEWS, this.minViews);
   }
 
   async updateContentSettings(r18: boolean, r18g: boolean, showAi: boolean): Promise<void> {
@@ -232,6 +254,11 @@ export class AppState {
   async clearMute(): Promise<void> {
     this.mute = [];
     await Prefs.putString(KEY_MUTE, '[]');
+  }
+
+  async removeMute(kind: string, value: string): Promise<void> {
+    this.mute = this.mute.filter((entry: MuteEntryJson) => !(entry.kind === kind && entry.value === value));
+    await Prefs.putString(KEY_MUTE, JSON.stringify(this.mute));
   }
 
   // ---------- novel progress / search history ----------

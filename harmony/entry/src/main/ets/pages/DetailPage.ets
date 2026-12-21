@@ -4,7 +4,7 @@ import { AppState } from '../common/AppState';
 import { emptyIllust } from '../common/Defaults';
 import { Illust } from '../common/Types';
 import { Route, ROUTE_ACTOR, ROUTE_VIEWER } from '../common/Router';
-import { PixivService } from '../services/PixivService';
+import { PixivService, BookmarkTagState } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { DownloadManager } from '../services/DownloadManager';
 import { ImageLoader } from '../common/ImageLoader';
@@ -27,6 +27,18 @@ export struct DetailPage {
   @State favorite: boolean = false;
   @State syncing: boolean = false;
   @State downloading: boolean = false;
+
+  // pixiv account bookmark editor (public/private visibility, tags, delete)
+  @State beOpen: boolean = false;
+  @State beLoading: boolean = false;
+  @State beError: string = '';
+  @State beSaved: boolean = false;
+  @State beVisibility: string = 'private';
+  @State beTags: string[] = [];
+  @State beSuggestions: string[] = [];
+  @State beDraft: string = '';
+  @State beSaving: boolean = false;
+  @State beConfirmDelete: boolean = false;
 
   aboutToAppear(): void {
     this.illust = this.seed;
@@ -102,10 +114,137 @@ export struct DetailPage {
     // 已登录时同步账号收藏（新收藏默认私密，与上游一致）；失败不回退本地状态。
     if (AuthService.loggedIn) {
       this.syncing = true;
+      if (next) {
+        // 已有账号收藏时不要覆盖其可见性与标签，提示改用「收藏设置」。
+        const existing = await PixivService.bookmarkDetail(this.illust.id);
+        if (existing !== undefined && existing.isBookmarked) {
+          this.syncing = false;
+          promptAction.showToast({ message: '账号收藏已存在，可在「收藏设置」中修改' });
+          return;
+        }
+      } else {
+        // 公开收藏可能带标签，不随本地星标一并删除。
+        const existing = await PixivService.bookmarkDetail(this.illust.id);
+        if (existing !== undefined && existing.isBookmarked) {
+          this.syncing = false;
+          promptAction.showToast({ message: '已移除本地星标；账号收藏保留，可在「收藏设置」中删除' });
+          return;
+        }
+      }
       const result = await PixivService.changeBookmark(this.illust.id, next ? 'private' : '', '');
       this.syncing = false;
       promptAction.showToast({ message: result.ok ? (next ? '已同步为私密收藏' : '已从账号收藏移除') : '账号同步失败：' + result.message });
     }
+  }
+
+  // ---------- pixiv 收藏设置（标签 / 可见性 / 删除） ----------
+
+  private async openBookmarkEditor(): Promise<void> {
+    if (!AuthService.loggedIn) {
+      promptAction.showToast({ message: '请先登录 pixiv 账号' });
+      return;
+    }
+    this.beOpen = true;
+    this.beLoading = true;
+    this.beError = '';
+    this.beConfirmDelete = false;
+    this.beDraft = '';
+    this.beSaved = false;
+    this.beVisibility = 'private';
+    this.beTags = [];
+    this.beSuggestions = this.illust.tags.slice();
+    const detail = await PixivService.bookmarkDetail(this.illust.id);
+    this.beLoading = false;
+    if (detail === undefined) {
+      this.beError = '无法读取收藏详情，请稍后重试';
+      return;
+    }
+    this.beSaved = detail.isBookmarked;
+    this.beVisibility = detail.restrict === 'public' ? 'public' : 'private';
+    // is_registered marks the user's saved bookmark tags; the rest are suggestions (upstream parseDetail).
+    this.beTags = detail.tags.filter((t: BookmarkTagState) => t.registered).map((t: BookmarkTagState) => t.name);
+    const suggestions: string[] = [];
+    detail.tags.forEach((t: BookmarkTagState) => {
+      if (suggestions.indexOf(t.name) < 0) {
+        suggestions.push(t.name);
+      }
+    });
+    this.illust.tags.forEach((tag: string) => {
+      if (suggestions.indexOf(tag) < 0) {
+        suggestions.push(tag);
+      }
+    });
+    this.beSuggestions = suggestions;
+  }
+
+  private draftTokens(): string[] {
+    const out: string[] = [];
+    this.beDraft.split(new RegExp('[\\s,，]+')).forEach((tok: string) => {
+      const t = tok.trim();
+      if (t.length > 0 && out.indexOf(t) < 0) {
+        out.push(t);
+      }
+    });
+    return out;
+  }
+
+  private addDraftTags(): void {
+    const next = this.beTags.slice();
+    this.draftTokens().forEach((tag: string) => {
+      if (next.indexOf(tag) < 0) {
+        next.push(tag);
+      }
+    });
+    this.beTags = next;
+    this.beDraft = '';
+  }
+
+  private toggleBookmarkTag(tag: string): void {
+    if (this.beTags.indexOf(tag) >= 0) {
+      this.beTags = this.beTags.filter((t: string) => t !== tag);
+    } else {
+      this.beTags = this.beTags.concat([tag]);
+    }
+  }
+
+  private suggestedTags(): string[] {
+    return this.beSuggestions;
+  }
+
+  private async saveBookmarkEditor(): Promise<void> {
+    if (this.beSaving) {
+      return;
+    }
+    const merged = this.beTags.slice();
+    this.draftTokens().forEach((tag: string) => {
+      if (merged.indexOf(tag) < 0) {
+        merged.push(tag);
+      }
+    });
+    this.beSaving = true;
+    const result = await PixivService.changeBookmark(this.illust.id, this.beVisibility, merged.join(' '));
+    this.beSaving = false;
+    if (!result.ok) {
+      promptAction.showToast({ message: '保存失败：' + result.message });
+      return;
+    }
+    this.beOpen = false;
+    promptAction.showToast({ message: this.beVisibility === 'public' ? '已保存为公开收藏' : '已保存为私密收藏' });
+  }
+
+  private async deleteAccountBookmark(): Promise<void> {
+    if (this.beSaving) {
+      return;
+    }
+    this.beSaving = true;
+    const result = await PixivService.changeBookmark(this.illust.id, '', '');
+    this.beSaving = false;
+    if (!result.ok) {
+      promptAction.showToast({ message: '删除失败：' + result.message });
+      return;
+    }
+    this.beOpen = false;
+    promptAction.showToast({ message: '已从 pixiv 删除收藏' });
   }
 
   private async downloadAll(): Promise<void> {
@@ -125,10 +264,210 @@ export struct DetailPage {
     promptAction.showToast({ message: AppState.get().isMuted(kind, kind === 'tag' ? value.trim().toLowerCase() : value.trim()) ? '已屏蔽，可到设置中解除' : '已取消屏蔽' });
   }
 
+  @Builder
+  bookmarkEditor() {
+    Stack() {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#99000000')
+        .onClick(() => {
+          if (!this.beSaving) {
+            this.beOpen = false;
+          }
+        })
+      Scroll() {
+        Column({ space: 10 }) {
+          Text('pixiv 收藏设置')
+            .fontSize(17)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Theme.textPrimary)
+            .width('100%')
+          Text(this.illust.title.length > 0 ? this.illust.title : ('PID ' + this.illust.id))
+            .fontSize(12)
+            .fontColor(Theme.textSecondary)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .width('100%')
+          if (this.beLoading) {
+            Column({ space: 8 }) {
+              LoadingProgress().width(26).height(26).color(Theme.accent)
+              Text('正在读取收藏详情…').fontSize(12).fontColor(Theme.textSecondary)
+            }
+            .width('100%')
+            .padding({ top: 16, bottom: 16 })
+          } else if (this.beError.length > 0) {
+            Text(this.beError).fontSize(12).fontColor(Theme.danger).width('100%')
+            Button('重试')
+              .fontSize(12)
+              .width('100%')
+              .backgroundColor(Theme.glassStrong)
+              .fontColor(Theme.textPrimary)
+              .onClick(() => {
+                this.openBookmarkEditor();
+              })
+          } else {
+            Row({ space: 8 }) {
+              Text('私密')
+                .fontSize(13)
+                .fontColor(this.beVisibility === 'private' ? Color.White : Theme.textSecondary)
+                .backgroundColor(this.beVisibility === 'private' ? Theme.accentStrong : Theme.glass)
+                .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+                .borderRadius(14)
+                .onClick(() => {
+                  this.beVisibility = 'private';
+                })
+              Text('公开')
+                .fontSize(13)
+                .fontColor(this.beVisibility === 'public' ? Color.White : Theme.textSecondary)
+                .backgroundColor(this.beVisibility === 'public' ? Theme.accentStrong : Theme.glass)
+                .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+                .borderRadius(14)
+                .onClick(() => {
+                  this.beVisibility = 'public';
+                })
+              Text(this.beVisibility === 'public' ? '其他人可看到这条收藏' : '仅自己可见')
+                .fontSize(11)
+                .fontColor(Theme.textMuted)
+                .layoutWeight(1)
+            }
+            .width('100%')
+            .margin({ top: 4 })
+
+            Row({ space: 8 }) {
+              TextInput({ placeholder: '收藏标签（空格分隔）', text: this.beDraft })
+                .layoutWeight(1)
+                .height(38)
+                .backgroundColor(Theme.glass)
+                .borderRadius(12)
+                .onChange((value: string) => {
+                  this.beDraft = value;
+                })
+              Button('添加')
+                .fontSize(12)
+                .height(38)
+                .backgroundColor(Theme.glassStrong)
+                .fontColor(Theme.textPrimary)
+                .onClick(() => {
+                  this.addDraftTags();
+                })
+            }
+            .width('100%')
+
+            if (this.beTags.length > 0) {
+              Text('已选标签（点击移除）').fontSize(11).fontColor(Theme.textMuted).width('100%')
+              Flex({ wrap: FlexWrap.Wrap }) {
+                ForEach(this.beTags, (tag: string) => {
+                  Text(tag + ' ×')
+                    .fontSize(12)
+                    .fontColor(Theme.accent)
+                    .backgroundColor(Theme.glass)
+                    .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                    .borderRadius(12)
+                    .margin({ right: 6, bottom: 6 })
+                    .onClick(() => {
+                      this.toggleBookmarkTag(tag);
+                    })
+                }, (tag: string) => 'sel_' + tag)
+              }
+              .width('100%')
+            }
+
+            if (this.suggestedTags().length > 0) {
+              Text('作品标签（点击添加）').fontSize(11).fontColor(Theme.textMuted).width('100%')
+              Flex({ wrap: FlexWrap.Wrap }) {
+                ForEach(this.suggestedTags(), (tag: string) => {
+                  Text(this.beTags.indexOf(tag) >= 0 ? tag + ' ✓' : '+ ' + tag)
+                    .fontSize(12)
+                    .fontColor(this.beTags.indexOf(tag) >= 0 ? Theme.accent : Theme.textSecondary)
+                    .backgroundColor(Theme.glass)
+                    .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                    .borderRadius(12)
+                    .margin({ right: 6, bottom: 6 })
+                    .onClick(() => {
+                      this.toggleBookmarkTag(tag);
+                    })
+                }, (tag: string) => 'sug_' + tag)
+              }
+              .width('100%')
+            }
+
+            if (this.beConfirmDelete) {
+              Text('确定从 pixiv 删除这条收藏及其标签？')
+                .fontSize(12)
+                .fontColor(Theme.danger)
+                .width('100%')
+              Row({ space: 8 }) {
+                Button(this.beSaving ? '删除中…' : '确认删除')
+                  .fontSize(13)
+                  .layoutWeight(1)
+                  .backgroundColor(Theme.danger)
+                  .fontColor(Color.White)
+                  .enabled(!this.beSaving)
+                  .onClick(() => {
+                    this.deleteAccountBookmark();
+                  })
+                Button('返回')
+                  .fontSize(13)
+                  .layoutWeight(1)
+                  .backgroundColor(Theme.glass)
+                  .fontColor(Theme.textPrimary)
+                  .onClick(() => {
+                    this.beConfirmDelete = false;
+                  })
+              }
+              .width('100%')
+            } else {
+              Button(this.beSaving ? '保存中…' : (this.beVisibility === 'public' ? '保存为公开收藏' : '保存为私密收藏'))
+                .fontSize(13)
+                .width('100%')
+                .backgroundColor(Theme.accentStrong)
+                .enabled(!this.beSaving)
+                .onClick(() => {
+                  this.saveBookmarkEditor();
+                })
+              if (this.beSaved) {
+                Button('删除账号收藏')
+                  .fontSize(13)
+                  .width('100%')
+                  .backgroundColor(Theme.glass)
+                  .fontColor(Theme.danger)
+                  .enabled(!this.beSaving)
+                  .onClick(() => {
+                    this.beConfirmDelete = true;
+                  })
+              }
+            }
+            Button('取消')
+              .fontSize(13)
+              .width('100%')
+              .backgroundColor(Theme.glass)
+              .fontColor(Theme.textSecondary)
+              .enabled(!this.beSaving)
+              .onClick(() => {
+                this.beOpen = false;
+              })
+          }
+        }
+        .padding(16)
+        .width('100%')
+        .borderRadius(20)
+        .backgroundColor('#F5161B26')
+        .border({ width: 1, color: Theme.glassBorder })
+      }
+      .width('88%')
+      .constraintSize({ maxHeight: '78%' })
+      .scrollBar(BarState.Off)
+    }
+    .width('100%')
+    .height('100%')
+  }
+
   build() {
-    Column() {
-      Row() {
-        Text('‹ 返回')
+    Stack() {
+      Column() {
+        Row() {
+          Text('‹ 返回')
           .fontSize(16)
           .fontColor(Theme.accent)
           .onClick(() => this.onBack())
@@ -269,6 +608,15 @@ export struct DetailPage {
           }
           .width('100%')
 
+          Button('收藏设置（公开 / 私密 · 标签）')
+            .fontSize(12)
+            .width('100%')
+            .backgroundColor(Theme.glass)
+            .fontColor(Theme.textSecondary)
+            .onClick(() => {
+              this.openBookmarkEditor();
+            })
+
           if (this.illust.isUgoira) {
             Text('动图为多帧播放：当前 HarmonyOS 版本以封面/首帧展示，逐帧 AVPlayer 播放排在后续阶段（见迁移记录）。')
               .fontSize(11)
@@ -332,5 +680,12 @@ export struct DetailPage {
     .width('100%')
     .height('100%')
     .backgroundColor(Theme.bgTop)
+
+    if (this.beOpen) {
+      this.bookmarkEditor()
+    }
+    }
+    .width('100%')
+    .height('100%')
   }
 }

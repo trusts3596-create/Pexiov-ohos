@@ -40,7 +40,8 @@ object PixivParsers {
                 height = obj.intOrZero("height"),
                 viewCount = obj.intOrZero("view_count"),
                 thumbUrl = obj.stringOrEmpty("url"),
-                bookmarkCount = obj.intOrZero("bookmark_count"),
+                // 2026 ranking.php JSON dropped `bookmark_count` and only carries `rating_count`.
+                bookmarkCount = obj.intOrZero("bookmark_count").takeIf { it > 0 } ?: obj.intOrZero("rating_count"),
                 type = obj.intOrZero("illust_type"),
                 pageCount = obj.flexIntOr("illust_page_count", 1).coerceAtLeast(1),
             )

@@ -2,7 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { core, parseJson } from '../common/Bridge';
-import { downloadToFile } from '../common/Http';
+import { fetchBytesWithStatus } from '../common/Http';
 import { Prefs } from '../common/Prefs';
 import { AppState } from '../common/AppState';
 import { DownloadPageInfo, DownloadRequestItem, HttpRequestSpec, Illust } from '../common/Types';
@@ -184,6 +184,20 @@ export class DownloadManager {
     }
   }
 
+  private static writeFile(path: string, bytes: ArrayBuffer): boolean {
+    try {
+      const file = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
+      try {
+        fs.writeSync(file.fd, bytes);
+      } finally {
+        fs.closeSync(file);
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   /** Process waiting tasks sequentially until queue is empty or paused. */
   static async run(): Promise<void> {
     if (DownloadManager.running || DownloadManager.context === undefined) {
@@ -206,28 +220,48 @@ export class DownloadManager {
           await DownloadManager.markPage(key, false, '任务信息缺失');
           continue;
         }
-        const ext = DownloadManager.extensionOf(info.url);
-        const fileName = info.base + '.' + ext;
         const workDir = DownloadManager.context.filesDir + '/Downloads/' + info.dir;
         try {
           fs.mkdirSync(workDir, true);
         } catch (e) {
         }
-        const path = workDir + '/' + fileName;
-        const specJson = core().imageRequest(info.url);
-        let headers: Record<string, string> = {};
-        try {
-          const spec = JSON.parse(specJson) as HttpRequestSpec;
-          headers = spec.headers;
-        } catch (e) {
+        // Original image candidates in jpg → png → gif order; a wrong extension answers 403/404,
+        // so only those two statuses continue to the next candidate (upstream ImageSaver semantics).
+        let candidates = parseJson<string[]>(core().originalImageCandidates(info.url, info.index), []);
+        if (candidates.length === 0) {
+          candidates = [info.url];
         }
-        const ok = await downloadToFile(info.url, headers, path, 90000);
-        if (!ok) {
-          await DownloadManager.markPage(key, false, '网络失败或地址不可达');
-          continue;
+        let saved = false;
+        let lastFailure = '没有可用的原图地址';
+        for (let i = 0; i < candidates.length; i++) {
+          const candidate = candidates[i];
+          const fileName = info.base + '.' + DownloadManager.extensionOf(candidate);
+          const path = workDir + '/' + fileName;
+          let headers: Record<string, string> = {};
+          try {
+            const spec = JSON.parse(core().imageRequest(candidate)) as HttpRequestSpec;
+            headers = spec.headers;
+          } catch (e) {
+          }
+          const outcome = await fetchBytesWithStatus(candidate, headers, 90000);
+          if (outcome.bytes !== undefined && outcome.bytes.byteLength > 0) {
+            if (!DownloadManager.writeFile(path, outcome.bytes)) {
+              lastFailure = '写入沙箱失败';
+              break;
+            }
+            const uri = await DownloadManager.exportToAlbum(path, fileName);
+            await DownloadManager.markPage(key, true, uri.length > 0 ? '' : '已存沙箱，未能写入相册');
+            saved = true;
+            break;
+          }
+          lastFailure = outcome.status > 0 ? 'HTTP ' + outcome.status : (outcome.error.length > 0 ? outcome.error : '网络失败或地址不可达');
+          if (outcome.status !== 403 && outcome.status !== 404) {
+            break;
+          }
         }
-        const uri = await DownloadManager.exportToAlbum(path, fileName);
-        await DownloadManager.markPage(key, true, uri.length > 0 ? '' : '已存沙箱，未能写入相册');
+        if (!saved) {
+          await DownloadManager.markPage(key, false, lastFailure);
+        }
       }
     } finally {
       DownloadManager.running = false;

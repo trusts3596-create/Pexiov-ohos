@@ -82,8 +82,15 @@ export async function postJson(url: string, headers: Record<string, string>, jso
   }
 }
 
-/** Fetch binary content (images) with custom headers; returns ArrayBuffer (empty on failure). */
-export async function fetchBytes(url: string, headers: Record<string, string>, timeoutMs: number = 30000): Promise<ArrayBuffer | undefined> {
+/** Binary fetch outcome with the HTTP status (needed for jpg→png→gif candidate fallback). */
+export interface FetchOutcome {
+  status: number;
+  bytes: ArrayBuffer | undefined;
+  error: string;
+}
+
+/** Fetch binary content (images) with custom headers and report the HTTP status. */
+export async function fetchBytesWithStatus(url: string, headers: Record<string, string>, timeoutMs: number = 30000): Promise<FetchOutcome> {
   const request = http.createHttp();
   try {
     const options: http.HttpRequestOptions = {
@@ -96,14 +103,21 @@ export async function fetchBytes(url: string, headers: Record<string, string>, t
     };
     const response = await request.request(url, options);
     if (response.responseCode < 200 || response.responseCode >= 300) {
-      return undefined;
+      return { status: response.responseCode, bytes: undefined, error: 'HTTP ' + response.responseCode };
     }
-    return response.result as ArrayBuffer;
+    return { status: response.responseCode, bytes: response.result as ArrayBuffer, error: '' };
   } catch (e) {
-    return undefined;
+    const err = e as Error;
+    return { status: 0, bytes: undefined, error: err.message !== undefined ? err.message : JSON.stringify(e) };
   } finally {
     request.destroy();
   }
+}
+
+/** Fetch binary content (images) with custom headers; returns ArrayBuffer (empty on failure). */
+export async function fetchBytes(url: string, headers: Record<string, string>, timeoutMs: number = 30000): Promise<ArrayBuffer | undefined> {
+  const outcome = await fetchBytesWithStatus(url, headers, timeoutMs);
+  return outcome.bytes;
 }
 
 /** Download a file to a local path. Returns true on success. */

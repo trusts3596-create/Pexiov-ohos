@@ -24,7 +24,7 @@ interface CoreApi {
   userWorkIdsRequest(userId: number): string;
   userWorksRequest(userId: number, idsQuery: string): string;
   tagInfoRequest(tag: string): string;
-  searchUsersRequest(query: string): string;
+  searchUsersRequest(query: string, accessToken: string): string;
   trendingTagsRequest(accessToken: string): string;
   followingRequest(owner: number, visibility: string, offset: number, accessToken: string): string;
   bookmarksRequest(userId: number, accessToken: string): string;

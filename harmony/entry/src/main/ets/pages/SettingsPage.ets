@@ -4,7 +4,7 @@ import { Route, ROUTE_HIDDEN } from '../common/Router';
 import { AuthService } from '../services/AuthService';
 import { postJson } from '../common/Http';
 import { core, parseEngineInfo, sharedCoreVersion } from '../common/Bridge';
-import { TranslationEngineInfo } from '../common/Types';
+import { TranslationEngineInfo, MuteEntryJson } from '../common/Types';
 import { Theme } from '../components/Glass';
 import { HiddenMediaStore } from 'hidden_media';
 
@@ -43,6 +43,7 @@ export struct SettingsPage {
   @State hiddenEnabled: boolean = false;
   @State versionTaps: number = 0;
   @State coreVersion: string = '';
+  @State muteList: MuteEntryJson[] = [];
 
   aboutToAppear(): void {
     this.syncFromState();
@@ -68,6 +69,35 @@ export struct SettingsPage {
     this.aiRules = this.state.aiRules;
     this.hiddenUnlocked = HiddenMediaStore.get().isUnlocked();
     this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
+    this.muteList = this.state.mute.slice();
+  }
+
+  private muteKindLabel(kind: string): string {
+    if (kind === 'user') {
+      return '画师';
+    }
+    if (kind === 'tag') {
+      return '标签';
+    }
+    if (kind === 'work') {
+      return '作品';
+    }
+    if (kind === 'novel') {
+      return '小说';
+    }
+    return kind;
+  }
+
+  private async liftMute(entry: MuteEntryJson): Promise<void> {
+    await this.state.removeMute(entry.kind, entry.value);
+    this.muteList = this.state.mute.slice();
+    promptAction.showToast({ message: '已解除屏蔽' });
+  }
+
+  private async liftAllMute(): Promise<void> {
+    await this.state.clearMute();
+    this.muteList = this.state.mute.slice();
+    promptAction.showToast({ message: '已清空全部屏蔽' });
   }
 
   private async applyContent(r18: boolean, r18g: boolean, showAi: boolean): Promise<void> {
@@ -252,6 +282,53 @@ export struct SettingsPage {
           .padding({ left: 14, right: 14, top: 10, bottom: 10 })
           .borderRadius(14)
           .backgroundColor(Theme.glass)
+
+          this.sectionTitle('屏蔽管理')
+          if (this.muteList.length === 0) {
+            Text('暂无屏蔽条目。在作品详情长按标签、点击「屏蔽画师」或在画师主页屏蔽后会出现在这里。')
+              .fontSize(12)
+              .fontColor(Theme.textMuted)
+              .width('100%')
+          } else {
+            ForEach(this.muteList, (entry: MuteEntryJson) => {
+              Row({ space: 8 }) {
+                Column({ space: 2 }) {
+                  Text(this.muteKindLabel(entry.kind) + '：' + entry.label)
+                    .fontSize(13)
+                    .fontColor(Theme.textPrimary)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .width('100%')
+                  Text(entry.kind + ':' + entry.value)
+                    .fontSize(10)
+                    .fontColor(Theme.textMuted)
+                    .width('100%')
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
+                Text('解除')
+                  .fontSize(12)
+                  .fontColor(Theme.accent)
+                  .padding({ left: 10, right: 4, top: 6, bottom: 6 })
+                  .onClick(() => {
+                    this.liftMute(entry);
+                  })
+              }
+              .width('100%')
+              .padding({ left: 14, right: 10, top: 8, bottom: 8 })
+              .borderRadius(14)
+              .backgroundColor(Theme.glass)
+              .border({ width: 1, color: Theme.glassBorder })
+            }, (entry: MuteEntryJson) => entry.kind + ':' + entry.value)
+            Button('全部解除')
+              .fontSize(12)
+              .width('100%')
+              .backgroundColor(Theme.glass)
+              .fontColor(Theme.danger)
+              .onClick(() => {
+                this.liftAllMute();
+              })
+          }
 
           this.sectionTitle('下载')
           this.switchRow('按「画师 - 标题 - id_p页」命名', '关闭时使用 pixiv_{id}_p{页} 命名', this.downloadRenamed, true, async (v: boolean) => {
