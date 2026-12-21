@@ -1,4 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
+import { HiddenRadius } from '../components/HiddenMediaWidgets';
 import { HiddenTheme } from '../components/HiddenMediaWidgets';
 import { HdIcon, HD_ICON_BACK } from '../components/HdIcon';
 import {
@@ -230,7 +231,7 @@ export struct HiddenSourcesPage {
                 .fontColor(this.kind === kind ? Color.White : HiddenTheme.textSecondary)
                 .backgroundColor(this.kind === kind ? HiddenTheme.accentStrong : HiddenTheme.card)
                 .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-                .borderRadius(14)
+                .borderRadius(HiddenRadius.medium)
                 .margin({ right: 8, bottom: 8 })
                 .onClick(() => {
                   this.kind = kind;
@@ -350,7 +351,7 @@ export struct HiddenSourcesPage {
               }
             }
             .padding(12)
-            .borderRadius(16)
+            .borderRadius(HiddenRadius.medium)
             .backgroundColor(HiddenTheme.card)
             .border({ width: 1, color: HiddenTheme.cardBorder })
           }, (source: MediaSourceConfig) => source.id + '_' + source.enabled)

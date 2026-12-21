@@ -1,4 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
+import { HiddenRadius } from '../components/HiddenMediaWidgets';
 import { HiddenTheme } from '../components/HiddenMediaWidgets';
 import { HdIcon, HD_ICON_BACK, HD_ICON_CLOSE, HD_ICON_FAVORITES, HD_ICON_FAVORITES_FILL } from '../components/HdIcon';
 import { HistoryEntry, MediaItem, MediaSourceConfig, mediaItemKey } from '../model/Models';
@@ -132,7 +133,7 @@ export struct HiddenMediaHome {
     }
     .width('100%')
     .padding({ left: 12, right: 8, top: 10, bottom: 10 })
-    .borderRadius(14)
+    .borderRadius(HiddenRadius.medium)
     .backgroundColor(HiddenTheme.card)
     .border({ width: 1, color: HiddenTheme.cardBorder })
     .onClick(() => {
@@ -208,7 +209,7 @@ export struct HiddenMediaHome {
                 })
             }
             .padding(16)
-            .borderRadius(16)
+            .borderRadius(HiddenRadius.medium)
             .backgroundColor(HiddenTheme.card)
             .width('90%')
           } else {
@@ -218,7 +219,7 @@ export struct HiddenMediaHome {
                 .fontColor(this.tab === 0 ? Color.White : HiddenTheme.textSecondary)
                 .backgroundColor(this.tab === 0 ? HiddenTheme.accentStrong : HiddenTheme.card)
                 .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-                .borderRadius(14)
+                .borderRadius(HiddenRadius.capsule)
                 .onClick(() => {
                   this.tab = 0;
                 })
@@ -227,7 +228,7 @@ export struct HiddenMediaHome {
                 .fontColor(this.tab === 1 ? Color.White : HiddenTheme.textSecondary)
                 .backgroundColor(this.tab === 1 ? HiddenTheme.accentStrong : HiddenTheme.card)
                 .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-                .borderRadius(14)
+                .borderRadius(HiddenRadius.capsule)
                 .onClick(() => {
                   this.tab = 1;
                 })
@@ -236,7 +237,7 @@ export struct HiddenMediaHome {
                 .fontColor(this.tab === 2 ? Color.White : HiddenTheme.textSecondary)
                 .backgroundColor(this.tab === 2 ? HiddenTheme.accentStrong : HiddenTheme.card)
                 .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-                .borderRadius(14)
+                .borderRadius(HiddenRadius.capsule)
                 .onClick(() => {
                   this.tab = 2;
                 })

@@ -1,4 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
+import { HiddenRadius } from '../components/HiddenMediaWidgets';
 import { common } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { HiddenTheme } from '../components/HiddenMediaWidgets';
@@ -271,7 +272,7 @@ export struct HiddenPlayerPage {
             }
           }
           .padding(20)
-          .borderRadius(18)
+          .borderRadius(HiddenRadius.large)
           .backgroundColor('#CC000000')
           .width('80%')
         }
@@ -281,7 +282,7 @@ export struct HiddenPlayerPage {
             .fontSize(13)
             .fontColor(HiddenTheme.textPrimary)
             .padding(10)
-            .borderRadius(12)
+            .borderRadius(HiddenRadius.small)
             .backgroundColor('#99000000')
         }
       }
@@ -479,7 +480,7 @@ export struct HiddenPlayerPage {
             }
             .width('100%')
             .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-            .borderRadius(12)
+            .borderRadius(HiddenRadius.small)
             .backgroundColor(mediaItemKey(entry) === this.currentKey ? '#335B8DEF' : HiddenTheme.card)
             .onClick(() => {
               this.switchItem(entry);
