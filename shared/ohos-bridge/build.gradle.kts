@@ -1,5 +1,5 @@
 // HarmonyOS bridge module: compiles the shared Kotlin modules into libkn.so for
-// HarmonyOS (arm64 + x86_64) and exports the facade API to ArkTS through akinterop (@KNExport*).
+// HarmonyOS and exports the facade API to ArkTS through akinterop (@KNExport*).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.kotlinSerialization)
@@ -7,13 +7,13 @@ plugins {
 }
 
 kotlin {
-    listOf(ohosArm64(), ohosX64()).forEach { target ->
-        target.binaries {
+    ohosArm64 {
+        binaries {
             sharedLib {
                 baseName = "kn"
             }
         }
-        target.compilations.forEach {
+        compilations.forEach {
             it.compileTaskProvider.configure {
                 compilerOptions {
                     optIn.addAll(
@@ -38,17 +38,7 @@ kotlin {
                 implementation(libs.kotlinx.serialization.json)
             }
         }
-        // KGP 2.4 compiles each source set as a separate -Xfragment-sources fragment, so the bridge
-        // entry must live in the platform source sets (which see the per-target KSP output) rather
-        // than in the intermediate ohosMain source set.
         val ohosArm64Main by getting {
-            kotlin.srcDir("src/ohosShared/kotlin")
-            dependencies {
-                implementation(libs.kotlinx.coroutines.core)
-            }
-        }
-        val ohosX64Main by getting {
-            kotlin.srcDir("src/ohosShared/kotlin")
             dependencies {
                 implementation(libs.kotlinx.coroutines.core)
             }
