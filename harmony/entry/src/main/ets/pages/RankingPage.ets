@@ -2,6 +2,7 @@ import { AppState } from '../common/AppState';
 import { Radius } from '../common/Radius';
 import { Illust } from '../common/Types';
 import { Route } from '../common/Router';
+import { heroIdFor } from '../common/Hero';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
@@ -165,8 +166,9 @@ export struct RankingPage {
               IllustGrid({
                 items: this.items,
                 columns: gridColumns(AppState.get().columns),
+                heroTab: 'ranking',
                 onTap: (illust: Illust) => {
-                  this.onOpen(new Route('detail', illust));
+                  this.onOpen(new Route('detail', illust, undefined, undefined, undefined, heroIdFor('ranking', illust.id)));
                 },
               })
               Button(this.loading ? '加载中…' : '加载下一页（第 ' + (this.page + 1) + ' 页）')

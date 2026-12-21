@@ -3,6 +3,7 @@ import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { Illust, Novel, PixivUser } from '../common/Types';
 import { Route } from '../common/Router';
+import { heroIdFor } from '../common/Hero';
 import { NavManager } from '../common/NavManager';
 import { PixivService } from '../services/PixivService';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
@@ -775,8 +776,9 @@ export struct SearchPage {
           IllustGrid({
             items: this.items,
             columns: gridColumns(AppState.get().columns),
+            heroTab: 'search',
             onTap: (illust: Illust) => {
-              this.onOpen(new Route('detail', illust));
+              this.onOpen(new Route('detail', illust, undefined, undefined, undefined, heroIdFor('search', illust.id)));
             },
           })
           if (!this.endReached) {

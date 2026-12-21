@@ -5,6 +5,7 @@ import { emptyIllust } from '../common/Defaults';
 import { NavManager } from '../common/NavManager';
 import { Illust } from '../common/Types';
 import { Route, ROUTE_ACTOR, ROUTE_VIEWER } from '../common/Router';
+import { HeroAnchor } from '../common/Hero';
 import { PixivService, BookmarkTagState } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { DownloadManager } from '../services/DownloadManager';
@@ -18,11 +19,15 @@ import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 @Component
 export struct DetailPage {
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
+  @StorageProp('heroExitDim') @Watch('onHeroExitDim') heroExitDim: number = 1;
   seed: Illust = emptyIllust();
+  heroId: string = '';
   onOpen: (route: Route) => void = () => {
   };
   onBack: () => void = () => {
   };
+  @State heroDim: number = 1;
+  @State heroScale: number = 1;
   @State illust: Illust = emptyIllust();
   @State related: Illust[] = [];
   @State loading: boolean = true;
@@ -50,6 +55,11 @@ export struct DetailPage {
   aboutToAppear(): void {
     this.illust = this.seed;
     this.favorite = AppState.get().isFavorite(this.seed.id);
+    // 源封面已被回收时，进入改用淡入 + 轻微放大兜底。
+    if (this.heroId.length > 0 && !HeroAnchor.isAlive(this.heroId)) {
+      this.heroDim = 0;
+      this.heroScale = 0.92;
+    }
     this.loadCover(this.seed);
     this.load();
     AppState.get().addHistory(this.seed);
@@ -57,6 +67,15 @@ export struct DetailPage {
 
   aboutToDisappear(): void {
     NavManager.unregisterOverlayIf('bookmark-editor', this.overlayCloser);
+  }
+
+  onHeroExitDim(): void {
+    this.heroDim = this.heroExitDim;
+    this.heroScale = 0.92 + 0.08 * this.heroExitDim;
+  }
+
+  private geoId(): string {
+    return this.heroId.length > 0 ? this.heroId : 'detail_solo_' + this.illust.id;
   }
 
   private async load(): Promise<void> {
@@ -489,8 +508,7 @@ export struct DetailPage {
       Column() {
       Scroll() {
         Column({ space: 12 }) {
-          Stack({ alignContent: Alignment.BottomEnd }) {
-            if (this.cover !== undefined) {
+          Stack({ alignContent: Alignment.BottomEnd }) {            if (this.cover !== undefined) {
               Image(this.cover)
                 .width('100%')
                 .constraintSize({ maxHeight: 520 })
@@ -530,6 +548,19 @@ export struct DetailPage {
             }
           }
           .width('100%')
+          .borderRadius(Radius.medium)
+          .clip(true)
+          .geometryTransition(this.geoId(), { follow: true })
+          .opacity(this.heroDim)
+          .scale({ x: this.heroScale, y: this.heroScale })
+          .onAppear(() => {
+            if (this.heroDim < 1) {
+              this.getUIContext().animateTo({ duration: 260, curve: Curve.EaseOut }, () => {
+                this.heroDim = 1;
+                this.heroScale = 1;
+              });
+            }
+          })
 
           Text(this.illust.title.length > 0 ? this.illust.title : '未命名作品')
             .fontSize(19)

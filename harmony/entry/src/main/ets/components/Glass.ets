@@ -3,6 +3,7 @@ import { Radius } from '../common/Radius';
 import { ImageLoader } from '../common/ImageLoader';
 import { Illust } from '../common/Types';
 import { Icon, ICON_FAVORITES, ICON_PLAY } from './Icon';
+import { HeroAnchor, heroIdFor } from '../common/Hero';
 
 /**
  * HarmonyOS NEXT style design tokens (pure OHOS dark palette; paired light palette for the theme
@@ -191,11 +192,22 @@ export struct IllustCard {
   };
   /** 行内统一封面比例（0 表示按作品自身比例）。 */
   coverRatioOverride: number = 0;
+  /** 共享元素锚点 ID（由网格按 tab 前缀生成）；空串表示不参与转场。 */
+  heroId: string = '';
   @StorageProp('windowHeightVp') windowHeightVp: number = 800;
   @State pixelMap: image.PixelMap | undefined = undefined;
 
   aboutToAppear(): void {
     this.loadCover();
+    HeroAnchor.enter(this.heroId);
+  }
+
+  aboutToDisappear(): void {
+    HeroAnchor.leave(this.heroId);
+  }
+
+  private geoId(): string {
+    return this.heroId.length > 0 ? this.heroId : 'card_solo_' + this.illust.id;
   }
 
   private loadCover(): void {
@@ -295,6 +307,7 @@ export struct IllustCard {
       .constraintSize({ maxHeight: this.windowHeightVp * 0.5 })
       .borderRadius(Radius.medium)
       .clip(true)
+      .geometryTransition(this.geoId())
 
       Column({ space: 2 }) {
         Text(this.illust.title)
@@ -373,6 +386,8 @@ export function dockContentInset(bottomIndicatorHeight: number): number {
 export struct IllustGrid {
   items: Illust[] = [];
   columns: number = 2;
+  /** 来源板块标识（recommend/ranking/favorites/search），用于生成带前缀的共享元素 ID。 */
+  heroTab: string = '';
   onTap: (illust: Illust) => void = () => {
   };
   onLongPress: (illust: Illust) => void = () => {
@@ -422,6 +437,7 @@ export struct IllustGrid {
               IllustCard({
                 illust: item,
                 coverRatioOverride: this.rowRatio(row),
+                heroId: this.heroTab.length > 0 ? heroIdFor(this.heroTab, item.id) : '',
                 onTap: this.onTap,
                 onLongPress: this.onLongPress,
               })

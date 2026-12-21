@@ -2,6 +2,7 @@ import { AppState } from '../common/AppState';
 import { Radius } from '../common/Radius';
 import { Illust } from '../common/Types';
 import { Route, ROUTE_LOGIN } from '../common/Router';
+import { heroIdFor } from '../common/Hero';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
@@ -158,8 +159,9 @@ export struct RecommendPage {
               IllustGrid({
                 items: this.items,
                 columns: gridColumns(AppState.get().columns),
+                heroTab: 'recommend',
                 onTap: (illust: Illust) => {
-                  this.onOpen(new Route('detail', illust));
+                  this.onOpen(new Route('detail', illust, undefined, undefined, undefined, heroIdFor('recommend', illust.id)));
                 },
               })
               if (this.nextUrl.length > 0) {

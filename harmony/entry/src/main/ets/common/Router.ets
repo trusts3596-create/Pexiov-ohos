@@ -7,13 +7,15 @@ export class Route {
   novel: Novel | undefined;
   userId: number;
   text: string;
+  heroId: string;
 
-  constructor(name: string, illust?: Illust, novel?: Novel, userId?: number, text?: string) {
+  constructor(name: string, illust?: Illust, novel?: Novel, userId?: number, text?: string, heroId?: string) {
     this.name = name;
     this.illust = illust;
     this.novel = novel;
     this.userId = userId === undefined ? 0 : userId;
     this.text = text === undefined ? '' : text;
+    this.heroId = heroId === undefined ? '' : heroId;
   }
 }
 

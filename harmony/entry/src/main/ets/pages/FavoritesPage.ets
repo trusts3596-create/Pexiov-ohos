@@ -1,6 +1,7 @@
 import { AppState } from '../common/AppState';
 import { Illust } from '../common/Types';
 import { Route } from '../common/Router';
+import { heroIdFor } from '../common/Hero';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
@@ -116,8 +117,9 @@ export struct FavoritesPage {
               IllustGrid({
                 items: this.favorites,
                 columns: gridColumns(AppState.get().columns),
+                heroTab: 'favorites',
                 onTap: (illust: Illust) => {
-                  this.onOpen(new Route('detail', illust));
+                  this.onOpen(new Route('detail', illust, undefined, undefined, undefined, heroIdFor('favorites', illust.id)));
                 },
                 onLongPress: (illust: Illust) => {
                   this.confirmRemove(illust);

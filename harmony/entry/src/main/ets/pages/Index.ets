@@ -16,6 +16,7 @@ import {
   ROUTE_SETTINGS,
   ROUTE_VIEWER,
 } from '../common/Router';
+import { HeroAnchor } from '../common/Hero';
 import { DownloadManager } from '../services/DownloadManager';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
@@ -545,6 +546,26 @@ struct Index {
     .hideTitleBar(false)
     .title(this.titleFor(name))
     .backgroundColor(Theme.bgPrimary)
+    .customTransition((operation: NavigationOperation, isEnter: boolean): Array<NavDestinationTransition> | undefined => {
+      const r = this.routeOf(param);
+      if (r.name !== ROUTE_DETAIL || r.heroId.length === 0) {
+        return undefined;
+      }
+      if (isEnter) {
+        // 一镜到底：禁用侧滑进入动画，几何与圆角插值交给两端 geometryTransition。
+        AppStorage.setOrCreate('heroExitDim', 1);
+        return [{ duration: 320, curve: Curve.EaseOut, event: () => {
+        } }];
+      }
+      if (HeroAnchor.isAlive(r.heroId)) {
+        return [{ duration: 300, curve: Curve.EaseInOut, event: () => {
+        } }];
+      }
+      // 源卡片已被回收/不在视口：退场降级为淡出 + 轻微缩放收起，不空飞。
+      return [{ duration: 240, curve: Curve.EaseOut, event: () => {
+        AppStorage.setOrCreate('heroExitDim', 0);
+      } }];
+    })
     .onBackPressed(() => {
       if (NavManager.closeTopOverlay()) {
         return true;
@@ -575,6 +596,7 @@ struct Index {
     if (route.name === ROUTE_DETAIL) {
       DetailPage({
         seed: route.illust,
+        heroId: route.heroId,
         onOpen: (r: Route) => {
           this.open(r);
         },
