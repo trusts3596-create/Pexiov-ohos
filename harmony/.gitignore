@@ -23,3 +23,8 @@ entry/src/main/cpp/types/libentry/ffi_export.d.ts
 *.p7b
 *.jks
 *.keystore
+/.sign/
+
+# DevEco IDE local artifacts
+/.clang-tidy
+/.clangd
