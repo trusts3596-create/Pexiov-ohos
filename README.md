@@ -82,6 +82,12 @@ hdc install -r entry/build/default/outputs/default/entry-default-signed.hap
 ```
 签名配置 `harmony/.sign/sign-config.json5` 为本机生成且 gitignored，不在仓库内。
 
+## 已知问题（用户反馈）
+
+1. 动画衔接、稳定性不高，但不影响使用（这个不一定优化，作者自嘲：太难了/(ㄒoㄒ)/~~）。
+2. 进入「看图」的二级页面，概率打不开或需要多次点击才能打开图片。
+3. 处于横屏状态时，切换到竖屏会导致「推荐」页面刷新。
+
 ## 已知限制（如实说明）
 
 - 仅产出 **arm64-v8a Debug 签名** HAP；DevEco 模拟器均为 x86_64，当前工具链（akinterop 1.2.0）不含 `ohos_x64` 变体，无法装入模拟器（安装报 9568347）。解锁配方（Kotlin 2.4.21-0.2.0-05 + akinterop 1.3.0-12）曾验证编出双架构 libkn 但已回滚，见提交 `6fa7be6`／`docs/x64-unlock-handover.md`。
