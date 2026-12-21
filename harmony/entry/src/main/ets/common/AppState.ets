@@ -1,8 +1,10 @@
 import { common } from '@kit.AbilityKit';
+import { ConfigurationConstant } from '@kit.AbilityKit';
 import { core, parseContentSettings, parseIllusts, parseJson } from './Bridge';
 import { Prefs } from './Prefs';
 import { ContentSettings, Illust, MuteEntryJson } from './Types';
 import { AuthService } from '../services/AuthService';
+import { Theme } from '../components/Glass';
 
 const KEY_R18: string = 'content.r18';
 const KEY_R18G: string = 'content.r18g';
@@ -69,12 +71,14 @@ export class AppState {
   minViews: number = 0;
 
   private initialized: boolean = false;
+  private appContext: common.Context | undefined = undefined;
 
   async init(context: common.Context): Promise<void> {
     if (this.initialized) {
       return;
     }
     this.initialized = true;
+    this.appContext = context;
     await Prefs.init(context);
     await AuthService.init();
     this.r18 = await Prefs.getBool(KEY_R18, false);
@@ -151,6 +155,55 @@ export class AppState {
     this.theme = theme;
     await Prefs.putInt(KEY_COLUMNS, this.columns);
     await Prefs.putString(KEY_THEME, this.theme);
+  }
+
+  // ---------- theme (dark / light / follow system) ----------
+
+  private resolveIsDark(): boolean {
+    if (this.theme === 'light') {
+      return false;
+    }
+    if (this.theme === 'dark') {
+      return true;
+    }
+    try {
+      if (this.appContext !== undefined) {
+        const abilityContext = this.appContext as common.UIAbilityContext;
+        return abilityContext.config.colorMode !== ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
+      }
+    } catch (e) {
+    }
+    return true;
+  }
+
+  /** Apply the current theme to the Theme tokens and bump the shell's remount tick. */
+  applyTheme(): void {
+    Theme.setLight(!this.resolveIsDark());
+    const current = AppStorage.get<number>('themeTick');
+    AppStorage.setOrCreate('themeTick', (current === undefined ? 0 : current) + 1);
+  }
+
+  async setTheme(mode: string): Promise<void> {
+    this.theme = mode === 'light' || mode === 'system' ? mode : 'dark';
+    await Prefs.putString(KEY_THEME, this.theme);
+    this.applyTheme();
+  }
+
+  themeLabel(): string {
+    if (this.theme === 'light') {
+      return '浅色';
+    }
+    if (this.theme === 'system') {
+      return '跟随系统';
+    }
+    return '深色';
+  }
+
+  /** Called when the system configuration changes (e.g. system dark mode toggled). */
+  refreshSystemTheme(): void {
+    if (this.theme === 'system') {
+      this.applyTheme();
+    }
   }
 
   async updateDownloadSettings(renamed: boolean, byType: boolean): Promise<void> {

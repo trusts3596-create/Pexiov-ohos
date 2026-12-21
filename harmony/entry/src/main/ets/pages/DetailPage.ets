@@ -2,6 +2,7 @@ import { promptAction } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { AppState } from '../common/AppState';
 import { emptyIllust } from '../common/Defaults';
+import { NavManager } from '../common/NavManager';
 import { Illust } from '../common/Types';
 import { Route, ROUTE_ACTOR, ROUTE_VIEWER } from '../common/Router';
 import { PixivService, BookmarkTagState } from '../services/PixivService';
@@ -39,6 +40,9 @@ export struct DetailPage {
   @State beDraft: string = '';
   @State beSaving: boolean = false;
   @State beConfirmDelete: boolean = false;
+  private overlayCloser: () => void = () => {
+    this.beOpen = false;
+  };
 
   aboutToAppear(): void {
     this.illust = this.seed;
@@ -46,6 +50,10 @@ export struct DetailPage {
     this.loadCover(this.seed);
     this.load();
     AppState.get().addHistory(this.seed);
+  }
+
+  aboutToDisappear(): void {
+    NavManager.unregisterOverlayIf('bookmark-editor', this.overlayCloser);
   }
 
   private async load(): Promise<void> {
@@ -139,12 +147,18 @@ export struct DetailPage {
 
   // ---------- pixiv 收藏设置（标签 / 可见性 / 删除） ----------
 
+  private closeBookmarkEditor(): void {
+    NavManager.unregisterOverlay('bookmark-editor');
+    this.beOpen = false;
+  }
+
   private async openBookmarkEditor(): Promise<void> {
     if (!AuthService.loggedIn) {
       promptAction.showToast({ message: '请先登录 pixiv 账号' });
       return;
     }
     this.beOpen = true;
+    NavManager.registerOverlay('bookmark-editor', this.overlayCloser);
     this.beLoading = true;
     this.beError = '';
     this.beConfirmDelete = false;
@@ -228,7 +242,7 @@ export struct DetailPage {
       promptAction.showToast({ message: '保存失败：' + result.message });
       return;
     }
-    this.beOpen = false;
+    this.closeBookmarkEditor();
     promptAction.showToast({ message: this.beVisibility === 'public' ? '已保存为公开收藏' : '已保存为私密收藏' });
   }
 
@@ -243,7 +257,7 @@ export struct DetailPage {
       promptAction.showToast({ message: '删除失败：' + result.message });
       return;
     }
-    this.beOpen = false;
+    this.closeBookmarkEditor();
     promptAction.showToast({ message: '已从 pixiv 删除收藏' });
   }
 
@@ -270,10 +284,10 @@ export struct DetailPage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor('#99000000')
+        .backgroundColor(Theme.scrim)
         .onClick(() => {
           if (!this.beSaving) {
-            this.beOpen = false;
+            this.closeBookmarkEditor();
           }
         })
       Scroll() {
@@ -445,14 +459,14 @@ export struct DetailPage {
               .fontColor(Theme.textSecondary)
               .enabled(!this.beSaving)
               .onClick(() => {
-                this.beOpen = false;
+                this.closeBookmarkEditor();
               })
           }
         }
         .padding(16)
         .width('100%')
         .borderRadius(20)
-        .backgroundColor('#F5161B26')
+        .backgroundColor(Theme.panel)
         .border({ width: 1, color: Theme.glassBorder })
       }
       .width('88%')

@@ -15,6 +15,9 @@ import { HiddenPlayerPage } from './HiddenPlayerPage';
 export struct HiddenMediaHome {
   onBack: () => void = () => {
   };
+  /** Lets the host shell route system back to the internal sub-page first (player/sources -> home). */
+  onBackHandler: (handler: () => boolean) => void = () => {
+  };
   private store: HiddenMediaStore = HiddenMediaStore.get();
   @State mode: string = 'home'; // home | sources | player
   @State tab: number = 0; // 0 媒体库 1 收藏 2 历史
@@ -38,6 +41,14 @@ export struct HiddenMediaHome {
   aboutToAppear(): void {
     registerBuiltinMediaSources();
     this.reload();
+    this.onBackHandler(() => {
+      if (this.mode !== 'home') {
+        this.mode = 'home';
+        this.reload();
+        return true;
+      }
+      return false;
+    });
   }
 
   private reload(): void {

@@ -1,6 +1,18 @@
 import { common } from '@kit.AbilityKit';
+import { KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { AppState } from '../common/AppState';
-import { Route, ROUTE_ACTOR, ROUTE_DETAIL, ROUTE_DOWNLOADS, ROUTE_HIDDEN, ROUTE_LOGIN, ROUTE_NOVEL_READER, ROUTE_SETTINGS, ROUTE_VIEWER } from '../common/Router';
+import { NavManager, routeIdentity } from '../common/NavManager';
+import {
+  Route,
+  ROUTE_ACTOR,
+  ROUTE_DETAIL,
+  ROUTE_DOWNLOADS,
+  ROUTE_HIDDEN,
+  ROUTE_LOGIN,
+  ROUTE_NOVEL_READER,
+  ROUTE_SETTINGS,
+  ROUTE_VIEWER,
+} from '../common/Router';
 import { DownloadManager } from '../services/DownloadManager';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
@@ -32,23 +44,45 @@ const TABS: TabItem[] = [
   { id: 4, icon: '◉', label: '我的' },
 ];
 
+const TAB_SEARCH: number = 2;
+
 /**
  * Pexiov HarmonyOS root page (ArkUI).
- * Bottom navigation with five tabs; sub pages are pushed on a lightweight in-app route stack.
+ *
+ * Navigation model:
+ * - Five dock tabs are kept mounted (lazy on first visit) in a visibility stack so list scroll
+ *   positions and results survive page pushes and tab switches.
+ * - Pushed routes (detail / viewer / actor / novel / settings / login / downloads / hidden) are
+ *   also kept mounted in a ForEach stack; only the top route is visible.
+ * - System back (gesture / key) is handled in onBackPress with the priority:
+ *   overlay -> keyboard -> top page interceptor (search editing/results, hidden sub-pages) ->
+ *   route stack pop -> tab history -> return false so the system moves the task to background.
  */
 @Entry
 @Component
 struct Index {
+  @StorageProp('themeTick') themeTick: number = 0;
   @State ready: boolean = false;
   @State initError: string = '';
   @State tab: number = 0;
   @State routes: Route[] = [];
+  @State visitedTabs: number[] = [0];
+  @State visibleTick: number = 0;
+  private tabHistory: number[] = [];
+  private hiddenBackHandler: (() => boolean) | undefined = undefined;
   private context: common.UIAbilityContext | undefined = undefined;
+  private mainWindow: window.Window | undefined = undefined;
 
   async aboutToAppear(): Promise<void> {
     try {
       this.context = getContext(this) as common.UIAbilityContext;
+      try {
+        this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+      } catch (e) {
+      }
+      this.setupKeyboardObserver();
       await AppState.get().init(this.context);
+      AppState.get().applyTheme();
       await DownloadManager.init(this.context);
       await HiddenMediaStore.get().init(this.context);
       await AuthService.init();
@@ -61,16 +95,135 @@ struct Index {
     }
   }
 
+  aboutToDisappear(): void {
+    if (this.mainWindow !== undefined) {
+      try {
+        this.mainWindow.off('avoidAreaChange');
+      } catch (e) {
+      }
+      this.mainWindow = undefined;
+    }
+  }
+
+  private setupKeyboardObserver(): void {
+    if (this.context === undefined) {
+      return;
+    }
+    try {
+      window.getLastWindow(this.context).then((win: window.Window) => {
+        this.mainWindow = win;
+        try {
+          const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_KEYBOARD);
+          NavManager.setKeyboardVisible(area.bottomRect.height > 0);
+        } catch (e) {
+        }
+        try {
+          win.on('avoidAreaChange', (options: window.AvoidAreaOptions) => {
+            if (options.type === window.AvoidAreaType.TYPE_KEYBOARD) {
+              NavManager.setKeyboardVisible(options.area.bottomRect.height > 0);
+            }
+          });
+        } catch (e) {
+        }
+      }).catch((err: Error) => {
+      });
+    } catch (e) {
+    }
+  }
+
+  private switchTab(id: number): void {
+    if (id === this.tab) {
+      return;
+    }
+    const hist = this.tabHistory.filter((t: number) => t !== id);
+    hist.push(this.tab);
+    this.tabHistory = hist.slice(-8);
+    if (this.visitedTabs.indexOf(id) < 0) {
+      this.visitedTabs = this.visitedTabs.concat([id]);
+    }
+    this.tab = id;
+    this.visibleTick++;
+  }
+
   private open(route: Route): void {
-    const next: Route[] = this.routes.slice();
-    next.push(route);
-    this.routes = next;
+    if (this.routes.length > 0) {
+      const top = this.routes[this.routes.length - 1];
+      if (routeIdentity(top) === routeIdentity(route)) {
+        return;
+      }
+    }
+    this.routes = this.routes.concat([route]);
+  }
+
+  private popRoute(): boolean {
+    if (this.routes.length === 0) {
+      return false;
+    }
+    this.routes = this.routes.slice(0, this.routes.length - 1);
+    if (this.routes.length === 0) {
+      this.visibleTick++;
+    }
+    return true;
   }
 
   private back(): void {
-    if (this.routes.length > 0) {
-      this.routes = this.routes.slice(0, this.routes.length - 1);
+    this.popRoute();
+  }
+
+  /** System back (gesture / button) handler for the only entry page. */
+  onBackPress(): boolean {
+    if (!this.ready) {
+      return true;
     }
+    // 1. Top-most overlay / popup / sheet.
+    if (NavManager.closeTopOverlay()) {
+      return true;
+    }
+    // 2. Soft keyboard visible: dismiss it first (and drop search edit state if on the search tab).
+    if (NavManager.isKeyboardVisible()) {
+      NavManager.hideKeyboard();
+      if (this.routes.length === 0 && this.tab === TAB_SEARCH) {
+        NavManager.runInterceptor('tab:search');
+      }
+      return true;
+    }
+    // 3. Pushed secondary pages: internal back handler (hidden media sub-pages), route interceptor, then pop.
+    if (this.routes.length > 0) {
+      const top = this.routes[this.routes.length - 1];
+      if (top.name === ROUTE_HIDDEN && this.hiddenBackHandler !== undefined) {
+        let handled = false;
+        try {
+          handled = this.hiddenBackHandler();
+        } catch (e) {
+        }
+        if (handled) {
+          return true;
+        }
+      }
+      if (NavManager.runInterceptor('route:' + routeIdentity(top))) {
+        return true;
+      }
+      this.popRoute();
+      return true;
+    }
+    // 4. Search editing -> exit edit; search results sub-page -> search main.
+    if (this.tab === TAB_SEARCH && NavManager.runInterceptor('tab:search')) {
+      return true;
+    }
+    // 5. Primary tabs: walk the actual tab visit history.
+    if (this.tabHistory.length > 0) {
+      const prev = this.tabHistory[this.tabHistory.length - 1];
+      this.tabHistory = this.tabHistory.slice(0, this.tabHistory.length - 1);
+      this.tab = prev;
+      this.visibleTick++;
+      return true;
+    }
+    // 6. Root page: let the system handle it (moves the task to background).
+    return false;
+  }
+
+  private activeTickFor(tabId: number): number {
+    return this.tab === tabId && this.routes.length === 0 ? this.visibleTick : 0;
   }
 
   @Builder
@@ -135,6 +288,9 @@ struct Index {
         onBack: () => {
           this.back();
         },
+        onBackHandler: (handler: () => boolean) => {
+          this.hiddenBackHandler = handler;
+        },
       })
     } else {
       Column({ space: 10 }) {
@@ -150,102 +306,150 @@ struct Index {
 
   @Builder
   tabContent() {
-    if (this.tab === 0) {
-      RecommendPage({
-        onOpen: (r: Route) => {
-          this.open(r);
-        },
-      })
-    } else if (this.tab === 1) {
-      RankingPage({
-        onOpen: (r: Route) => {
-          this.open(r);
-        },
-      })
-    } else if (this.tab === 2) {
-      SearchPage({
-        onOpen: (r: Route) => {
-          this.open(r);
-        },
-      })
-    } else if (this.tab === 3) {
-      FavoritesPage({
-        onOpen: (r: Route) => {
-          this.open(r);
-        },
-      })
-    } else {
-      ProfilePage({
-        onOpen: (r: Route) => {
-          this.open(r);
-        },
-      })
+    Stack() {
+      if (this.visitedTabs.indexOf(0) >= 0) {
+        Column() {
+          RecommendPage({
+            onOpen: (r: Route) => {
+              this.open(r);
+            },
+            activeTick: this.activeTickFor(0),
+          })
+        }
+        .width('100%')
+        .height('100%')
+        .visibility(this.tab === 0 ? Visibility.Visible : Visibility.Hidden)
+      }
+      if (this.visitedTabs.indexOf(1) >= 0) {
+        Column() {
+          RankingPage({
+            onOpen: (r: Route) => {
+              this.open(r);
+            },
+          })
+        }
+        .width('100%')
+        .height('100%')
+        .visibility(this.tab === 1 ? Visibility.Visible : Visibility.Hidden)
+      }
+      if (this.visitedTabs.indexOf(2) >= 0) {
+        Column() {
+          SearchPage({
+            onOpen: (r: Route) => {
+              this.open(r);
+            },
+          })
+        }
+        .width('100%')
+        .height('100%')
+        .visibility(this.tab === 2 ? Visibility.Visible : Visibility.Hidden)
+      }
+      if (this.visitedTabs.indexOf(3) >= 0) {
+        Column() {
+          FavoritesPage({
+            onOpen: (r: Route) => {
+              this.open(r);
+            },
+            activeTick: this.activeTickFor(3),
+          })
+        }
+        .width('100%')
+        .height('100%')
+        .visibility(this.tab === 3 ? Visibility.Visible : Visibility.Hidden)
+      }
+      if (this.visitedTabs.indexOf(4) >= 0) {
+        Column() {
+          ProfilePage({
+            onOpen: (r: Route) => {
+              this.open(r);
+            },
+            activeTick: this.activeTickFor(4),
+          })
+        }
+        .width('100%')
+        .height('100%')
+        .visibility(this.tab === 4 ? Visibility.Visible : Visibility.Hidden)
+      }
     }
+    .width('100%')
+    .height('100%')
   }
 
   build() {
     Stack() {
-      GlassBackground()
-      Column() {
-        if (!this.ready) {
-          Column({ space: 12 }) {
-            LoadingProgress().width(34).height(34).color(Theme.accent)
-            Text('正在初始化 Pexiov…').fontSize(13).fontColor(Theme.textSecondary)
-          }
-          .layoutWeight(1)
-          .width('100%')
-          .justifyContent(FlexAlign.Center)
-        } else if (this.routes.length > 0) {
-          Column() {
-            this.routeView(this.routes[this.routes.length - 1])
-          }
-          .layoutWeight(1)
-          .width('100%')
-        } else {
-          Column() {
-            if (this.initError.length > 0) {
-              Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
+      ForEach([this.themeTick], (tick: number) => {
+        Stack() {
+          GlassBackground()
+          if (!this.ready) {
+            Column({ space: 12 }) {
+              LoadingProgress().width(34).height(34).color(Theme.accent)
+              Text('正在初始化 Pexiov…').fontSize(13).fontColor(Theme.textSecondary)
             }
-            Column() {
-              this.tabContent()
-            }
-            .layoutWeight(1)
             .width('100%')
-
-            // Liquid glass bottom navigation
-            Row() {
-              ForEach(TABS, (item: TabItem) => {
-                Column({ space: 2 }) {
-                  Text(item.icon)
-                    .fontSize(18)
-                    .fontColor(this.tab === item.id ? Theme.accent : Theme.textMuted)
-                  Text(item.label)
-                    .fontSize(10)
-                    .fontColor(this.tab === item.id ? Theme.accent : Theme.textMuted)
+            .height('100%')
+            .justifyContent(FlexAlign.Center)
+          } else {
+            Stack() {
+              // Base shell: kept mounted so tab pages keep their list state and scroll position.
+              Column() {
+                if (this.initError.length > 0) {
+                  Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
+                }
+                Column() {
+                  this.tabContent()
                 }
                 .layoutWeight(1)
-                .padding({ top: 8, bottom: 6 })
-                .borderRadius(16)
-                .backgroundColor(this.tab === item.id ? '#225B8DEF' : Color.Transparent)
-                .onClick(() => {
-                  this.tab = item.id;
-                })
-              }, (item: TabItem) => '' + item.id)
+                .width('100%')
+
+                // Liquid glass bottom dock
+                Row() {
+                  ForEach(TABS, (item: TabItem) => {
+                    Column({ space: 2 }) {
+                      Text(item.icon)
+                        .fontSize(18)
+                        .fontColor(this.tab === item.id ? Theme.accent : Theme.textMuted)
+                      Text(item.label)
+                        .fontSize(10)
+                        .fontColor(this.tab === item.id ? Theme.accent : Theme.textMuted)
+                    }
+                    .layoutWeight(1)
+                    .padding({ top: 8, bottom: 6 })
+                    .borderRadius(16)
+                    .backgroundColor(this.tab === item.id ? Theme.dockActive : Color.Transparent)
+                    .onClick(() => {
+                      this.switchTab(item.id);
+                    })
+                  }, (item: TabItem) => '' + item.id)
+                }
+                .width('94%')
+                .margin({ bottom: 8, top: 4 })
+                .padding({ left: 6, right: 6 })
+                .borderRadius(24)
+                .backgroundColor(Theme.dock)
+                .border({ width: 1, color: Theme.glassBorder })
+                .backdropBlur(18)
+              }
+              .width('100%')
+              .height('100%')
+              .visibility(this.routes.length === 0 ? Visibility.Visible : Visibility.Hidden)
+
+              // Pushed pages: all kept mounted, only the top-most one is visible.
+              ForEach(this.routes, (route: Route, index: number) => {
+                Column() {
+                  this.routeView(route)
+                }
+                .width('100%')
+                .height('100%')
+                .visibility(index === this.routes.length - 1 ? Visibility.Visible : Visibility.Hidden)
+              }, (route: Route, index: number) => index + '_' + routeIdentity(route))
             }
-            .width('94%')
-            .margin({ bottom: 8, top: 4 })
-            .padding({ left: 6, right: 6 })
-            .borderRadius(24)
-            .backgroundColor('#22FFFFFF')
-            .border({ width: 1, color: Theme.glassBorder })
-            .backdropBlur(18)
+            .width('100%')
+            .height('100%')
           }
-          .layoutWeight(1)
-          .width('100%')
         }
-      }
-      .width('100%')
-      .height('100%')
+        .width('100%')
+        .height('100%')
+      }, (tick: number) => 'theme_' + tick)
     }
     .width('100%')
     .height('100%')

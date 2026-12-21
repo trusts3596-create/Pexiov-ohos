@@ -223,6 +223,6 @@ export struct NovelReaderPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#10141D')
+    .backgroundColor(Theme.readerBg)
   }
 }

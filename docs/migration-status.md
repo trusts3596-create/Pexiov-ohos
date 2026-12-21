@@ -24,14 +24,14 @@
 | 排行榜（网页排行，多档位分页） | ✅ | `RankingPage.ets`；日/周/月/新人/原创/男性向/女性向；R-18 档位需登录 + 设置开启；**已上机验证**（日排行内容/封面/收藏数正常）。修复：空白日期参数导致 404；网页 UA 改为上游桌面 Chrome UA（否则 ranking.php 返回 HTML）；`bookmark_count` 缺失时回退 `rating_count` |
 | R-18 排行（app-api） | ✅ 编译通过 | `rankingR18Request` + `parseAppRanking` |
 | 推荐标签墙（trending-tags + 封面补齐 + 缓存） | ✅ 已实现，待上机 | 搜索页空闲态标签墙（`TagWallService.ets` + `PixivService.tagCover/trendingTags`）：登录后 trending-tags 与上游 `TagSeeds` 合并取 18 个，先显示 8 个「显示更多」铺满；封面=标签搜索首作缩略图（并发 4、10 分钟内存缓存、空封面不缓存并 3.5s 后低并发补一轮）；点击标签自动追加 `#标签` 搜索 |
-| 搜索入口 / 作品搜索（排序、`#标签`、日期参数、游标/页码翻页） | ✅ | `SearchPage.ets`；排序 0/1/2；`#`/`＃` 标签解析；搜索历史；**已上机验证**（登录态热门搜索 popular-preview 结果/封面/收藏数正常） |
+| 搜索入口 / 作品搜索（排序、`#标签`、日期参数、游标/页码翻页） | ✅ | `SearchPage.ets` 使用 HarmonyOS 原生 `Search` 组件（圆角玻璃、内置清除/搜索按钮、编辑态「取消」、实时建议、过渡动画、`KeyboardAvoidMode.RESIZE`、`tab:search` 返回拦截）；排序 0/1/2；`#`/`＃` 标签解析；搜索历史；**已上机验证**（编辑/建议/清空/取消/提交/深浅主题） |
 | 搜索画师 | ✅ | `PixivService.searchUsers` + `UserRow` → 画师主页；已补 app-api `Authorization` 头（上游要求登录，未登录返回提示）；**待复核** |
 | 搜索小说（列表 + 翻页） | ✅ | `PixivService.novelSearch` → `NovelReaderPage` |
 | 搜索筛选（收藏门槛、浏览量、标签过滤、自动翻页预算） | ✅ 已实现，部分上机 | `SearchPage.ets` 筛选面板（收藏门槛 8 档 / 浏览量门槛 4 档 persisting to `search.minBookmarks`/`search.minViews`）+ `PixivService.searchFiltered`（混合关键词+标签逐条过滤、最多 10 页预算、游标/页码策略同上游 `searchFiltered`）；上机验证面板显示与门槛选择，筛选结果列表待复核 |
 | 在线标签联想 / 热门标签 | ⬜ | 未实现 |
 | 收藏入口（本地星标 + 账号公开收藏同步） | ✅ | `FavoritesPage.ets`；本地星标独立；登录后可拉取公开收藏合并 |
-| 底部导航 + 页面切换 | ✅ | `Index.ets`（自定义玻璃底栏 + 5 Tab；未做 Compose 式滑动动画） |
-| 页面切换动画 | ⬜ | 未实现，当前为条件渲染直接切换 |
+| 底部导航 + 页面切换 | ✅ 已上机验证（第五轮重写） | `Index.ets` 自定玻璃 Dock + 5 Tab 懒加载保活（`Visibility` 切换，列表滚动/状态保留）+ Tab 访问历史；`NavManager` 统一返回优先级；详见 `docs/navigation-and-search-rework.md` |
+| 页面切换动画 | 🟡 | 搜索页内（空闲/建议/结果/取消）有 `TransitionEffect` 淡入+位移过渡；Dock 切 Tab 与路由切换仍为瞬时可见性切换，无页面级转场动画 |
 | 动态（关注画师新作） | 🟡 | 请求构造/解析 `followingRequest`/`parseFollowingUsers` 已移植；无 ArkTS 页面 |
 | 珍藏册（collections） | ⬜ | 未移植 `CollectionApi.kt` |
 | pixivision 特辑 | 🟡 | 模型 `PixivisionItem` 未移植；未实现 |
@@ -85,7 +85,7 @@
 | --- | --- | --- |
 | 内容过滤：R-18 / R-18G / AI（互锁） | ✅ | `SettingsPage.ets` + Kotlin `ContentFilter.applyInterlock` |
 | 作品列数 1–5 | ✅ | 设置可调；列表页进入时读取 |
-| 主题设置 | 🟡 | 仅深色液态玻璃主题；`theme` 字段已存但无浅色/其他主题实现 |
+| 主题设置 | ✅ 已上机验证 | 深色 / 浅色 / 跟随系统（`Theme` 双色 token、`AppState.applyTheme`、设置页主题行循环切换、`onConfigurationUpdate` 跟随系统）；系统返回手势/返回键优先级统一；截图见 `artifacts/screenshots/` |
 | 图片加载设置（画质、缓存上限、清理） | ⬜ | 未实现缓存管理页；内存缓存上限固定 90 |
 | 下载设置（命名、按类型分目录） | ✅ | `SettingsPage.ets` + Kotlin `SaveFileName` |
 | AI 翻译设置 | ✅ | 见上 |

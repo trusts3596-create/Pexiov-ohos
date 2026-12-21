@@ -16,9 +16,16 @@ export struct FavoritesPage {
   @State favorites: Illust[] = [];
   @State syncing: boolean = false;
   @State loggedIn: boolean = false;
+  @Prop @Watch('onActiveTick') activeTick: number = 0;
 
   aboutToAppear(): void {
     this.reload();
+  }
+
+  onActiveTick(): void {
+    if (this.activeTick > 0) {
+      this.reload();
+    }
   }
 
   private reload(): void {

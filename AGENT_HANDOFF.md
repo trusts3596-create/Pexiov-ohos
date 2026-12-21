@@ -2,7 +2,7 @@
 
 - 交接时间：2026-12-21（Asia/Shanghai）
 - 原 Agent 平台：TraeCode（本地 Windows 开发环境，模型 DeepSeek-V4.1-Flash-1214）
-- 当前完成阶段（2026-12-21 21:15 更新，第四轮）：**已签名 HAP 已产出并安装到 Pura 90 模拟器；登录（ArkWeb+PKCE+Asset Store，重装后仍保持登录）、推荐、排行、搜索、详情、封面图片加载均已在模拟器实测通过**；修复排行 404/HTML/收藏数 0 与画师搜索缺鉴权；新增原图下载候选回退、收藏编辑弹窗、屏蔽解除列表、搜索门槛筛选（新功能均编译通过，部分仅 UI 层上机）
+- 当前完成阶段（2026-12-21 21:45 更新，第五轮）：**导航返回统一（onBackPress 优先级 + 页面/Tab 保活 + Tab 历史）、原生 Search 搜索栏（编辑/取消/清除/提交/实时建议/动画/键盘 RESIZE）、深浅/跟随系统主题已完成并在模拟器实测**；上一轮已完成登录/推荐/排行/搜索/详情/图片上机验证；详见 `docs/navigation-and-search-rework.md`
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 
@@ -56,6 +56,15 @@
 ### 2026-12-21 第四轮已完成（详情见 `docs/migration-status.md` 第 3 节）
 - 修复：`PixivUrls.ranking/r18Ranking` 空白日期导致 `&date=`（排行 HTTP 404）；`USER_AGENT_WEB` 改为上游桌面 Chrome UA（否则 ranking.php 返回 HTML）；`parseRankingWeb` 的 `bookmark_count` 缺失时回退 `rating_count`；`searchUsers` 补 access token（`PixivRequests.searchUsers(query, accessToken)` / `PexiovCore.searchUsersRequest(query, accessToken)` / `Bridge.ets` / `PixivService.searchUsers`）
 - 新功能：`Http.fetchBytesWithStatus` + `DownloadManager` 原图 jpg→png→gif 候选回退（仅 403/404 换候选）；`DetailPage`「收藏设置」弹窗（公开/私密、标签增删、删除账号收藏、写后校验；已选标签只取 `is_registered`）；`SettingsPage` 屏蔽管理列表（`AppState.removeMute`）；`SearchPage` 门槛筛选面板 + `PixivService.searchFiltered`（`AppState.minBookmarks/minViews/filterIllustsWithRules/updateSearchFilters`）；搜索页热门标签墙（`TagWallService.ets` + `PixivService.tagCover`，trending-tags + `TagSeeds` 合并、封面=标签搜索首图、10 分钟缓存、空封面延迟补齐、点击追加 `#标签` 搜索）；小说阅读页「导出TXT」（系统 `DocumentViewPicker`，`pixiv_novel_{id}.txt`）。后两项（标签墙/导出TXT）构建成功但尚未上机验证
+
+### 2026-12-21 第五轮已完成（导航返回 + 原生搜索 + 深浅主题，详见 `docs/navigation-and-search-rework.md`）
+- `common/NavManager.ets`（新增）：浮层栈、页面返回拦截器（按 scope）、键盘状态、`routeIdentity`。
+- `pages/Index.ets`（重写）：`onBackPress` 返回优先级（浮层 → 键盘 → 二级页/隐藏媒体内部页 → 搜索编辑/结果 → Tab 历史 → 交给系统）；路由栈用 `ForEach`+`Visibility` 保活（仅栈顶可见）；Tab 懒加载保活 + Tab 历史；`open` 按身份去重；`KeyboardAvoidMode.RESIZE` + `avoidAreaChange(TYPE_KEYBOARD)` 监听；主题切换经 `AppStorage('themeTick')` + `ForEach` 重建整棵 UI；Dock 仅点击、无横向手势。
+- `pages/SearchPage.ets`：改用原生 `Search` 组件（`$$this.query` 双向、searchIcon/cancelButton/searchButton、`onEditChange/onSubmit/onChange`）；编辑态「取消」按钮、实时建议（历史+标签墙）、清除、提交收起键盘、三处 `TransitionEffect` 动画、`tab:search` 拦截器；筛选面板只在有结果时显示。
+- 主题：`Glass.ets` `Theme` 改为深浅双色 getter（新增 `dock/dockActive/scrim/panel/placeholder/readerBg`）；`AppState.applyTheme/setTheme/themeLabel/refreshSystemTheme`；设置页主题行循环 深色→浅色→跟随系统；`EntryAbility.onConfigurationUpdate` 跟随系统刷新；`NovelReaderPage`/`DetailPage` 硬编码色改 token。
+- `DetailPage` 收藏浮层注册 `NavManager.registerOverlay`；`RecommendPage/FavoritesPage/ProfilePage` 通过 `@Prop @Watch('onActiveTick') activeTick` 在重新可见时刷新；隐藏媒体 `HiddenMediaHome` 新增 `onBackHandler` 回调（内部子页 → 首页）。
+- 验收与截图见 `docs/navigation-and-search-rework.md` 第 5 节与 `artifacts/screenshots/`（01–18）；未覆盖：小说阅读页返回/画师内容（测试末段 pixiv HTTP 429 限流）、登录页返回（已登录状态无入口）、真机返回手势（模拟器注入滑动不被系统识别，返回键已验证同一 `onBackPress` 链）。
+- HAP：新签名包 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`（16,450,774 B，sha256 `3bb0ad6e…`，已安装到模拟器）；旧包保留为 `…-signed-prev.hap` / `…-unsigned-prev.hap`（21:18 构建，sha256 `09e40ba7…` / `62ea061f…`）。
 
 ### 尚未开始（详见 `docs/migration-status.md`）
 - 🟡/⬜ 项：热门标签墙封面补齐与 UI、在线标签联想、页面切换动画、连续竖读漫画、动图 ugoira 逐帧播放、关注列表/分组、通知/画师新作提醒、小说导出 TXT、AI 批量翻译/漫画气泡回填/翻译缓存、主题/壁纸取色/模糊顶栏、图片缓存管理、检查更新、多语言 I18n、首次引导、后台下载/断点续传、ECH、系统分享/链接接管、x86_64 模拟器产物
@@ -133,12 +142,13 @@
 ## E. 当前任务状态
 
 - 当前正在处理：无进行中的半成品代码；工作区在本轮提交后干净。
-- 已完成到哪一步：Phase 1/2、Phase 3/5 编译通过；**签名 HAP 已产出并装在模拟器；登录/推荐/排行/搜索/详情/图片/收藏编辑弹窗打开/设置页 已在模拟器实测通过**（2026-12-21 21:15）。
+- 已完成到哪一步：Phase 1/2、Phase 3/5 编译通过；**签名 HAP 已产出并装在模拟器；登录/推荐/排行/搜索/详情/图片/收藏编辑弹窗打开/设置页 已在模拟器实测通过**（第四轮）；**导航返回统一、原生 Search 搜索栏、深浅主题 已实现并实测**（第五轮，见 `docs/navigation-and-search-rework.md`）。
 - 下一步应该做什么（按优先级）：
-  1. **继续上机验证（模拟器需开 FlClash VPN）**：看图页（多图浏览、缩放、下载本页）→ 画师主页 → 小说搜索/阅读 → 下载队列（重点验证原图 jpg→png→gif 候选回退与相册导出权限 `WRITE_IMAGEVIDEO`）→ 设置页屏蔽管理解除列表 → 收藏编辑保存/删除（公开/私密、标签写后校验）→ 搜索画师（已补 token）/小说模式与门槛筛选结果/自动翻页 → 隐藏媒体（版本号 7 连击解锁 + AVPlayer）。
-  2. 修复运行期问题并更新 `docs/migration-status.md` 状态与已知问题（发现即记录）。
-  3. 补齐高价值缺口：热门标签墙（trending tags + 封面补齐）、ugoira 逐帧播放、AI 批量翻译与漫画气泡回填、小说导出 TXT、关注列表/分组、主题/壁纸取色、图片缓存管理、检查更新、I18n、首次引导、`hidden_media` 的 `applyToProducts` 告警确认。
-  4. 每次修改后重新执行：KMP link + `:core:jvmTest :pixiv-api:jvmTest` + `hvigorw assembleHap`；把 signed HAP 复制到 `artifacts/`；提交并更新本文件。
+  1. **补测第五轮未覆盖项**：pixiv 429 限流恢复后复测 小说搜索→阅读页→返回、画师主页→返回（截图为证）；若允许退出登录，再复测登录页返回；条件允许时在真机验证系统返回手势。
+  2. 继续上机验证（模拟器需开 FlClash VPN）：看图页下载本页、下载队列（原图候选回退与相册权限 `WRITE_IMAGEVIDEO`）、设置页屏蔽管理解除列表、收藏编辑保存/删除、隐藏媒体（版本号 7 连击解锁 + 播放器内部返回）。
+  3. 修复运行期问题并更新 `docs/migration-status.md` 状态与已知问题（发现即记录）。
+  4. 补齐高价值缺口：ugoira 逐帧播放、AI 批量翻译与漫画气泡回填、关注列表/分组、图片缓存管理、检查更新、I18n、首次引导。
+  5. 每次修改后重新执行：KMP link + `:core:jvmTest :pixiv-api:jvmTest` + `hvigorw assembleHap`；把 signed HAP 复制到 `artifacts/`（旧包按 `-prev` 保留）；提交并更新本文件。
 
 ### 常用命令（2026-12-21 实测可用）
 ```powershell
@@ -177,7 +187,9 @@ $env:OHOS_HDC_SERVER_PORT = "8711"
   - `1bfc225` test(shared): add JVM host tests for ported parsers/rules and update docs
   - `065d887` docs: add AGENT_HANDOFF and handoff history record (2026-12-21-01)
 - 第三轮提交：`62ca312` handoff: signed HAP built and installed on emulator; record signing/hdc/emulator setup（含 `build-profile.json5` SDK 版本修正、`.gitignore`、signed/unsigned HAP、本文件；不含 `harmony/.sign/`）
-- 第四轮提交（本文件随该提交更新）：`fix(harmony): runtime fixes for ranking/search auth and add bookmark editor, mute list, search filters, original download fallback`（含 `PixivUrls.kt`/`PixivParsers.kt`/`Requests.kt`/`BridgeModule.kt`/`Bridge.ets`/`Http.ets`/`AppState.ets`/`PixivService.ets`/`DownloadManager.ets`/`DetailPage.ets`/`SettingsPage.ets`/`SearchPage.ets`/单测/文档/artifacts 新 HAP；**不含签名凭据**）
+- 第四轮提交：`692f296` fix(harmony): runtime fixes for ranking/search auth and add bookmark editor, mute list, search filters, original download fallback
+- 第四轮后追加提交：`c867c4a` feat(harmony): add search page trending tag wall and novel TXT export
+- 第五轮提交（本文件随该提交更新）：`feat(harmony): unified native back navigation, native Search bar and dark/light themes`（含 `NavManager.ets` 新增、`Index.ets` 重写、`SearchPage.ets` 原生 Search、`Theme` 双色、`AppState`/`SettingsPage`/`DetailPage`/`RecommendPage`/`FavoritesPage`/`ProfilePage`/`NovelReaderPage`/`EntryAbility`/`HiddenMediaHome` 修改、`docs/navigation-and-search-rework.md`、`artifacts/screenshots/01..18`、新旧 HAP（`-signed.hap` 新包 + `-prev.hap` 旧包））
 - 未提交修改：无（提交本文件后）
 - 未跟踪文件：仓库外临时目录 `d:\12.21\.shots`（截图 + `helper.ps1`）、`d:\12.21\hvigor-*.log`、`d:\12.21\.research`、`d:\12.21\.upstream-audit`、`d:\12.21\pexiv-src.zip`（非仓库内容，可删）；仓库内 `harmony/.sign/sign-config.json5`、`harmony/.clang-tidy`、`harmony/.clangd` 为 DevEco 本机生成/签名相关，已 ignore，**不要提交**
 - 是否存在未完成合并：否

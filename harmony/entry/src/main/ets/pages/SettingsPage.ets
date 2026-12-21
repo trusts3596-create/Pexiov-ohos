@@ -181,6 +181,15 @@ export struct SettingsPage {
     });
   }
 
+  private async cycleTheme(): Promise<void> {
+    const order: string[] = ['dark', 'light', 'system'];
+    const idx = order.indexOf(this.state.theme);
+    const next = order[(idx + 1) % order.length];
+    await this.state.setTheme(next);
+    this.theme = this.state.theme;
+    promptAction.showToast({ message: '主题：' + this.state.themeLabel() });
+  }
+
   private async setHiddenEnabled(enabled: boolean): Promise<void> {
     await HiddenMediaStore.get().setEnabled(enabled);
     this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
@@ -274,14 +283,22 @@ export struct SettingsPage {
           .backgroundColor(Theme.glass)
 
           Row() {
-            Text('主题').fontSize(14).fontColor(Theme.textPrimary)
-            Blank()
-            Text('液态玻璃 · 深色').fontSize(12).fontColor(Theme.textSecondary)
+            Column({ space: 2 }) {
+              Text('主题').fontSize(14).fontColor(Theme.textPrimary)
+              Text('点击切换：深色 → 浅色 → 跟随系统').fontSize(11).fontColor(Theme.textMuted)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+            Text(this.state.themeLabel() + ' ›').fontSize(12).fontColor(Theme.accent)
           }
           .width('100%')
           .padding({ left: 14, right: 14, top: 10, bottom: 10 })
           .borderRadius(14)
           .backgroundColor(Theme.glass)
+          .border({ width: 1, color: Theme.glassBorder })
+          .onClick(() => {
+            this.cycleTheme();
+          })
 
           this.sectionTitle('屏蔽管理')
           if (this.muteList.length === 0) {

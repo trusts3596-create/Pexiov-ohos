@@ -2,21 +2,105 @@ import { image } from '@kit.ImageKit';
 import { ImageLoader } from '../common/ImageLoader';
 import { Illust } from '../common/Types';
 
-/** Pexiov HarmonyOS visual tokens (liquid glass direction: translucent cards, soft borders, blur). */
+/**
+ * Pexiov HarmonyOS visual tokens (liquid glass direction: translucent cards, soft borders, blur),
+ * with paired dark / light palettes. Theme.setLight() flips the active palette; pages read these
+ * getters at build time and are remounted by the shell when the theme changes.
+ */
 export class Theme {
-  static readonly bgTop: string = '#0B0E15';
-  static readonly bgBottom: string = '#131824';
-  static readonly glass: string = '#1FFFFFFF';
-  static readonly glassStrong: string = '#33FFFFFF';
-  static readonly glassBorder: string = '#2AFFFFFF';
-  static readonly accent: string = '#8AB4FF';
-  static readonly accentStrong: string = '#5B8DEF';
-  static readonly accent2: string = '#FF8FB1';
-  static readonly textPrimary: string = '#F5F7FA';
-  static readonly textSecondary: string = '#B4BDCC';
-  static readonly textMuted: string = '#7D8798';
-  static readonly danger: string = '#FF6B6B';
-  static readonly success: string = '#5BE49B';
+  private static light: boolean = false;
+
+  static setLight(light: boolean): void {
+    Theme.light = light;
+  }
+
+  static isLight(): boolean {
+    return Theme.light;
+  }
+
+  private static pick(dark: string, light: string): string {
+    return Theme.light ? light : dark;
+  }
+
+  static get bgTop(): string {
+    return Theme.pick('#0B0E15', '#F2F5FB');
+  }
+
+  static get bgBottom(): string {
+    return Theme.pick('#131824', '#E4EBF6');
+  }
+
+  static get glass(): string {
+    return Theme.pick('#1FFFFFFF', '#B8FFFFFF');
+  }
+
+  static get glassStrong(): string {
+    return Theme.pick('#33FFFFFF', '#8CFFFFFF');
+  }
+
+  static get glassBorder(): string {
+    return Theme.pick('#2AFFFFFF', '#22000000');
+  }
+
+  static get accent(): string {
+    return Theme.pick('#8AB4FF', '#2F6FED');
+  }
+
+  static get accentStrong(): string {
+    return Theme.pick('#5B8DEF', '#2F6FED');
+  }
+
+  static get accent2(): string {
+    return Theme.pick('#FF8FB1', '#D9507C');
+  }
+
+  static get textPrimary(): string {
+    return Theme.pick('#F5F7FA', '#151B26');
+  }
+
+  static get textSecondary(): string {
+    return Theme.pick('#B4BDCC', '#4A5568');
+  }
+
+  static get textMuted(): string {
+    return Theme.pick('#7D8798', '#7C8798');
+  }
+
+  static get danger(): string {
+    return Theme.pick('#FF6B6B', '#D93F3F');
+  }
+
+  static get success(): string {
+    return Theme.pick('#5BE49B', '#1F9D63');
+  }
+
+  /** Bottom dock glass background and active-tab highlight. */
+  static get dock(): string {
+    return Theme.pick('#22FFFFFF', '#E8FFFFFF');
+  }
+
+  static get dockActive(): string {
+    return Theme.pick('#225B8DEF', '#262F6FED');
+  }
+
+  /** Modal scrim and panel surface (bookmark editor, sheets). */
+  static get scrim(): string {
+    return Theme.pick('#99000000', '#66000000');
+  }
+
+  static get panel(): string {
+    return Theme.pick('#F5161B26', '#F7FFFFFF');
+  }
+
+  /** Solid placeholder behind covers while loading. */
+  static get placeholder(): string {
+    return Theme.pick('#1A2233', '#DCE4F0');
+  }
+
+  /** Long-form reading surface (novel reader). */
+  static get readerBg(): string {
+    return Theme.pick('#10141D', '#F7F9FC');
+  }
 }
 
 @Component
@@ -123,7 +207,7 @@ export struct IllustCard {
           .aspectRatio(this.coverRatio())
           .justifyContent(FlexAlign.Center)
           .borderRadius({ topLeft: 16, topRight: 16 })
-          .backgroundColor('#1A2233')
+          .backgroundColor(Theme.placeholder)
         }
 
         Row({ space: 4 }) {

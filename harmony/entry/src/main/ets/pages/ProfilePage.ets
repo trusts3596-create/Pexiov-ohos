@@ -19,9 +19,16 @@ export struct ProfilePage {
   @State hiddenUnlocked: boolean = false;
   @State hiddenEnabled: boolean = false;
   @State version: string = '1.6.119';
+  @Prop @Watch('onActiveTick') activeTick: number = 0;
 
   aboutToAppear(): void {
     this.reload();
+  }
+
+  onActiveTick(): void {
+    if (this.activeTick > 0) {
+      this.reload();
+    }
   }
 
   private reload(): void {

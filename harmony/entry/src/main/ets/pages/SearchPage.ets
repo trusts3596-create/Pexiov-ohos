@@ -1,6 +1,8 @@
+import { promptAction } from '@kit.ArkUI';
 import { AppState } from '../common/AppState';
 import { Illust, Novel, PixivUser } from '../common/Types';
 import { Route } from '../common/Router';
+import { NavManager } from '../common/NavManager';
 import { PixivService } from '../services/PixivService';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
 import { core } from '../common/Bridge';
@@ -11,6 +13,12 @@ import { image } from '@kit.ImageKit';
 interface SortChip {
   value: number;
   label: string;
+}
+
+interface SuggestionItem {
+  label: string;
+  query: string;
+  hint: string;
 }
 
 const SORTS: SortChip[] = [
@@ -144,7 +152,7 @@ struct TagTile {
         Column()
           .width('100%')
           .height('100%')
-          .backgroundColor('#1A2233')
+          .backgroundColor(Theme.placeholder)
       }
       Column()
         .width('100%')
@@ -175,12 +183,19 @@ struct TagTile {
   }
 }
 
-/** 搜索页（作品 / 画师 / 小说，`#标签` 精确标签搜索，排序与翻页跟随共享层规则）。 */
+/**
+ * 搜索页（作品 / 画师 / 小说，`#标签` 精确标签搜索，排序与翻页跟随共享层规则）。
+ *
+ * 搜索栏使用 HarmonyOS 原生 Search 组件：输入、清除（内置 cancelButton）、提交（onSubmit /
+ * searchButton）、取消（退出编辑）、实时建议（本地历史 + 标签墙）、ArkUI 过渡动画。
+ * 系统返回由 NavManager 的 "tab:search" 拦截器按「编辑中 -> 结果子页 -> 返回上一级」逐级消费。
+ */
 @Component
 export struct SearchPage {
   onOpen: (route: Route) => void = () => {
   };
   @State query: string = '';
+  @State editing: boolean = false;
   @State mode: string = 'works';
   @State sort: number = 0;
   @State items: Illust[] = [];
@@ -200,12 +215,92 @@ export struct SearchPage {
   @State tags: RecommendedTagItem[] = [];
   @State tagLimit: number = 8;
   @State tagsLoading: boolean = false;
+  private searchController: SearchController = new SearchController();
+  private backHandler: () => boolean = () => this.handleBackKey();
 
   aboutToAppear(): void {
     this.history = AppState.get().searchHistory.slice();
     this.minBookmarks = AppState.get().minBookmarks;
     this.minViews = AppState.get().minViews;
     this.loadTags();
+    NavManager.setInterceptor('tab:search', this.backHandler);
+  }
+
+  aboutToDisappear(): void {
+    NavManager.removeInterceptorIf('tab:search', this.backHandler);
+  }
+
+  /** Back priority inside search: exit editing -> leave results subpage -> not handled. */
+  private handleBackKey(): boolean {
+    if (this.editing) {
+      this.editing = false;
+      try {
+        this.searchController.stopEditing();
+      } catch (e) {
+      }
+      return true;
+    }
+    if (this.searched) {
+      this.searched = false;
+      return true;
+    }
+    return false;
+  }
+
+  private onEditChange(isEditing: boolean): void {
+    this.editing = isEditing;
+  }
+
+  private submitSearch(value?: string): void {
+    if (value !== undefined) {
+      this.query = value;
+    }
+    if (this.query.trim().length === 0) {
+      promptAction.showToast({ message: '请输入关键词，或用 #标签 搜索' });
+      return;
+    }
+    this.editing = false;
+    try {
+      this.searchController.stopEditing();
+    } catch (e) {
+    }
+    this.doSearch(true);
+  }
+
+  private cancelEditing(): void {
+    this.editing = false;
+    try {
+      this.searchController.stopEditing();
+    } catch (e) {
+    }
+    NavManager.hideKeyboard();
+  }
+
+  private currentSuggestions(): SuggestionItem[] {
+    const kw = this.query.trim();
+    if (kw.length === 0) {
+      return [];
+    }
+    const low = kw.toLowerCase();
+    const out: SuggestionItem[] = [];
+    this.history.forEach((h: string) => {
+      if (h.toLowerCase().includes(low) && out.length < 8) {
+        const item: SuggestionItem = { label: h, query: h, hint: '历史' };
+        out.push(item);
+      }
+    });
+    this.tags.forEach((t: RecommendedTagItem) => {
+      if (t.tag.toLowerCase().includes(low) && out.length < 8) {
+        const item: SuggestionItem = { label: '#' + t.tag, query: '#' + t.tag, hint: '标签' };
+        out.push(item);
+      }
+    });
+    return out;
+  }
+
+  private pickSuggestion(item: SuggestionItem): void {
+    this.query = item.query;
+    this.submitSearch();
   }
 
   private async loadTags(): Promise<void> {
@@ -247,7 +342,7 @@ export struct SearchPage {
       parts.push(token);
     }
     this.query = parts.join(' ');
-    this.doSearch(true);
+    this.submitSearch();
   }
 
   private bookmarkLabel(level: number): string {
@@ -330,83 +425,129 @@ export struct SearchPage {
   }
 
   @Builder
-  resultArea() {
-    if (!this.searched) {
-      Column({ space: 10 }) {
-        if (this.tags.length > 0) {
-          Row() {
-            Text('热门标签')
-              .fontSize(14)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(Theme.textPrimary)
-            Blank()
-            if (this.tagLimit < 18) {
-              Text('显示更多')
-                .fontSize(12)
-                .fontColor(Theme.accent)
-                .onClick(() => {
-                  this.tagLimit = 18;
-                  this.loadTags();
-                })
-            }
-          }
-          .width('100%')
-
-          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-            ForEach(this.tags, (item: RecommendedTagItem) => {
-              TagTile({
-                item: item,
-                onTap: (tag: string) => {
-                  this.searchWithTag(tag);
-                },
+  idleArea() {
+    Column({ space: 10 }) {
+      if (this.tags.length > 0) {
+        Row() {
+          Text('热门标签')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(Theme.textPrimary)
+          Blank()
+          if (this.tagLimit < 18) {
+            Text('显示更多')
+              .fontSize(12)
+              .fontColor(Theme.accent)
+              .onClick(() => {
+                this.tagLimit = 18;
+                this.loadTags();
               })
-            }, (item: RecommendedTagItem) => item.tag + '_' + item.coverUrl)
           }
-          .width('100%')
-        } else if (this.tagsLoading) {
-          Row({ space: 8 }) {
-            LoadingProgress().width(18).height(18).color(Theme.accent)
-            Text('正在准备热门标签…').fontSize(12).fontColor(Theme.textMuted)
-          }
-          .width('100%')
         }
-        Text('搜索作品、画师或小说')
-          .fontSize(14)
+        .width('100%')
+
+        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+          ForEach(this.tags, (item: RecommendedTagItem) => {
+            TagTile({
+              item: item,
+              onTap: (tag: string) => {
+                this.searchWithTag(tag);
+              },
+            })
+          }, (item: RecommendedTagItem) => item.tag + '_' + item.coverUrl)
+        }
+        .width('100%')
+      } else if (this.tagsLoading) {
+        Row({ space: 8 }) {
+          LoadingProgress().width(18).height(18).color(Theme.accent)
+          Text('正在准备热门标签…').fontSize(12).fontColor(Theme.textMuted)
+        }
+        .width('100%')
+      }
+      Text('输入关键词，或用 #标签 精确搜索，例如：#猫 #女の子')
+        .fontSize(12)
+        .fontColor(Theme.textMuted)
+        .width('100%')
+        .margin({ top: 6 })
+      if (this.history.length > 0) {
+        Text('搜索历史（长按可删除）')
+          .fontSize(12)
           .fontColor(Theme.textSecondary)
-          .margin({ top: 8 })
-        Text('关键词前加 # 可精确搜索标签，例如：#猫 #女の子')
+          .width('100%')
+          .margin({ top: 6 })
+        Flex({ wrap: FlexWrap.Wrap }) {
+          ForEach(this.history, (kw: string) => {
+            Text(kw)
+              .fontSize(12)
+              .fontColor(Theme.textPrimary)
+              .backgroundColor(Theme.glass)
+              .border({ width: 1, color: Theme.glassBorder })
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .borderRadius(12)
+              .margin({ right: 8, bottom: 8 })
+              .onClick(() => {
+                this.query = kw;
+                this.submitSearch();
+              })
+              .gesture(LongPressGesture().onAction(async () => {
+                await AppState.get().removeSearchHistory(kw);
+                this.history = AppState.get().searchHistory.slice();
+              }))
+          }, (kw: string, idx: number) => kw + '_' + idx)
+        }
+        .width('100%')
+      }
+    }
+    .width('100%')
+    .padding({ top: 8 })
+    .transition(TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut }))
+  }
+
+  @Builder
+  suggestionArea() {
+    Column({ space: 6 }) {
+      ForEach(this.currentSuggestions(), (s: SuggestionItem) => {
+        Row({ space: 10 }) {
+          Text(s.hint)
+            .fontSize(11)
+            .fontColor(Theme.accent)
+            .width(32)
+          Text(s.label)
+            .fontSize(14)
+            .fontColor(Theme.textPrimary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+          Text('›')
+            .fontSize(16)
+            .fontColor(Theme.textMuted)
+        }
+        .width('100%')
+        .padding({ left: 12, right: 12, top: 11, bottom: 11 })
+        .borderRadius(12)
+        .backgroundColor(Theme.glass)
+        .border({ width: 1, color: Theme.glassBorder })
+        .onClick(() => {
+          this.pickSuggestion(s);
+        })
+      }, (s: SuggestionItem, idx: number) => s.hint + '_' + s.label + '_' + idx)
+      if (this.currentSuggestions().length === 0) {
+        Text('按回车或点「搜索」查找「' + this.query.trim() + '」')
           .fontSize(12)
           .fontColor(Theme.textMuted)
-        if (this.history.length > 0) {
-          Text('搜索历史（长按可删除）')
-            .fontSize(12)
-            .fontColor(Theme.textSecondary)
-            .margin({ top: 12 })
-          Flex({ wrap: FlexWrap.Wrap }) {
-            ForEach(this.history, (kw: string) => {
-              Text(kw)
-                .fontSize(12)
-                .fontColor(Theme.textPrimary)
-                .backgroundColor(Theme.glass)
-                .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-                .borderRadius(12)
-                .margin({ right: 8, bottom: 8 })
-                .onClick(() => {
-                  this.query = kw;
-                  this.doSearch(true);
-                })
-                .gesture(LongPressGesture().onAction(async () => {
-                  await AppState.get().removeSearchHistory(kw);
-                  this.history = AppState.get().searchHistory.slice();
-                }))
-            }, (kw: string, idx: number) => kw + '_' + idx)
-          }
-          .margin({ top: 8 })
-        }
+          .width('100%')
+          .padding({ top: 8, left: 4 })
       }
-      .width('100%')
-      .padding({ top: 30 })
-    } else if (this.loading) {
+    }
+    .width('100%')
+    .padding({ top: 8 })
+    .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 8 }))
+      .animation({ duration: 160, curve: Curve.EaseOut }))
+  }
+
+  @Builder
+  resultsArea() {
+    if (this.loading) {
       StatusHint({ text: '正在搜索…', loading: true })
     } else if (this.error.length > 0) {
       StatusHint({
@@ -486,6 +627,26 @@ export struct SearchPage {
     }
   }
 
+  @Builder
+  resultArea() {
+    if (this.editing) {
+      if (this.query.trim().length > 0) {
+        this.suggestionArea()
+      } else {
+        this.idleArea()
+      }
+    } else if (!this.searched) {
+      this.idleArea()
+    } else {
+      Column() {
+        this.resultsArea()
+      }
+      .width('100%')
+      .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 12 }))
+        .animation({ duration: 200, curve: Curve.EaseOut }))
+    }
+  }
+
   build() {
     Stack() {
       GlassBackground()
@@ -497,29 +658,48 @@ export struct SearchPage {
             .fontColor(Theme.textPrimary)
         }
         .width('100%')
-        .padding({ left: 16, right: 16, top: 14, bottom: 6 })
+        .padding({ left: 16, right: 16, top: 14, bottom: 8 })
 
-        Row({ space: 8 }) {
-          TextInput({ placeholder: '关键词，或 #标签', text: this.query })
+        // HarmonyOS native Search bar
+        Row({ space: 6 }) {
+          Search({ value: $$this.query, placeholder: '搜索作品、画师或小说', controller: this.searchController })
             .layoutWeight(1)
-            .height(40)
+            .height(42)
             .backgroundColor(Theme.glass)
-            .borderRadius(20)
+            .borderRadius(21)
+            .border({ width: 1, color: this.editing ? Theme.accent : Theme.glassBorder })
+            .placeholderColor(Theme.textMuted)
+            .placeholderFont({ size: 15 })
+            .textFont({ size: 15, weight: FontWeight.Regular })
+            .fontColor(Theme.textPrimary)
+            .caretStyle({ color: Theme.accent, width: 2 })
+            .searchIcon({ size: 18, color: Theme.textSecondary })
+            .cancelButton({ style: CancelButtonStyle.INPUT, icon: { size: 16, color: Theme.textSecondary } })
+            .searchButton('搜索', { fontSize: 14, fontColor: Theme.accent })
+            .enterKeyType(EnterKeyType.Search)
+            .enableKeyboardOnFocus(true)
             .onChange((value: string) => {
               this.query = value;
             })
-            .onSubmit(() => {
-              this.doSearch(true);
+            .onEditChange((isEditing: boolean) => {
+              this.onEditChange(isEditing);
             })
-          Button('搜索')
-            .height(40)
-            .fontSize(14)
-            .backgroundColor(Theme.accentStrong)
-            .onClick(() => {
-              this.doSearch(true);
+            .onSubmit((value: string) => {
+              this.submitSearch(value);
             })
+          if (this.editing) {
+            Text('取消')
+              .fontSize(14)
+              .fontColor(Theme.accent)
+              .padding({ left: 6, right: 6, top: 8, bottom: 8 })
+              .transition(TransitionEffect.OPACITY.animation({ duration: 150, curve: Curve.EaseOut }))
+              .onClick(() => {
+                this.cancelEditing();
+              })
+          }
         }
         .padding({ left: 16, right: 16, bottom: 8 })
+        .width('100%')
 
         Row({ space: 8 }) {
           ForEach(['works', 'users', 'novels'], (m: string) => {
@@ -557,7 +737,7 @@ export struct SearchPage {
         .padding({ left: 16, right: 16, bottom: 8 })
         .width('100%')
 
-        if (this.mode === 'works') {
+        if (this.mode === 'works' && this.searched && !this.editing) {
           Column() {
             Column({ space: 6 }) {
               Row({ space: 8 }) {
@@ -638,6 +818,7 @@ export struct SearchPage {
         .layoutWeight(1)
         .scrollBar(BarState.Off)
         .width('100%')
+        .edgeEffect(EdgeEffect.Spring)
       }
       .width('100%')
       .height('100%')

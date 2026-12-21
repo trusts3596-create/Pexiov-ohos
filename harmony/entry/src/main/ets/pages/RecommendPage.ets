@@ -16,12 +16,20 @@ export struct RecommendPage {
   @State loadingMore: boolean = false;
   @State error: string = '';
   @State loggedIn: boolean = false;
+  @Prop @Watch('onActiveTick') activeTick: number = 0;
   private loadedOnce: boolean = false;
 
   aboutToAppear(): void {
     this.loggedIn = AuthService.loggedIn;
     if (this.loggedIn) {
       this.reload();
+    }
+  }
+
+  /** Fired by the shell when this tab becomes visible again (kept mounted across routes/tabs). */
+  onActiveTick(): void {
+    if (this.activeTick > 0) {
+      this.refreshIfNeeded();
     }
   }
 
