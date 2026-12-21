@@ -93,3 +93,25 @@
   `entry/src/main/resources/base/element/color.json` 的 `start_window_background` 设为 `#80E3E0`（`dark` 为 `#000000`）。
 - 上游仓库（fetch 到 `f3e426d`）没有 HarmonyOS 工程/图标资源，未 merge/pull 覆盖现有改动；仅按上游 Android 图标生成上述 PNG。
 - 若设备仍显示旧图标，请卸载重装（`hdc uninstall com.nexio.pixiv.harmony` 后重新安装，注意会清数据）或清理启动器缓存/重启模拟器。
+
+## 6. 第十三轮：外部素材包「小果冻的素材.zip」核对（2026-12-21）
+
+用户附件 `C:\Users\muzi\Downloads\小果冻的素材.zip`（解压核对目录 `D:\12.21\.nexioui\jelly\`）内容清点：
+
+| 文件 | 规格 | 内容 |
+| --- | --- | --- |
+| 画板 1 副本 3.png | 192×192 | `#80E3E0` 青底 + 白色 "P" 合成图 |
+| 画板 1 副本 4.png | 192×192 | 纯 `#80E3E0` 青底（背景层） |
+| 画板 1 副本 5.png | 192×192 | 透明底白色 "P"（前景层） |
+| 画板 1 副本 3.svg | viewBox 192 | `.cls-1{fill:#80e3e0}` 满幅 rect + 白色 "P" path |
+
+结论：
+
+- 该包**仅含启动器图标素材**（背景/前景/合成 + 同源 SVG），与第 5 节已确认的启动图标同源同色
+  （`#80E3E0` + 白 P，viewport 192），**不含任何业务图标**。
+- 新增图标 0、替换图标 0：现有 1024×1024 分层 PNG 分辨率高于包内 192×192，替换只会降质；
+  `layered_image.json`、`app.json5`、`module.json5` 引用与 `COLOR_MODE_NOT_SET` 全部保持不动。
+- 未覆盖项：无。业务语义图标已由 20 个官方 `sys.symbol.*` 覆盖（见第 5 节约定），
+  包内素材无法补充任何业务缺口；包内 SVG 的 P 路径与上游 `ic_launcher_foreground.xml` 语义一致，无需二次转换。
+- 命名冲突核对：包内文件名（画板 1 副本 *）与 `AppScope/resources/base/media/`、
+  `entry/src/main/resources/base/media/` 现有资源（background/foreground/startIcon 等）无重名，未落盘任何包内文件。

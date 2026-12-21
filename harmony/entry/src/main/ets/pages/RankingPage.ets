@@ -6,6 +6,7 @@ import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
+import { dockContentInset } from '../components/Glass';
 import { Icon, ICON_REFRESH } from '../components/Icon';
 
 interface RankingChip {
@@ -32,6 +33,7 @@ const CHIPS: RankingChip[] = [
 @Component
 export struct RankingPage {
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
+  @StorageProp('windowWidthVp') windowWidthVp: number = 0;
   onOpen: (route: Route) => void = () => {
   };
   @State mode: string = 'daily';
@@ -177,7 +179,8 @@ export struct RankingPage {
                   this.load(false);
                 })
             }
-            .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: 80 + this.bottomIndicatorHeight })
+            .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: dockContentInset(this.bottomIndicatorHeight) })
+            .width('100%')
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)

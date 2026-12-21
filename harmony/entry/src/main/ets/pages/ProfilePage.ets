@@ -6,6 +6,7 @@ import { GlassBackground, Theme } from '../components/Glass';
 import { Icon, ICON_DOWNLOAD, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_SETTINGS } from '../components/Icon';
 import { Radius } from '../common/Radius';
 import { DockMotion } from '../common/DockMotion';
+import { dockContentInset } from '../components/Glass';
 import { HiddenMediaStore } from 'hidden_media';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
@@ -320,7 +321,7 @@ export struct ProfilePage {
         .padding({ left: 16, right: 16 })
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
-        .contentEndOffset(80 + this.bottomIndicatorHeight)
+        .contentEndOffset(dockContentInset(this.bottomIndicatorHeight))
         .onDidScroll((scrollOffset: number, state: ScrollState) => {
           DockMotion.scroll(scrollOffset, state);
         })

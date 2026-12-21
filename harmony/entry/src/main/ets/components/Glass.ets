@@ -111,6 +111,11 @@ export class Theme {
     return Theme.light ? '#66000000' : '#99000000';
   }
 
+  /** Dock 防透字中性底色：压在材质模糊之上，消除底层文字重影与暖灰偏色（无对应 sys token）。 */
+  static get dockScrim(): string {
+    return Theme.light ? '#E6F1F3F5' : '#E0000000';
+  }
+
   static get panel(): Resource {
     return Theme.bgCard;
   }
@@ -221,7 +226,7 @@ export struct IllustCard {
         if (this.pixelMap !== undefined) {
           Image(this.pixelMap)
             .width('100%')
-            .aspectRatio(this.coverRatio())
+            .height('100%')
             .objectFit(ImageFit.Cover)
             .borderRadius(Radius.medium)
         } else {
@@ -231,11 +236,21 @@ export struct IllustCard {
               .fontColor(Theme.textMuted)
           }
           .width('100%')
-          .aspectRatio(this.coverRatio())
+          .height('100%')
           .justifyContent(FlexAlign.Center)
           .borderRadius(Radius.medium)
           .backgroundColor(Theme.placeholder)
         }
+
+        // 底部轻量暗角：浅色插画上提升角标/播放符号对比度（渐变遮罩为必要硬编码）。
+        Column()
+          .width('100%')
+          .height('100%')
+          .linearGradient({
+            angle: 180,
+            colors: [['#00000000', 0.6], ['#59000000', 1.0]],
+          })
+          .hitTestBehavior(HitTestMode.None)
 
         Row({ space: 4 }) {
           if (this.illust.ratingLabel !== null) {
@@ -271,7 +286,11 @@ export struct IllustCard {
         }
       }
       .width('100%')
+      // 封面高度由 Stack 自身 aspectRatio 定死：百分比高度子节点在内容自适应 Stack 中
+      // 会按 maxHeight 约束解析，把封面撑到 maxHeight 露出灰块。
+      .aspectRatio(this.coverRatio())
       .constraintSize({ maxHeight: this.windowHeightVp * 0.5 })
+      .clip(true)
 
       Column({ space: 2 }) {
         Text(this.illust.title)
@@ -319,15 +338,29 @@ export struct IllustCard {
 export const GRID_MARGIN: number = 12;
 export const GRID_GAP: number = 12;
 
-/** 横屏/宽屏时按窗口宽度自动扩列，避免卡片过宽、封面过高导致文字被挤出视口。 */
+/** 横屏/宽屏断点列数：对齐官方 GridRow 默认断点 ["320vp","600vp","840vp"]（WindowSize 参考）。
+ * sm(<600) 保持用户设置；md(600–840，折叠展开) ≥3 列；lg/xl(≥840) 高视口（平板）≥4 列，
+ * 矮视口（手机横屏，高<500vp）保持 3 列保证可读性；上限 4。 */
 export function gridColumns(base: number): number {
   const w = AppStorage.get<number>('windowWidthVp');
   const width = w === undefined ? 0 : w;
-  if (width <= 0) {
+  if (width <= 0 || width < 600) {
     return base;
   }
-  const auto = Math.floor(width / 240);
-  return Math.max(base, Math.min(6, auto));
+  if (width < 840) {
+    return Math.max(base, 3);
+  }
+  const h = AppStorage.get<number>('windowHeightVp');
+  const height = h === undefined ? 0 : h;
+  if (height > 0 && height < 500) {
+    return Math.max(base, 3);
+  }
+  return Math.max(base, 4);
+}
+
+/** 网格内容底部避让单一来源：Dock 高 60 + 悬浮间距 max(ind-8,12) + 12 呼吸间隙。 */
+export function dockContentInset(bottomIndicatorHeight: number): number {
+  return 72 + Math.max(bottomIndicatorHeight - 8, 12);
 }
 
 /** 等高网格（按 columns 分行，保持稳定布局与滚动性能）。 */

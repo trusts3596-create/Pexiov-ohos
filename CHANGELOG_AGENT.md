@@ -2,6 +2,15 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-21（第十三轮）— Dock 防透字 + 卡片对比度 + 多形态断点 + 图标包核对
+- Dock 材质：新增 `Theme.dockScrim` 中性高不透明底（浅 `#E6F1F3F5` / 深 `#E0000000`）叠在 `backgroundBlurStyle(COMPONENT_THICK)` 上，消除暖灰偏色与下层卡片文字/点赞数重影；第十二轮动态模糊独立层、滑块居中、单层避让、`COLOR_MODE_NOT_SET` 全部保持。
+- 断点：`gridColumns` 改用官方 GridRow 默认阈值（`grid_row.d.ts:403-499`）：`<600vp` 用户基准列、`<840` ≥3、`≥840` 且高 `<500vp`（手机横屏）≥3、其余 ≥4（上限 4）；`display.on('foldStatusChange')` 折叠切换重读避让区；四页 `@StorageProp('windowWidthVp')` 响应。
+- 卡片：封面 Stack `aspectRatio + maxHeight + clip(true)` 修横屏标题压图；底部整高暗角渐变 stop 0.6→1 提升浅色插画角标对比；`dockContentInset(ind)=72+max(ind-8,12)` 单一来源替换各页旧避让；推荐/排行/星标 Scroll 内容 Column 补 `width('100%')` 修窄列。
+- 灰块回归诚实记录：百分比高度子节点在内容自适应 Stack 中按 `maxHeight` 约束解析（实测 467vp≈938×0.5），一级改整高渐变无效，最终改 Stack 自身定高；证据 `round13_bug_*` / `round13_mid_*`。最终修复 Clean 0 error / 0 warning；真机重装复核待用户设备空闲（交付时手机正被用户操作，已停止真机自动化）。
+- 四形态自检：竖屏真机实测；横屏 ≈984×441→3 列、折叠展开 707×773→3 列、平板 1440×960→4 列为代码级断点自检（模拟器全 x86_64，akinterop 1.2.0 无 ohos_x64 变体，arm64 HAP 装不进模拟器；ohosX64 尝试已回滚）。
+- 图标包：`小果冻的素材.zip` 仅启动器分层素材（192×192 #80E3E0+白 P），与已确认启动图标同源；新增 0 / 替换 0 / 未覆盖 0，launcher 与 COLOR_MODE_NOT_SET 未动（`docs/icon-sources.md` §6）。
+- 产物：签名 HAP 16,601,893 B / `bb30549e…`，旧包归档 `…-20261221-2333.hap`，Downloads 副本刷新。文档 `docs/multi-form-dock-contrast.md`。
+
 ## 2026-12-21（第十二轮）— Dock 动态模糊（仅公开 ArkUI API）
 - 新增 `common/DockMotion.ets`：拖拽 `GestureEvent.velocityX` / 滚动 `onDidScroll` 逐帧偏移归一化为 0..1 活动度，32ms + 死区 0.04 节流写 `AppStorage('dockMotion')`，Idle/松手立即归零 + 140ms 空闲兜底。
 - `Index.ets` 双层材质：底座 `backgroundBlurStyle(COMPONENT_THICK)` 不变；新增与 Dock 同足迹的透明层 `backdropBlur(dockBlur)`（上限 24vp、`HitTestMode.None` 不拦手势），归零时 260ms EaseOut 恢复基准；拖拽期滑块胶囊 `scale 1→1.06` 中心缩放过渡。踩坑：外壳直接叠 `backdropBlur(0)` 会覆盖材质模糊（静态底座消失），故改独立层；证据 `round12_regression_single_layer.jpeg`。

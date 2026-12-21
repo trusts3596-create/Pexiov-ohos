@@ -5,6 +5,7 @@ import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, GRID_MARGIN, gridColumns, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
+import { dockContentInset } from '../components/Glass';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 /**
@@ -13,6 +14,7 @@ import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 @Component
 export struct FavoritesPage {
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
+  @StorageProp('windowWidthVp') windowWidthVp: number = 0;
   onOpen: (route: Route) => void = () => {
   };
   @State favorites: Illust[] = [];
@@ -122,7 +124,8 @@ export struct FavoritesPage {
                 },
               })
             }
-            .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: 80 + this.bottomIndicatorHeight })
+            .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: dockContentInset(this.bottomIndicatorHeight) })
+            .width('100%')
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)

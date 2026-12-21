@@ -7,8 +7,9 @@ import { NavManager } from '../common/NavManager';
 import { PixivService } from '../services/PixivService';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
 import { core } from '../common/Bridge';
-import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GlassBackground, IllustGrid, StatusHint, Theme, gridColumns } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
+import { dockContentInset } from '../components/Glass';
 import {
   Icon,
   ICON_CLOSE,
@@ -211,6 +212,7 @@ struct TagTile {
 @Component
 export struct SearchPage {
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
+  @StorageProp('windowWidthVp') windowWidthVp: number = 0;
   onOpen: (route: Route) => void = () => {
   };
   /** Notifies the host shell when the search box enters/leaves editing (dock hides while editing). */
@@ -772,7 +774,7 @@ export struct SearchPage {
         Column({ space: 10 }) {
           IllustGrid({
             items: this.items,
-            columns: AppState.get().columns,
+            columns: gridColumns(AppState.get().columns),
             onTap: (illust: Illust) => {
               this.onOpen(new Route('detail', illust));
             },
@@ -1033,7 +1035,7 @@ export struct SearchPage {
           Column() {
             this.resultArea()
           }
-          .padding({ left: 16, right: 16, bottom: 80 + this.bottomIndicatorHeight })
+          .padding({ left: 16, right: 16, bottom: dockContentInset(this.bottomIndicatorHeight) })
           .width('100%')
         }
         .layoutWeight(1)

@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { curves, KeyboardAvoidMode, window } from '@kit.ArkUI';
+import { curves, display, KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { vibrator } from '@kit.SensorServiceKit';
 import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
@@ -123,6 +123,7 @@ struct Index {
       } catch (e) {
       }
       this.setupKeyboardObserver();
+      this.setupFoldObserver();
       await AppState.get().init(this.context);
       AppState.get().applyTheme();
       await DownloadManager.init(this.context);
@@ -144,6 +145,32 @@ struct Index {
       } catch (e) {
       }
       this.mainWindow = undefined;
+    }
+    try {
+      display.off('foldStatusChange');
+    } catch (e) {
+    }
+  }
+
+  /** 折叠态变化：同步展开标记并重读手势指示条避让（窗口尺寸另由根容器 onAreaChange 同步）。 */
+  private setupFoldObserver(): void {
+    try {
+      if (!display.isFoldable()) {
+        return;
+      }
+      const publish = (status: display.FoldStatus): void => {
+        AppStorage.setOrCreate('foldExpanded', status === display.FoldStatus.FOLD_STATUS_EXPANDED);
+        if (this.mainWindow !== undefined) {
+          try {
+            const area = this.mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
+            AppStorage.setOrCreate('bottomIndicatorHeight', this.getUIContext().px2vp(area.bottomRect.height));
+          } catch (e) {
+          }
+        }
+      };
+      publish(display.getFoldStatus());
+      display.on('foldStatusChange', publish);
+    } catch (e) {
     }
   }
 
@@ -748,6 +775,7 @@ struct Index {
     .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
     .borderRadius(Radius.large)
     .backgroundBlurStyle(BlurStyle.COMPONENT_THICK)
+    .backgroundColor(Theme.dockScrim)
     .border({ width: 0.5, color: Theme.isLight() ? '#33000000' : '#40FFFFFF' })
     .clip(true)
     .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
