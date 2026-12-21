@@ -7,7 +7,7 @@ import { NavManager } from '../common/NavManager';
 import { PixivService } from '../services/PixivService';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
 import { core } from '../common/Bridge';
-import { GlassBackground, IllustGrid, StatusHint, Theme, gridColumns } from '../components/Glass';
+import { GlassBackground, GRID_MARGIN, IllustGrid, StatusHint, Theme, gridColumns } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import {
@@ -865,7 +865,7 @@ export struct SearchPage {
               .fontColor(Theme.textPrimary)
           }
           .width('100%')
-          .padding({ left: 16, right: 16, top: 14, bottom: 8 })
+          .padding({ left: GRID_MARGIN, right: GRID_MARGIN, top: 14, bottom: 8 })
           .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 }))
             .animation({ duration: 150, curve: Curve.EaseOut }))
         }
@@ -921,7 +921,7 @@ export struct SearchPage {
               })
           }
         }
-        .padding({ left: 16, right: 16, top: this.editing ? 14 : 0, bottom: 8 })
+        .padding({ left: GRID_MARGIN, right: GRID_MARGIN, top: this.editing ? 14 : 0, bottom: 8 })
         .width('100%')
 
         // Category switch (works / users / novels), sort only in browse/results mode
@@ -954,7 +954,7 @@ export struct SearchPage {
             }, (s: SortChip) => '' + s.value)
           }
         }
-        .padding({ left: 16, right: 16, bottom: 8 })
+        .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: 8 })
         .width('100%')
 
         if (this.mode === 'works' && this.searched && !this.editing) {
@@ -1028,14 +1028,14 @@ export struct SearchPage {
             .border({ width: 1, color: Theme.glassBorder })
           }
           .width('100%')
-          .padding({ left: 16, right: 16, bottom: 8 })
+          .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: 8 })
         }
 
         Scroll() {
           Column() {
             this.resultArea()
           }
-          .padding({ left: 16, right: 16, bottom: dockContentInset(this.bottomIndicatorHeight) })
+          .padding({ left: GRID_MARGIN, right: GRID_MARGIN, bottom: dockContentInset(this.bottomIndicatorHeight) })
           .width('100%')
         }
         .layoutWeight(1)

@@ -91,3 +91,19 @@ vp 换算：真机 hidumper 1276×2848px、phyWidth 70mm → ≈463dpi；模拟�
   未签名 16,420,954 B / `48e3f710…`；第十二轮包归档 `…-20261221-2333.hap`；Downloads 副本已刷新。
 - 截图：`round13_phone_portrait/rank/snap`（真机竖屏）、`round13_bug_fav/bug_drag`（回归证据）、
   `round13_mid_fav/mid_rec`（一级修复后仍残留灰块的证据）。
+## 9. 第十三轮补充（23:35–23:43）：灰块真机消除 + 卡片边角/间距统一
+
+- r13d 真机重装（23:35）实测：星标/排行封面与标题紧密衔接，灰块消除（`round13d_fav/rank/rec.jpeg`）；
+  Dock 居中、防透字、单层避让保持。证实第 4 节真根因修复有效。
+- 用户追加：推荐页卡片两侧边角与间距。改动（r13e）：
+  - 封面 Stack 增 `.borderRadius(Radius.medium)`（官方 level8=16vp）+ 既有 `clip(true)`：
+    Image/占位/暗角/角标统一被同一圆角矩形裁切，移除 Image 与占位各自的 borderRadius，消除侧角直角/裁切不一致。
+  - `GRID_MARGIN 12→16`、`GRID_GAP 12→16`（单一常量，推荐/排行/星标/搜索共用）：消除外侧贴边与中缝过窄；
+    搜索页 5 处硬编码 16vp 页边距改引 `GRID_MARGIN`，全仓页边距单源。
+  - 占位灰块与已加载插画共用同一 Stack 的 `aspectRatio + maxHeight` 约束（均 100% 填充），同排比例由
+    `IllustGrid.rowRatio` 统一，轮廓不再错位。
+- r13e Clean + Debug 0 error / 0 warning（`build_r13e*.log`）；真机重装实测推荐页边距/中缝/圆角/无灰块
+  （`round13e_rec0/rec1.jpeg`）。签名 HAP 16,601,782 B / `74873b94…`；r13d 包归档 `…-20261221-2343.hap`；
+  Downloads 副本刷新。
+- 看图页顶栏「1/1」红圈为用户手动标注，非 Bug，未改动。
+- 折叠屏模拟器实测与横屏实测：见 `docs/x64-unlock-handover.md`（用户已批准解锁工具链升级）。

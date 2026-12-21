@@ -10,6 +10,8 @@
 - 四形态自检：竖屏真机实测；横屏 ≈984×441→3 列、折叠展开 707×773→3 列、平板 1440×960→4 列为代码级断点自检（模拟器全 x86_64，akinterop 1.2.0 无 ohos_x64 变体，arm64 HAP 装不进模拟器；ohosX64 尝试已回滚）。
 - 图标包：`小果冻的素材.zip` 仅启动器分层素材（192×192 #80E3E0+白 P），与已确认启动图标同源；新增 0 / 替换 0 / 未覆盖 0，launcher 与 COLOR_MODE_NOT_SET 未动（`docs/icon-sources.md` §6）。
 - 产物：签名 HAP 16,601,893 B / `bb30549e…`，旧包归档 `…-20261221-2333.hap`，Downloads 副本刷新。文档 `docs/multi-form-dock-contrast.md`。
+- 补充（23:35–23:43）：r13d 真机实测灰块消除（`round13d_*`）；r13e 封面 Stack 统一 `borderRadius(Radius.medium)+clip`、移除 Image/占位各自圆角；`GRID_MARGIN/GRID_GAP 12→16` 单源、搜索页 5 处 16vp 改引常量；占位与插画共用 Stack 定高约束。r13e Clean 0/0 + 真机实测（`round13e_rec0/rec1`）。HAP 16,601,782 B / `74873b94…`，r13d 归档 `…-20261221-2343.hap`。看图页顶栏红圈为用户标注非 Bug 未动。
+- 折叠屏/横屏模拟器实测：用户批准解锁工具链（Kotlin 2.4.21-0.2.0-05 + akinterop 1.3.0-12 含 ohos_x64），交接见 `docs/x64-unlock-handover.md`。
 
 ## 2026-12-21（第十二轮）— Dock 动态模糊（仅公开 ArkUI API）
 - 新增 `common/DockMotion.ets`：拖拽 `GestureEvent.velocityX` / 滚动 `onDidScroll` 逐帧偏移归一化为 0..1 活动度，32ms + 死区 0.04 节流写 `AppStorage('dockMotion')`，Idle/松手立即归零 + 140ms 空闲兜底。

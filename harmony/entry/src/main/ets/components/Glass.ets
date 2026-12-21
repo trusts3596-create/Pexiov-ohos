@@ -228,7 +228,6 @@ export struct IllustCard {
             .width('100%')
             .height('100%')
             .objectFit(ImageFit.Cover)
-            .borderRadius(Radius.medium)
         } else {
           Column() {
             Text(this.illust.typeLabel)
@@ -238,7 +237,6 @@ export struct IllustCard {
           .width('100%')
           .height('100%')
           .justifyContent(FlexAlign.Center)
-          .borderRadius(Radius.medium)
           .backgroundColor(Theme.placeholder)
         }
 
@@ -290,6 +288,7 @@ export struct IllustCard {
       // 会按 maxHeight 约束解析，把封面撑到 maxHeight 露出灰块。
       .aspectRatio(this.coverRatio())
       .constraintSize({ maxHeight: this.windowHeightVp * 0.5 })
+      .borderRadius(Radius.medium)
       .clip(true)
 
       Column({ space: 2 }) {
@@ -335,8 +334,8 @@ export struct IllustCard {
 }
 
 /** 统一卡片网格度量：页面左右边距与行/列间距（vp）。 */
-export const GRID_MARGIN: number = 12;
-export const GRID_GAP: number = 12;
+export const GRID_MARGIN: number = 16;
+export const GRID_GAP: number = 16;
 
 /** 横屏/宽屏断点列数：对齐官方 GridRow 默认断点 ["320vp","600vp","840vp"]（WindowSize 参考）。
  * sm(<600) 保持用户设置；md(600–840，折叠展开) ≥3 列；lg/xl(≥840) 高视口（平板）≥4 列，
