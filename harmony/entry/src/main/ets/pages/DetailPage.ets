@@ -1,4 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
+import { Radius } from '../common/Radius';
 import { image } from '@kit.ImageKit';
 import { AppState } from '../common/AppState';
 import { emptyIllust } from '../common/Defaults';
@@ -328,7 +329,7 @@ export struct DetailPage {
                 .fontColor(this.beVisibility === 'private' ? Color.White : Theme.textSecondary)
                 .backgroundColor(this.beVisibility === 'private' ? Theme.accentStrong : Theme.glass)
                 .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-                .borderRadius(14)
+                .borderRadius(Radius.capsule)
                 .onClick(() => {
                   this.beVisibility = 'private';
                 })
@@ -337,7 +338,7 @@ export struct DetailPage {
                 .fontColor(this.beVisibility === 'public' ? Color.White : Theme.textSecondary)
                 .backgroundColor(this.beVisibility === 'public' ? Theme.accentStrong : Theme.glass)
                 .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-                .borderRadius(14)
+                .borderRadius(Radius.capsule)
                 .onClick(() => {
                   this.beVisibility = 'public';
                 })
@@ -354,7 +355,7 @@ export struct DetailPage {
                 .layoutWeight(1)
                 .height(38)
                 .backgroundColor(Theme.glass)
-                .borderRadius(12)
+                .borderRadius(Radius.small)
                 .onChange((value: string) => {
                   this.beDraft = value;
                 })
@@ -380,7 +381,7 @@ export struct DetailPage {
                     Icon({ name: ICON_CLOSE, iconSize: 11, color: Theme.accent })
                   }
                   .padding({ left: 10, right: 8, top: 5, bottom: 5 })
-                  .borderRadius(12)
+                  .borderRadius(Radius.capsule)
                   .backgroundColor(Theme.glass)
                   .margin({ right: 6, bottom: 6 })
                   .onClick(() => {
@@ -400,7 +401,7 @@ export struct DetailPage {
                     .fontColor(this.beTags.indexOf(tag) >= 0 ? Theme.accent : Theme.textSecondary)
                     .backgroundColor(Theme.glass)
                     .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-                    .borderRadius(12)
+                    .borderRadius(Radius.capsule)
                     .margin({ right: 6, bottom: 6 })
                     .onClick(() => {
                       this.toggleBookmarkTag(tag);
@@ -469,7 +470,7 @@ export struct DetailPage {
         }
         .padding(16)
         .width('100%')
-        .borderRadius(20)
+        .borderRadius(Radius.large)
         .backgroundColor(Theme.panel)
         .border({ width: 1, color: Theme.glassBorder })
       }
@@ -506,7 +507,7 @@ export struct DetailPage {
                 .width('100%')
                 .constraintSize({ maxHeight: 520 })
                 .objectFit(ImageFit.Contain)
-                .borderRadius(18)
+                .borderRadius(Radius.medium)
                 .onClick(() => {
                   this.onOpen(new Route(ROUTE_VIEWER, this.illust));
                 })
@@ -523,18 +524,18 @@ export struct DetailPage {
               .width('100%')
               .height(260)
               .justifyContent(FlexAlign.Center)
-              .borderRadius(18)
+              .borderRadius(Radius.medium)
               .backgroundColor(Theme.glass)
             }
             if (this.illust.pageLabel !== null || this.illust.ratingLabel !== null) {
               Row({ space: 6 }) {
                 if (this.illust.ratingLabel !== null) {
                   Text(this.illust.ratingLabel).fontSize(11).fontColor(Color.White)
-                    .backgroundColor('#CCFF5C7A').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(8)
+                    .backgroundColor('#CCFF5C7A').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(Radius.badge)
                 }
                 if (this.illust.pageLabel !== null) {
                   Text(this.illust.pageLabel).fontSize(11).fontColor(Color.White)
-                    .backgroundColor('#99000000').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(8)
+                    .backgroundColor('#99000000').padding({ left: 8, right: 8, top: 3, bottom: 3 }).borderRadius(Radius.badge)
                 }
               }
               .padding(10)
@@ -590,7 +591,7 @@ export struct DetailPage {
                   .fontColor(AppState.get().isMuted('tag', tag.toLowerCase()) ? Theme.textMuted : Theme.textPrimary)
                   .backgroundColor(Theme.glass)
                   .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-                  .borderRadius(12)
+                  .borderRadius(Radius.capsule)
                   .margin({ right: 6, bottom: 6 })
                   .gesture(LongPressGesture().onAction(() => {
                     this.mute('tag', tag, tag);
@@ -700,7 +701,7 @@ export struct DetailPage {
                 .padding(10)
                 .width('48%')
                 .margin({ right: '2%', bottom: 8 })
-                .borderRadius(12)
+                .borderRadius(Radius.medium)
                 .backgroundColor(Theme.glass)
                 .alignItems(HorizontalAlign.Start)
                 .onClick(() => {

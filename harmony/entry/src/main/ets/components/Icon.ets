@@ -1,3 +1,4 @@
+import { Radius } from '../common/Radius';
 /**
  * Unified icon names. Every icon is converted from the upstream Android Pexiov app's own icon
  * definitions (NexioUI Compose ImageVector files, see docs/icon-sources.md for the exact upstream
@@ -82,7 +83,7 @@ export struct IconButton {
       Icon({ name: this.name, iconSize: this.iconSize, color: this.color })
     }
     .padding(this.iconPad)
-    .borderRadius(this.iconPad + this.iconSize / 2)
+    .borderRadius(Radius.circle)
     .opacity(this.pressed ? 0.5 : (this.isEnabled ? 1 : 0.35))
     .onTouch((event: TouchEvent) => {
       if (!this.isEnabled) {

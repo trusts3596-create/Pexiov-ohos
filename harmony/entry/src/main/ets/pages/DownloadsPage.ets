@@ -1,4 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
+import { Radius } from '../common/Radius';
 import { DownloadManager, DownloadPageRow, DownloadStateView } from '../services/DownloadManager';
 import { Theme } from '../components/Glass';
 import { BackAction } from '../components/Icon';
@@ -138,7 +139,7 @@ export struct DownloadsPage {
                   .width('100%')
               }
               .padding(12)
-              .borderRadius(14)
+              .borderRadius(Radius.medium)
               .backgroundColor(Theme.glass)
               .border({ width: 1, color: Theme.glassBorder })
             }

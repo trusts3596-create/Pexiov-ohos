@@ -1,4 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
+import { Radius } from '../common/Radius';
 import { webview } from '@kit.ArkWeb';
 import { AuthService } from '../services/AuthService';
 import { Theme } from '../components/Glass';
@@ -125,7 +126,7 @@ export struct LoginPage {
         }
         .padding(16)
         .margin({ left: 16, right: 16 })
-        .borderRadius(16)
+        .borderRadius(Radius.medium)
         .backgroundColor(Theme.glass)
         .border({ width: 1, color: Theme.glassBorder })
       } else {

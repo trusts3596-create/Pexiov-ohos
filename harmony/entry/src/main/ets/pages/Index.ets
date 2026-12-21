@@ -1,4 +1,5 @@
 import { common } from '@kit.AbilityKit';
+import { Radius } from '../common/Radius';
 import { KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { AppState } from '../common/AppState';
 import { NavManager, routeIdentity } from '../common/NavManager';
@@ -73,7 +74,7 @@ const TAB_SEARCH: number = 2;
 @Entry
 @Component
 struct Index {
-  @StorageProp('themeTick') themeTick: number = 0;
+  @StorageProp('themeTick') @Watch('onThemeTick') themeTick: number = 0;
   @State ready: boolean = false;
   @State initError: string = '';
   @State tab: number = 0;
@@ -82,6 +83,12 @@ struct Index {
   @State visibleTick: number = 0;
   @State keyboardShown: boolean = false;
   @State searchEditing: boolean = false;
+  // Safe-area insets (vp) derived from the system AvoidArea while in immersive full-screen layout.
+  @State topInset: number = 0;
+  @State bottomInset: number = 0;
+  private topInsetPx: number = 0;
+  private bottomSysPx: number = 0;
+  private bottomIndPx: number = 0;
   private tabHistory: number[] = [];
   private hiddenBackHandler: (() => boolean) | undefined = undefined;
   private context: common.UIAbilityContext | undefined = undefined;
@@ -97,8 +104,7 @@ struct Index {
       this.setupKeyboardObserver();
       await AppState.get().init(this.context);
       AppState.get().applyTheme();
-      await DownloadManager.init(this.context);
-      await HiddenMediaStore.get().init(this.context);
+      await DownloadManager.init(this.context);      await HiddenMediaStore.get().init(this.context);
       await AuthService.init();
       // Resume waiting download tasks persisted from a previous run.
       DownloadManager.run();
@@ -119,6 +125,52 @@ struct Index {
     }
   }
 
+  /** Keep system bar foreground (status icons / gesture indicator) and window background in sync with the theme. */
+  onThemeTick(): void {
+    this.applySystemBarStyle();
+  }
+
+  private async applySystemBarStyle(): Promise<void> {
+    if (this.mainWindow === undefined) {
+      return;
+    }
+    const content = Theme.isLight() ? '#FF151B26' : '#FFFFFFFF';
+    try {
+      await this.mainWindow.setWindowSystemBarProperties({
+        statusBarColor: '#00000000',
+        navigationBarColor: '#00000000',
+        statusBarContentColor: content,
+        navigationBarContentColor: content,
+      });
+    } catch (e) {
+    }
+    try {
+      this.mainWindow.setWindowBackgroundColor(Theme.bgBottom);
+    } catch (e) {
+    }
+  }
+
+  private recomputeInsets(): void {
+    const ui = this.getUIContext();
+    this.topInset = ui.px2vp(this.topInsetPx);
+    this.bottomInset = ui.px2vp(Math.max(this.bottomSysPx, this.bottomIndPx));
+  }
+
+  private readAvoidAreas(win: window.Window): void {
+    try {
+      const sys = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      this.topInsetPx = sys.topRect.height;
+      this.bottomSysPx = sys.bottomRect.height;
+    } catch (e) {
+    }
+    try {
+      const ind = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
+      this.bottomIndPx = ind.bottomRect.height;
+    } catch (e) {
+    }
+    this.recomputeInsets();
+  }
+
   private setupKeyboardObserver(): void {
     if (this.context === undefined) {
       return;
@@ -126,6 +178,8 @@ struct Index {
     try {
       window.getLastWindow(this.context).then((win: window.Window) => {
         this.mainWindow = win;
+        this.applySystemBarStyle();
+        this.readAvoidAreas(win);
         try {
           const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_KEYBOARD);
           const shown = area.bottomRect.height > 0;
@@ -139,6 +193,13 @@ struct Index {
               const shown = options.area.bottomRect.height > 0;
               NavManager.setKeyboardVisible(shown);
               this.keyboardShown = shown;
+            } else if (options.type === window.AvoidAreaType.TYPE_SYSTEM) {
+              this.topInsetPx = options.area.topRect.height;
+              this.bottomSysPx = options.area.bottomRect.height;
+              this.recomputeInsets();
+            } else if (options.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
+              this.bottomIndPx = options.area.bottomRect.height;
+              this.recomputeInsets();
             }
           });
         } catch (e) {
@@ -439,7 +500,7 @@ struct Index {
                       }
                       .layoutWeight(1)
                       .padding({ top: 8, bottom: 6 })
-                      .borderRadius(16)
+                      .borderRadius(Radius.capsule)
                       .backgroundColor(this.tab === item.id ? Theme.dockActive : Color.Transparent)
                       .onClick(() => {
                         this.switchTab(item.id);
@@ -449,7 +510,7 @@ struct Index {
                   .width('94%')
                   .margin({ bottom: 8, top: 4 })
                   .padding({ left: 6, right: 6 })
-                  .borderRadius(24)
+                  .borderRadius(Radius.capsule)
                   .backgroundColor(Theme.dock)
                   .border({ width: 1, color: Theme.glassBorder })
                   .backdropBlur(18)
@@ -473,6 +534,7 @@ struct Index {
             }
             .width('100%')
             .height('100%')
+            .padding({ top: this.topInset, bottom: this.bottomInset })
           }
         }
         .width('100%')

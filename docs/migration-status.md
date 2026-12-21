@@ -1,6 +1,6 @@
 # 迁移状态与阶段记录
 
-- 最近更新：2026-12-21（第六轮：搜索页专项优化——键盘联动隐藏 Dock / 编辑态历史优先与分类建议 / 紧凑可展开标签墙 / 图标体系改为上游 NexioUI 矢量转换；详见 `docs/search-page-optimization.md`、`docs/icon-sources.md`）
+- 最近更新：2026-12-21（第七轮：全局圆角 Token 统一 + 底部黑边（Window Navigation Area）修复 + `NATIVE_CAPABILITY_AUDIT.md` 原生能力审计、`CHANGELOG_AGENT.md`；详见 `docs/radius-and-window-fix.md`）
 - 上游基线：`Rinrroy/Pexiov` `2f335c9`（v1.6.119）
 - 当前分支：`harmony`
 

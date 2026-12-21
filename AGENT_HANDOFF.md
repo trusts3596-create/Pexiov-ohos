@@ -2,7 +2,7 @@
 
 - 交接时间：2026-12-21（Asia/Shanghai）
 - 原 Agent 平台：TraeCode（本地 Windows 开发环境，模型 DeepSeek-V4.1-Flash-1214）
-- 当前完成阶段（2026-12-21 22:00 更新，第六轮）：**搜索页专项优化完成**（键盘弹出自动隐藏 Dock、编辑态专用界面、历史优先+单条删除/清空、分类对应建议与真实标签联想接入、紧凑可展开标签墙、Scroll 顶部对齐修复、原生 Search 样式与状态反馈）已实测；**图标体系改为遵循上游 Android/NexioUI**：17 个 SVG 由上游 Compose ImageVector 原样转换（`tools/convert-nexioui-icons.js`），统一 `Icon/IconButton/BackAction` 组件（`docs/icon-sources.md`），Dock/返回/收藏/下载/刷新/筛选/展开收起/隐藏媒体等字符图标全部替换已上机验证渲染
+- 当前完成阶段（2026-12-21 22:10 更新，第七轮）：**圆角规范统一 + 底部黑边修复 + 原生能力审计**——新增 `common/Radius.ets` 等 6 个语义 Token（63 处硬编码圆角全部替换，隐藏媒体用 `HiddenRadius`）；`EntryAbility` 开启 `setWindowLayoutFullScreen(true)` + `GlassBackground.expandSafeArea` + `Index` 基于 `getWindowAvoidArea(TYPE_SYSTEM/TYPE_NAVIGATION_INDICATOR)`/`avoidAreaChange` 动态 insets + 主题同步系统栏前景色，底部纯黑断层消失、渐变延伸至手势条下方、Dock 位于安全区（模拟器验证）；新增 `NATIVE_CAPABILITY_AUDIT.md`（实查：当前 SDK 无 UIDesignKit/HDS、无 ShareKit；PhotoViewPicker/pasteboard/Refresh 可用未接入）、`CHANGELOG_AGENT.md`、`docs/radius-and-window-fix.md`。第六轮：搜索页专项优化 + 图标体系上游化（NexioUI 转换 17 SVG + `Icon/IconButton/BackAction`，已实测）
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 
@@ -72,6 +72,12 @@
 - 图标体系：`components/Icon.ets`（`Icon/IconButton/BackAction` + `ICON_*` 常量 + `upstreamIconSource`）、`resources/rawfile/icons/` 17 个 SVG（来自 NexioUI@0.1.11 `Regular` 变体转换，`tools/convert-nexioui-icons.js`）、隐藏媒体 `components/HdIcon.ets` + 4 个同源 SVG；已替换 Dock、返回、收藏/已收藏、收藏数、下载/下载本页/导出TXT、设置/隐藏媒体/下载队列入口、刷新、筛选、展开收起、历史删除、标签移除、动图播放角标等；桌面图标保持 HarmonyOS 模板（见 icon-sources §5）。
 - 实测：`artifacts/screenshots/19…32_*`（优化后搜索各状态 + 新图标渲染：Dock/搜索页/我的/排行）；验收 1–10 全部通过，真实标签联想待有词条标签复测（`miku` 无词条/受限流时显示直接搜索项）。
 - HAP：新包 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`（16,596,718 B，sha256 `2eb64ae1…`，已安装模拟器）；旧包存为 `…-signed-20261221-2145.hap`（16,450,774 B，`3bb0ad6e…`）、`…-signed-20261221-2118.hap`（16,374,210 B，`09e40ba7…`）及对应 unsigned。
+
+### 2026-12-21 第七轮已完成（圆角统一 + 底部黑边修复 + 原生能力审计，详见 `docs/radius-and-window-fix.md`、`NATIVE_CAPABILITY_AUDIT.md`、`CHANGELOG_AGENT.md`）
+- 圆角：`common/Radius.ets`（capsule/large/medium/small/circle/badge）+ hidden-media `HiddenRadius`；63 处 `borderRadius` 全部改用 Token（Dock 外框/选中项胶囊、Search 胶囊、分类/筛选 chips 胶囊、卡片/列表行 16、弹窗 24、角标 8、头像/圆形按钮 circle）。
+- 窗口：`EntryAbility.onWindowStageCreate` `setWindowLayoutFullScreen(true)`；`GlassBackground` `.expandSafeArea([SYSTEM],[TOP,BOTTOM])`；`Index` 新增 `topInset/bottomInset`（`getWindowAvoidArea(TYPE_SYSTEM)` top/bottom、`TYPE_NAVIGATION_INDICATOR` bottom，`avoidAreaChange` 实时更新，仅对内容容器统一 padding；`applySystemBarStyle()` 按主题设置系统栏前景色/透明背景 + 窗口背景色，`@StorageProp('themeTick') @Watch('onThemeTick')` 触发）。模拟器实测：推荐/排行页黑带消失、渐变延伸至手势条下、Dock 与手势条间距正常；`bb_fix2_search_kb` 因用户占用模拟器未采到本轮键盘弹出截图（待复核）。
+- 审计结论：当前 SDK（HarmonyOS 26.0.1 / API 26）无 `@kit.UIDesignKit`、无 HdsNavigation/HdsTabs/hdsMaterial、无 `@kit.ShareKit`/systemShare；ArkUI 原生能力已用（Search/Scroll/ImageKit/AVPlayer/ArkWeb/AssetStore/IMEKit/TransitionEffect/expandSafeArea/Refresh 可用未接）；PhotoViewPicker、pasteboard 可用未接；完整表见 `NATIVE_CAPABILITY_AUDIT.md` 并严格区分已实现/已编译/模拟器验证/真机验证。
+- HAP：新包 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`（16,608,840 B，sha256 `84f30897…`，已安装模拟器）；旧包保留为 `…-signed-20261221-2159.hap`（第六轮 `2eb64ae1…`）、`…-2145.hap`（第五轮 `3bb0ad6e…`）、`…-2118.hap`（第四轮 `09e40ba7…`）及对应 unsigned。
 
 ### 尚未开始（详见 `docs/migration-status.md`）
 - 🟡/⬜ 项：热门标签墙封面补齐与 UI、在线标签联想、页面切换动画、连续竖读漫画、动图 ugoira 逐帧播放、关注列表/分组、通知/画师新作提醒、小说导出 TXT、AI 批量翻译/漫画气泡回填/翻译缓存、主题/壁纸取色/模糊顶栏、图片缓存管理、检查更新、多语言 I18n、首次引导、后台下载/断点续传、ECH、系统分享/链接接管、x86_64 模拟器产物

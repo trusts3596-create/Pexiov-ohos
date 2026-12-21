@@ -1,4 +1,5 @@
 import { AppState } from '../common/AppState';
+import { Radius } from '../common/Radius';
 import { Illust } from '../common/Types';
 import { Route, ROUTE_LOGIN } from '../common/Router';
 import { PixivService } from '../services/PixivService';
@@ -126,7 +127,7 @@ export struct RecommendPage {
           .width('86%')
           .padding(20)
           .margin({ top: 60 })
-          .borderRadius(18)
+          .borderRadius(Radius.medium)
           .backgroundColor(Theme.glass)
           .border({ width: 1, color: Theme.glassBorder })
         } else if (this.loading) {

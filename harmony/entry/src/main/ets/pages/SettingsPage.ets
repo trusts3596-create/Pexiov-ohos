@@ -1,4 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
+import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { Route, ROUTE_HIDDEN } from '../common/Router';
 import { AuthService } from '../services/AuthService';
@@ -226,7 +227,7 @@ export struct SettingsPage {
     }
     .width('100%')
     .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-    .borderRadius(14)
+    .borderRadius(Radius.medium)
     .backgroundColor(Theme.glass)
     .border({ width: 1, color: Theme.glassBorder })
   }
@@ -281,7 +282,7 @@ export struct SettingsPage {
           }
           .width('100%')
           .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-          .borderRadius(14)
+          .borderRadius(Radius.medium)
           .backgroundColor(Theme.glass)
 
           Row() {
@@ -298,7 +299,7 @@ export struct SettingsPage {
           }
           .width('100%')
           .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-          .borderRadius(14)
+          .borderRadius(Radius.medium)
           .backgroundColor(Theme.glass)
           .border({ width: 1, color: Theme.glassBorder })
           .onClick(() => {
@@ -338,7 +339,7 @@ export struct SettingsPage {
               }
               .width('100%')
               .padding({ left: 14, right: 10, top: 8, bottom: 8 })
-              .borderRadius(14)
+              .borderRadius(Radius.medium)
               .backgroundColor(Theme.glass)
               .border({ width: 1, color: Theme.glassBorder })
             }, (entry: MuteEntryJson) => entry.kind + ':' + entry.value)
@@ -425,7 +426,7 @@ export struct SettingsPage {
             }
           }
           .padding(12)
-          .borderRadius(14)
+          .borderRadius(Radius.medium)
           .backgroundColor(Theme.glass)
           .border({ width: 1, color: Theme.glassBorder })
 
@@ -481,7 +482,7 @@ export struct SettingsPage {
               .width('100%')
           }
           .padding(14)
-          .borderRadius(14)
+          .borderRadius(Radius.medium)
           .backgroundColor(Theme.glass)
           .border({ width: 1, color: Theme.glassBorder })
         }

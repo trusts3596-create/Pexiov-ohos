@@ -1,4 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
+import { Radius } from '../common/Radius';
 import { image } from '@kit.ImageKit';
 import { AppState } from '../common/AppState';
 import { Illust, UserProfile } from '../common/Types';
@@ -111,10 +112,10 @@ export struct ActorPage {
             Column({ space: 12 }) {
               Row({ space: 12 }) {
                 if (this.avatar !== undefined) {
-                  Image(this.avatar).width(64).height(64).borderRadius(32).objectFit(ImageFit.Cover)
+                  Image(this.avatar).width(64).height(64).borderRadius(Radius.circle).objectFit(ImageFit.Cover)
                 } else {
                   Column() { Text('画').fontSize(16).fontColor(Theme.textSecondary) }
-                    .width(64).height(64).borderRadius(32).backgroundColor(Theme.glassStrong).justifyContent(FlexAlign.Center)
+                    .width(64).height(64).borderRadius(Radius.circle).backgroundColor(Theme.glassStrong).justifyContent(FlexAlign.Center)
                 }
                 Column({ space: 4 }) {
                   Text(this.profile!.name)

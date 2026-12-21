@@ -1,4 +1,5 @@
 import { AppState } from '../common/AppState';
+import { Radius } from '../common/Radius';
 import { Illust } from '../common/Types';
 import { Route } from '../common/Router';
 import { PixivService } from '../services/PixivService';
@@ -120,7 +121,7 @@ export struct RankingPage {
                 .fontColor(this.mode === chip.value ? Color.White : (chip.r18 && !this.r18Allowed ? Theme.textMuted : Theme.textSecondary))
                 .backgroundColor(this.mode === chip.value ? Theme.accentStrong : Theme.glass)
                 .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-                .borderRadius(14)
+                .borderRadius(Radius.capsule)
                 .border({ width: 1, color: Theme.glassBorder })
                 .onClick(() => {
                   this.selectMode(chip.value, chip.r18);

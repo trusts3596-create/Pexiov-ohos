@@ -1,4 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
+import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { Illust } from '../common/Types';
 import { Route, ROUTE_DOWNLOADS, ROUTE_HIDDEN, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
@@ -83,7 +84,7 @@ export struct ProfilePage {
     }
     .width('100%')
     .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-    .borderRadius(14)
+    .borderRadius(Radius.medium)
     .backgroundColor(Theme.glass)
     .border({ width: 1, color: Theme.glassBorder })
     .onClick(() => {
@@ -118,7 +119,7 @@ export struct ProfilePage {
                 }
                 .width(48)
                 .height(48)
-                .borderRadius(24)
+                .borderRadius(Radius.circle)
                 .backgroundColor(Theme.glassStrong)
                 .justifyContent(FlexAlign.Center)
 
@@ -160,7 +161,7 @@ export struct ProfilePage {
               .width('100%')
             }
             .padding(14)
-            .borderRadius(18)
+            .borderRadius(Radius.medium)
             .backgroundColor(Theme.glass)
             .border({ width: 1, color: Theme.glassBorder })
 
@@ -234,7 +235,7 @@ export struct ProfilePage {
                 }
                 .width('100%')
                 .padding({ left: 12, right: 12, top: 9, bottom: 9 })
-                .borderRadius(12)
+                .borderRadius(Radius.medium)
                 .backgroundColor(Theme.glass)
                 .onClick(() => {
                   this.onOpen(new Route('detail', item));

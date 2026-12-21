@@ -1,4 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
+import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { Illust, Novel, PixivUser } from '../common/Types';
 import { Route } from '../common/Router';
@@ -64,10 +65,10 @@ struct UserRow {
   build() {
     Row({ space: 12 }) {
       if (this.avatar !== undefined) {
-        Image(this.avatar).width(44).height(44).borderRadius(22).objectFit(ImageFit.Cover)
+        Image(this.avatar).width(44).height(44).borderRadius(Radius.circle).objectFit(ImageFit.Cover)
       } else {
         Column() { Text('画').fontSize(12).fontColor(Theme.textSecondary) }
-          .width(44).height(44).borderRadius(22).backgroundColor(Theme.glassStrong).justifyContent(FlexAlign.Center)
+          .width(44).height(44).borderRadius(Radius.circle).backgroundColor(Theme.glassStrong).justifyContent(FlexAlign.Center)
       }
       Column({ space: 2 }) {
         Text(this.user.name).fontSize(15).fontColor(Theme.textPrimary)
@@ -79,7 +80,7 @@ struct UserRow {
     }
     .width('100%')
     .padding(12)
-    .borderRadius(14)
+    .borderRadius(Radius.medium)
     .backgroundColor(Theme.glass)
     .border({ width: 1, color: Theme.glassBorder })
     .onClick(() => {
@@ -112,10 +113,10 @@ struct NovelRow {
   build() {
     Row({ space: 12 }) {
       if (this.cover !== undefined) {
-        Image(this.cover).width(56).height(76).borderRadius(8).objectFit(ImageFit.Cover)
+        Image(this.cover).width(56).height(76).borderRadius(Radius.small).objectFit(ImageFit.Cover)
       } else {
         Column() { Text('小说').fontSize(11).fontColor(Theme.textSecondary) }
-          .width(56).height(76).borderRadius(8).backgroundColor(Theme.glassStrong).justifyContent(FlexAlign.Center)
+          .width(56).height(76).borderRadius(Radius.small).backgroundColor(Theme.glassStrong).justifyContent(FlexAlign.Center)
       }
       Column({ space: 3 }) {
         Text(this.novel.title).fontSize(14).fontColor(Theme.textPrimary).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -127,7 +128,7 @@ struct NovelRow {
     }
     .width('100%')
     .padding(12)
-    .borderRadius(14)
+    .borderRadius(Radius.medium)
     .backgroundColor(Theme.glass)
     .border({ width: 1, color: Theme.glassBorder })
     .onClick(() => {
@@ -185,7 +186,7 @@ struct TagTile {
     }
     .width('48.5%')
     .height(74)
-    .borderRadius(12)
+    .borderRadius(Radius.medium)
     .clip(true)
     .backgroundColor(Theme.glass)
     .border({ width: 1, color: Theme.glassBorder })
@@ -625,7 +626,7 @@ export struct SearchPage {
               .backgroundColor(Theme.glass)
               .border({ width: 1, color: Theme.glassBorder })
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .borderRadius(12)
+              .borderRadius(Radius.capsule)
               .margin({ right: 8, bottom: 8 })
               .onClick(() => {
                 this.query = kw;
@@ -692,7 +693,7 @@ export struct SearchPage {
               })
             }
             .padding({ left: 10, right: 6 })
-            .borderRadius(14)
+            .borderRadius(Radius.capsule)
             .backgroundColor(Theme.glass)
             .border({ width: 1, color: Theme.glassBorder })
             .margin({ right: 8, bottom: 8 })
@@ -732,7 +733,7 @@ export struct SearchPage {
             }
             .width('100%')
             .padding({ left: 12, right: 12, top: 11, bottom: 11 })
-            .borderRadius(12)
+            .borderRadius(Radius.medium)
             .backgroundColor(Theme.glass)
             .border({ width: 1, color: Theme.glassBorder })
             .onClick(() => {
@@ -871,7 +872,7 @@ export struct SearchPage {
             .layoutWeight(1)
             .height(44)
             .backgroundColor(Theme.glass)
-            .borderRadius(22)
+            .borderRadius(Radius.capsule)
             .border({ width: this.editing ? 1.5 : 1, color: this.editing ? Theme.accent : Theme.glassBorder })
             .animation({ duration: 180, curve: Curve.EaseOut })
             .placeholderColor(Theme.textMuted)
@@ -901,7 +902,7 @@ export struct SearchPage {
               .fontSize(14)
               .fontColor(Theme.accent)
               .padding({ left: 12, right: 12, top: 9, bottom: 9 })
-              .borderRadius(16)
+              .borderRadius(Radius.capsule)
               .backgroundColor(Theme.glass)
               .border({ width: 1, color: Theme.glassBorder })
               .opacity(this.cancelPressed ? 0.55 : 1)
@@ -931,7 +932,7 @@ export struct SearchPage {
               .backgroundColor(this.mode === m ? Theme.accentStrong : Theme.glass)
               .border({ width: 1, color: this.mode === m ? Theme.accentStrong : Theme.glassBorder })
               .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-              .borderRadius(14)
+              .borderRadius(Radius.capsule)
               .onClick(() => {
                 this.selectMode(m);
               })
@@ -986,7 +987,7 @@ export struct SearchPage {
                       .fontColor(this.minBookmarks === lv ? Color.White : Theme.textSecondary)
                       .backgroundColor(this.minBookmarks === lv ? Theme.accentStrong : Theme.glass)
                       .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-                      .borderRadius(12)
+                      .borderRadius(Radius.capsule)
                       .margin({ right: 6, bottom: 6 })
                       .onClick(() => {
                         this.minBookmarks = lv;
@@ -1004,7 +1005,7 @@ export struct SearchPage {
                       .fontColor(this.minViews === lv ? Color.White : Theme.textSecondary)
                       .backgroundColor(this.minViews === lv ? Theme.accentStrong : Theme.glass)
                       .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-                      .borderRadius(12)
+                      .borderRadius(Radius.capsule)
                       .margin({ right: 6, bottom: 6 })
                       .onClick(() => {
                         this.minViews = lv;
@@ -1022,7 +1023,7 @@ export struct SearchPage {
             }
             .padding(10)
             .width('100%')
-            .borderRadius(14)
+            .borderRadius(Radius.medium)
             .backgroundColor(Theme.glass)
             .border({ width: 1, color: Theme.glassBorder })
           }

@@ -1,4 +1,5 @@
 import { image } from '@kit.ImageKit';
+import { Radius } from '../common/Radius';
 import { ImageLoader } from '../common/ImageLoader';
 import { Illust } from '../common/Types';
 import { Icon, ICON_FAVORITES, ICON_PLAY } from './Icon';
@@ -114,6 +115,9 @@ export struct GlassBackground {
         angle: 160,
         colors: [[Theme.bgTop, 0.0], [Theme.bgBottom, 1.0]],
       })
+      // Extend the gradient drawing into the system status bar / gesture-navigation areas
+      // (immersive layout); layout of interactive content stays inside the safe area.
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }
 
@@ -197,7 +201,7 @@ export struct IllustCard {
             .width('100%')
             .aspectRatio(this.coverRatio())
             .objectFit(ImageFit.Cover)
-            .borderRadius({ topLeft: 16, topRight: 16 })
+            .borderRadius(Radius.medium)
         } else {
           Column() {
             Text(this.illust.typeLabel)
@@ -207,7 +211,7 @@ export struct IllustCard {
           .width('100%')
           .aspectRatio(this.coverRatio())
           .justifyContent(FlexAlign.Center)
-          .borderRadius({ topLeft: 16, topRight: 16 })
+          .borderRadius(Radius.medium)
           .backgroundColor(Theme.placeholder)
         }
 
@@ -218,7 +222,7 @@ export struct IllustCard {
               .fontColor(Color.White)
               .backgroundColor('#CCFF5C7A')
               .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-              .borderRadius(6)
+              .borderRadius(Radius.badge)
           }
           if (this.illust.pageLabel !== null) {
             Text(this.illust.pageLabel)
@@ -226,7 +230,7 @@ export struct IllustCard {
               .fontColor(Color.White)
               .backgroundColor('#99000000')
               .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-              .borderRadius(6)
+              .borderRadius(Radius.badge)
           }
           if (this.illust.aiType === 2) {
             Text('AI')
@@ -234,7 +238,7 @@ export struct IllustCard {
               .fontColor(Color.White)
               .backgroundColor('#99B07CFF')
               .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-              .borderRadius(6)
+              .borderRadius(Radius.badge)
           }
         }
         .padding(6)
@@ -274,7 +278,7 @@ export struct IllustCard {
     }
     .width('100%')
     .backgroundColor(Theme.glass)
-    .borderRadius(16)
+    .borderRadius(Radius.medium)
     .border({ width: 1, color: Theme.glassBorder })
     .clip(true)
     .onClick(() => {
