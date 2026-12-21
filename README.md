@@ -1,6 +1,6 @@
-# Pexiov · HarmonyOS NEXT 移植版（OHOS）
+# Pexiov · HarmonyOS NEXT 原生重构移植版（OHOS）
 
-非官方 **HarmonyOS NEXT（API 26 / ArkTS / ArkUI）** pixiv 客户端，基于上游 [Rinrroy/Pexiov](https://github.com/Rinrroy/Pexiov) v1.6.119 业务逻辑移植；Android 端 `app/` 原样保留未改动，鸿蒙实现位于 `harmony/` + `shared/`。
+非官方 **HarmonyOS NEXT（API 26 / ArkTS / ArkUI）** pixiv 客户端，基于上游 [Rinrroy/Pexiov](https://github.com/Rinrroy/Pexiov) v1.6.119 的**原生重构移植版**：界面与平台能力在 ArkTS/ArkUI 中原生重构（非 Compose 搬运），业务逻辑复用上游 Kotlin KMP 共享模块（`shared/` → `libkn.so`）；Android 端 `app/` 与上游历史原样保留未改动，鸿蒙实现位于 `harmony/` + `shared/`。
 
 - **维护者**：`trusts3596-create`（GitHub 账号邮箱提交）；上游 Android 实现版权归 **Rinrroy 与 Pexiov 贡献者** 所有（AGPL-3.0，见 [LICENSE](LICENSE) / [NOTICE](NOTICE)）。
 - **AI 协作声明**：脚本、文档与鸿蒙 UI 迭代在 AI 辅助下完成——**DeepSeek 4.1 Flash**（实现指令与代码改动）、**Gemini**（指令审阅与优化建议）、**Qwen 4 Max**（小范围 UI 改进）。AI 工具无 GitHub 身份，故在此与 [NOTICE](NOTICE) 中署名，不体现在 Contributors 图。
