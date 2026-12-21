@@ -1,6 +1,7 @@
 import { promptAction } from '@kit.ArkUI';
 import { DownloadManager, DownloadPageRow, DownloadStateView } from '../services/DownloadManager';
 import { Theme } from '../components/Glass';
+import { BackAction } from '../components/Icon';
 
 /** 下载队列：暂停/继续、单项或批量重试、清理已完成记录（保留沙箱与相册文件）。 */
 @Component
@@ -41,15 +42,16 @@ export struct DownloadsPage {
   build() {
     Column() {
       Row() {
-        Text('‹ 返回')
-          .fontSize(16)
-          .fontColor(Theme.accent)
-          .onClick(() => this.onBack())
+        BackAction({
+          onTap: () => {
+            this.onBack();
+          },
+        })
         Text('下载队列')
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
           .fontColor(Theme.textPrimary)
-          .margin({ left: 12 })
+          .margin({ left: 8 })
         Blank()
         Text(this.view.paused ? '继续' : '暂停')
           .fontSize(13)

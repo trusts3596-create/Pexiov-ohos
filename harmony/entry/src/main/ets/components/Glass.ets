@@ -1,6 +1,7 @@
 import { image } from '@kit.ImageKit';
 import { ImageLoader } from '../common/ImageLoader';
 import { Illust } from '../common/Types';
+import { Icon, ICON_FAVORITES, ICON_PLAY } from './Icon';
 
 /**
  * Pexiov HarmonyOS visual tokens (liquid glass direction: translucent cards, soft borders, blur),
@@ -239,12 +240,8 @@ export struct IllustCard {
         .padding(6)
 
         if (this.illust.isUgoira) {
-          Text('▶')
-            .fontSize(20)
-            .fontColor('#CCFFFFFF')
-            .width('100%')
-            .textAlign(TextAlign.Center)
-            .margin({ top: 56 })
+          Icon({ name: ICON_PLAY, iconSize: 26, color: '#E6FFFFFF' })
+            .margin({ top: 46 })
         }
       }
       .width('100%')
@@ -263,9 +260,12 @@ export struct IllustCard {
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
-          Text('♥ ' + this.bookmarkLabel())
-            .fontSize(11)
-            .fontColor(Theme.accent2)
+          Row({ space: 3 }) {
+            Icon({ name: ICON_FAVORITES, iconSize: 11, color: Theme.accent2 })
+            Text(this.bookmarkLabel())
+              .fontSize(11)
+              .fontColor(Theme.accent2)
+          }
         }
         .width('100%')
       }

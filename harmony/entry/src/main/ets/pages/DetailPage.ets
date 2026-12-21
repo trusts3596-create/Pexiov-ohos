@@ -10,6 +10,7 @@ import { AuthService } from '../services/AuthService';
 import { DownloadManager } from '../services/DownloadManager';
 import { ImageLoader } from '../common/ImageLoader';
 import { Theme } from '../components/Glass';
+import { BackAction, Icon, ICON_CLOSE, ICON_DOWNLOAD, ICON_FAVORITES, ICON_FAVORITES_FILL } from '../components/Icon';
 import { core } from '../common/Bridge';
 
 /** 作品详情：原图查看、多图浏览、本地星标 + 账号收藏同步、下载、相关推荐、屏蔽。 */
@@ -372,16 +373,19 @@ export struct DetailPage {
               Text('已选标签（点击移除）').fontSize(11).fontColor(Theme.textMuted).width('100%')
               Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(this.beTags, (tag: string) => {
-                  Text(tag + ' ×')
-                    .fontSize(12)
-                    .fontColor(Theme.accent)
-                    .backgroundColor(Theme.glass)
-                    .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-                    .borderRadius(12)
-                    .margin({ right: 6, bottom: 6 })
-                    .onClick(() => {
-                      this.toggleBookmarkTag(tag);
-                    })
+                  Row({ space: 4 }) {
+                    Text(tag)
+                      .fontSize(12)
+                      .fontColor(Theme.accent)
+                    Icon({ name: ICON_CLOSE, iconSize: 11, color: Theme.accent })
+                  }
+                  .padding({ left: 10, right: 8, top: 5, bottom: 5 })
+                  .borderRadius(12)
+                  .backgroundColor(Theme.glass)
+                  .margin({ right: 6, bottom: 6 })
+                  .onClick(() => {
+                    this.toggleBookmarkTag(tag);
+                  })
                 }, (tag: string) => 'sel_' + tag)
               }
               .width('100%')
@@ -481,17 +485,18 @@ export struct DetailPage {
     Stack() {
       Column() {
         Row() {
-          Text('‹ 返回')
-          .fontSize(16)
-          .fontColor(Theme.accent)
-          .onClick(() => this.onBack())
+          BackAction({
+            onTap: () => {
+              this.onBack();
+            },
+          })
         Blank()
         Text(this.loading ? '详情加载中…' : this.illust.typeLabel)
           .fontSize(13)
           .fontColor(Theme.textSecondary)
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 6 })
+      .padding({ left: 12, right: 16, top: 8, bottom: 4 })
 
       Scroll() {
         Column({ space: 12 }) {
@@ -561,9 +566,12 @@ export struct DetailPage {
                 })
             }
             Blank()
-            Text('♥ ' + this.illust.bookmarkCount)
-              .fontSize(12)
-              .fontColor(Theme.accent2)
+            Row({ space: 3 }) {
+              Icon({ name: ICON_FAVORITES, iconSize: 13, color: Theme.accent2 })
+              Text('' + this.illust.bookmarkCount)
+                .fontSize(12)
+                .fontColor(Theme.accent2)
+            }
           }
           .width('100%')
 
@@ -601,24 +609,42 @@ export struct DetailPage {
               .onClick(() => {
                 this.onOpen(new Route(ROUTE_VIEWER, this.illust));
               })
-            Button(this.syncing ? '同步中…' : (this.favorite ? '★ 已收藏' : '☆ 收藏'))
-              .fontSize(13)
-              .layoutWeight(1)
-              .backgroundColor(Theme.glassStrong)
-              .fontColor(this.favorite ? Theme.accent : Theme.textPrimary)
-              .enabled(!this.syncing)
-              .onClick(() => {
-                this.toggleFavorite();
-              })
-            Button(this.downloading ? '入队中…' : '下载')
-              .fontSize(13)
-              .layoutWeight(1)
-              .backgroundColor(Theme.glassStrong)
-              .fontColor(Theme.textPrimary)
-              .enabled(!this.downloading)
-              .onClick(() => {
-                this.downloadAll();
-              })
+            Button() {
+              Row({ space: 4 }) {
+                Icon({
+                  name: this.favorite ? ICON_FAVORITES_FILL : ICON_FAVORITES,
+                  iconSize: 14,
+                  color: this.favorite ? Theme.accent : Theme.textPrimary,
+                })
+                Text(this.syncing ? '同步中…' : (this.favorite ? '已收藏' : '收藏'))
+                  .fontSize(13)
+                  .fontColor(this.favorite ? Theme.accent : Theme.textPrimary)
+              }
+            }
+            .height(40)
+            .padding({ left: 6, right: 6 })
+            .layoutWeight(1)
+            .backgroundColor(Theme.glassStrong)
+            .enabled(!this.syncing)
+            .onClick(() => {
+              this.toggleFavorite();
+            })
+            Button() {
+              Row({ space: 4 }) {
+                Icon({ name: ICON_DOWNLOAD, iconSize: 14, color: Theme.textPrimary })
+                Text(this.downloading ? '入队中…' : '下载')
+                  .fontSize(13)
+                  .fontColor(Theme.textPrimary)
+              }
+            }
+            .height(40)
+            .padding({ left: 6, right: 6 })
+            .layoutWeight(1)
+            .backgroundColor(Theme.glassStrong)
+            .enabled(!this.downloading)
+            .onClick(() => {
+              this.downloadAll();
+            })
           }
           .width('100%')
 

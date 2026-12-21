@@ -7,6 +7,14 @@ import { PixivService } from '../services/PixivService';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
 import { core } from '../common/Bridge';
 import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import {
+  Icon,
+  ICON_CLOSE,
+  ICON_EXPAND_LESS,
+  ICON_EXPAND_MORE,
+  ICON_FILTER,
+  ICON_FORWARD,
+} from '../components/Icon';
 import { ImageLoader } from '../common/ImageLoader';
 import { image } from '@kit.ImageKit';
 
@@ -26,6 +34,11 @@ const SORTS: SortChip[] = [
   { value: 1, label: '最新' },
   { value: 2, label: '最早' },
 ];
+
+const CATEGORIES: string[] = ['works', 'users', 'novels'];
+
+const TAGS_COLLAPSED: number = 4;
+const TAGS_EXPANDED: number = 8;
 
 // Mirrors SearchRules.BOOKMARK_LEVELS / SearchRules.bookmarkLabel in the shared Kotlin layer.
 const BOOKMARK_LEVELS: number[] = [0, 250, 500, 1000, 5000, 10000, 50000, 100000];
@@ -62,7 +75,7 @@ struct UserRow {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Text('›').fontSize(18).fontColor(Theme.textMuted)
+      Icon({ name: ICON_FORWARD, iconSize: 18, color: Theme.textMuted })
     }
     .width('100%')
     .padding(12)
@@ -123,7 +136,7 @@ struct NovelRow {
   }
 }
 
-/** 热门标签墙卡片：首张作品缩略图 + 标签名。 */
+/** 热门标签墙卡片：紧凑型首图卡（高度 74vp）+ 标签名。 */
 @Component
 struct TagTile {
   item: RecommendedTagItem = { tag: '', coverUrl: '' };
@@ -159,20 +172,20 @@ struct TagTile {
         .height('100%')
         .linearGradient({
           angle: 180,
-          colors: [['#00000000', 0.35], ['#B3000000', 1.0]],
+          colors: [['#00000000', 0.4], ['#B3000000', 1.0]],
         })
       Text(this.item.tag)
-        .fontSize(14)
+        .fontSize(13)
         .fontWeight(FontWeight.Medium)
         .fontColor(Color.White)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
-        .padding({ left: 10, right: 10, bottom: 10 })
+        .padding({ left: 9, right: 9, bottom: 7 })
     }
     .width('48.5%')
-    .height(94)
-    .borderRadius(14)
+    .height(74)
+    .borderRadius(12)
     .clip(true)
     .backgroundColor(Theme.glass)
     .border({ width: 1, color: Theme.glassBorder })
@@ -186,16 +199,23 @@ struct TagTile {
 /**
  * 搜索页（作品 / 画师 / 小说，`#标签` 精确标签搜索，排序与翻页跟随共享层规则）。
  *
- * 搜索栏使用 HarmonyOS 原生 Search 组件：输入、清除（内置 cancelButton）、提交（onSubmit /
- * searchButton）、取消（退出编辑）、实时建议（本地历史 + 标签墙）、ArkUI 过渡动画。
- * 系统返回由 NavManager 的 "tab:search" 拦截器按「编辑中 -> 结果子页 -> 返回上一级」逐级消费。
+ * 布局状态：
+ * - 浏览态（!editing && !searched）：紧凑热门标签墙（4 张，可展开到 8 张）+ 搜索历史；
+ * - 编辑态（editing）：隐藏大标题/排序/筛选，优先显示搜索历史（单条删除 + 清空）与搜索建议；
+ *   搜索框聚焦时通过 onEditingChange 通知宿主隐藏底部 Dock；
+ * - 结果态（searched）：结果网格（加载/空/错误）、分页、门槛筛选；提交时收起键盘。
+ * 系统返回由 NavManager 的 "tab:search" 拦截器按「编辑中 -> 退出编辑」「结果 -> 搜索主页面」消费。
  */
 @Component
 export struct SearchPage {
   onOpen: (route: Route) => void = () => {
   };
+  /** Notifies the host shell when the search box enters/leaves editing (dock hides while editing). */
+  onEditingChange: (editing: boolean) => void = () => {
+  };
   @State query: string = '';
   @State editing: boolean = false;
+  @State cancelPressed: boolean = false;
   @State mode: string = 'works';
   @State sort: number = 0;
   @State items: Illust[] = [];
@@ -213,10 +233,13 @@ export struct SearchPage {
   @State minBookmarks: number = 0;
   @State minViews: number = 0;
   @State tags: RecommendedTagItem[] = [];
-  @State tagLimit: number = 8;
+  @State tagsExpanded: boolean = false;
   @State tagsLoading: boolean = false;
+  @State realSuggestions: string[] = [];
   private searchController: SearchController = new SearchController();
   private backHandler: () => boolean = () => this.handleBackKey();
+  private suggestTimer: number = -1;
+  private suggestCache: Map<string, string[]> = new Map<string, string[]>();
 
   aboutToAppear(): void {
     this.history = AppState.get().searchHistory.slice();
@@ -228,12 +251,30 @@ export struct SearchPage {
 
   aboutToDisappear(): void {
     NavManager.removeInterceptorIf('tab:search', this.backHandler);
+    this.cancelSuggestionTimer();
+    this.onEditingChange(false);
+  }
+
+  // ---------- editing state ----------
+
+  private setEditing(value: boolean): void {
+    if (this.editing === value) {
+      return;
+    }
+    this.editing = value;
+    if (value) {
+      this.scheduleRealSuggestions();
+    } else {
+      this.cancelSuggestionTimer();
+      this.cancelPressed = false;
+    }
+    this.onEditingChange(value);
   }
 
   /** Back priority inside search: exit editing -> leave results subpage -> not handled. */
   private handleBackKey(): boolean {
     if (this.editing) {
-      this.editing = false;
+      this.setEditing(false);
       try {
         this.searchController.stopEditing();
       } catch (e) {
@@ -248,7 +289,7 @@ export struct SearchPage {
   }
 
   private onEditChange(isEditing: boolean): void {
-    this.editing = isEditing;
+    this.setEditing(isEditing);
   }
 
   private submitSearch(value?: string): void {
@@ -259,7 +300,7 @@ export struct SearchPage {
       promptAction.showToast({ message: '请输入关键词，或用 #标签 搜索' });
       return;
     }
-    this.editing = false;
+    this.setEditing(false);
     try {
       this.searchController.stopEditing();
     } catch (e) {
@@ -268,7 +309,8 @@ export struct SearchPage {
   }
 
   private cancelEditing(): void {
-    this.editing = false;
+    this.cancelPressed = false;
+    this.setEditing(false);
     try {
       this.searchController.stopEditing();
     } catch (e) {
@@ -276,31 +318,115 @@ export struct SearchPage {
     NavManager.hideKeyboard();
   }
 
+  // ---------- real search suggestions (pixiv tag info) ----------
+
+  private cancelSuggestionTimer(): void {
+    if (this.suggestTimer >= 0) {
+      clearTimeout(this.suggestTimer);
+      this.suggestTimer = -1;
+    }
+  }
+
+  private scheduleRealSuggestions(): void {
+    this.cancelSuggestionTimer();
+    const kw = this.query.trim();
+    if (kw.length === 0 || this.mode === 'users') {
+      this.realSuggestions = [];
+      return;
+    }
+    const key = this.mode + ':' + kw.toLowerCase();
+    const cached = this.suggestCache.get(key);
+    if (cached !== undefined) {
+      this.realSuggestions = cached;
+      return;
+    }
+    this.suggestTimer = setTimeout(() => {
+      this.suggestTimer = -1;
+      this.fetchRealSuggestions(kw, key);
+    }, 400);
+  }
+
+  /** Related tags from pixiv `ajax/search/tags/{tag}` (real data; failures are silently ignored). */
+  private async fetchRealSuggestions(kw: string, key: string): Promise<void> {
+    const info = await PixivService.tagInfo(kw);
+    if (info === undefined) {
+      return;
+    }
+    const out: string[] = [];
+    const pushTag = (value: string): void => {
+      const t = value.trim();
+      if (t.length > 0 && t.toLowerCase() !== kw.toLowerCase() && out.indexOf(t) < 0 && out.length < 6) {
+        out.push(t);
+      }
+    };
+    info.siblings.forEach((t: string) => {
+      pushTag(t);
+    });
+    info.children.forEach((t: string) => {
+      pushTag(t);
+    });
+    this.suggestCache.set(key, out);
+    if (this.editing && this.query.trim().toLowerCase() === kw.toLowerCase() &&
+      (this.mode + ':' + this.query.trim().toLowerCase()) === key) {
+      this.realSuggestions = out;
+    }
+  }
+
+  /** Suggestions matching the current category (works/novels: real tag info; users: search action). */
   private currentSuggestions(): SuggestionItem[] {
     const kw = this.query.trim();
     if (kw.length === 0) {
       return [];
     }
-    const low = kw.toLowerCase();
     const out: SuggestionItem[] = [];
-    this.history.forEach((h: string) => {
-      if (h.toLowerCase().includes(low) && out.length < 8) {
-        const item: SuggestionItem = { label: h, query: h, hint: '历史' };
-        out.push(item);
-      }
+    if (this.mode === 'users') {
+      const only: SuggestionItem = { label: '搜索画师「' + kw + '」', query: kw, hint: '画师' };
+      out.push(only);
+      return out;
+    }
+    const low = kw.toLowerCase();
+    this.realSuggestions.forEach((tag: string) => {
+      const item: SuggestionItem = { label: '#' + tag, query: '#' + tag, hint: '相关标签' };
+      out.push(item);
     });
     this.tags.forEach((t: RecommendedTagItem) => {
-      if (t.tag.toLowerCase().includes(low) && out.length < 8) {
-        const item: SuggestionItem = { label: '#' + t.tag, query: '#' + t.tag, hint: '标签' };
-        out.push(item);
+      const tl = t.tag.toLowerCase();
+      if (tl.includes(low) || low.includes(tl)) {
+        const q = '#' + t.tag;
+        let exists = false;
+        out.forEach((o: SuggestionItem) => {
+          if (o.query === q) {
+            exists = true;
+          }
+        });
+        if (!exists) {
+          const item: SuggestionItem = { label: q, query: q, hint: '标签' };
+          out.push(item);
+        }
       }
     });
-    return out;
+    const direct: SuggestionItem = { label: '搜索「' + kw + '」', query: kw, hint: '搜索' };
+    out.push(direct);
+    return out.slice(0, 9);
   }
 
-  private pickSuggestion(item: SuggestionItem): void {
-    this.query = item.query;
-    this.submitSearch();
+  // ---------- history ----------
+
+  private async removeHistory(kw: string): Promise<void> {
+    await AppState.get().removeSearchHistory(kw);
+    this.history = AppState.get().searchHistory.slice();
+  }
+
+  private async clearHistory(): Promise<void> {
+    await AppState.get().clearSearchHistory();
+    this.history = [];
+    promptAction.showToast({ message: '已清空搜索历史' });
+  }
+
+  // ---------- tag wall ----------
+
+  private visibleTags(): RecommendedTagItem[] {
+    return this.tags.slice(0, this.tagsExpanded ? TAGS_EXPANDED : TAGS_COLLAPSED);
   }
 
   private async loadTags(): Promise<void> {
@@ -308,9 +434,9 @@ export struct SearchPage {
       return;
     }
     this.tagsLoading = true;
-    const items = await TagWallService.load(Math.max(this.tagLimit, 18));
+    const items = await TagWallService.load(TAGS_EXPANDED);
     this.tagsLoading = false;
-    this.tags = items.slice(0, this.tagLimit);
+    this.tags = items;
     let missing = 0;
     items.forEach((item: RecommendedTagItem) => {
       if (item.coverUrl.length === 0) {
@@ -320,7 +446,7 @@ export struct SearchPage {
     if (missing > 0) {
       setTimeout(() => {
         TagWallService.fillMissing(items).then((filled: RecommendedTagItem[]) => {
-          this.tags = filled.slice(0, this.tagLimit);
+          this.tags = filled;
         });
       }, 3500);
     }
@@ -345,6 +471,8 @@ export struct SearchPage {
     this.submitSearch();
   }
 
+  // ---------- filters / search ----------
+
   private bookmarkLabel(level: number): string {
     if (level <= 0) {
       return '不限';
@@ -365,6 +493,15 @@ export struct SearchPage {
   private async applyFilters(): Promise<void> {
     await AppState.get().updateSearchFilters(this.minBookmarks, this.minViews);
     if (this.searched && this.mode === 'works') {
+      this.doSearch(true);
+    }
+  }
+
+  private selectMode(m: string): void {
+    this.mode = m;
+    this.page = 1;
+    this.scheduleRealSuggestions();
+    if (this.searched && !this.editing) {
       this.doSearch(true);
     }
   }
@@ -424,6 +561,8 @@ export struct SearchPage {
     }
   }
 
+  // ---------- builders ----------
+
   @Builder
   idleArea() {
     Column({ space: 10 }) {
@@ -434,20 +573,23 @@ export struct SearchPage {
             .fontWeight(FontWeight.Medium)
             .fontColor(Theme.textPrimary)
           Blank()
-          if (this.tagLimit < 18) {
-            Text('显示更多')
-              .fontSize(12)
-              .fontColor(Theme.accent)
-              .onClick(() => {
-                this.tagLimit = 18;
-                this.loadTags();
-              })
+          if (this.tags.length > TAGS_COLLAPSED) {
+            Row({ space: 2 }) {
+              Text(this.tagsExpanded ? '收起' : '展开')
+                .fontSize(12)
+                .fontColor(Theme.accent)
+              Icon({ name: this.tagsExpanded ? ICON_EXPAND_LESS : ICON_EXPAND_MORE, iconSize: 14, color: Theme.accent })
+            }
+            .padding({ left: 10, right: 4, top: 4, bottom: 4 })
+            .onClick(() => {
+              this.tagsExpanded = !this.tagsExpanded;
+            })
           }
         }
         .width('100%')
 
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-          ForEach(this.tags, (item: RecommendedTagItem) => {
+          ForEach(this.visibleTags(), (item: RecommendedTagItem) => {
             TagTile({
               item: item,
               onTap: (tag: string) => {
@@ -468,13 +610,13 @@ export struct SearchPage {
         .fontSize(12)
         .fontColor(Theme.textMuted)
         .width('100%')
-        .margin({ top: 6 })
+        .margin({ top: 2 })
       if (this.history.length > 0) {
         Text('搜索历史（长按可删除）')
           .fontSize(12)
           .fontColor(Theme.textSecondary)
           .width('100%')
-          .margin({ top: 6 })
+          .margin({ top: 4 })
         Flex({ wrap: FlexWrap.Wrap }) {
           ForEach(this.history, (kw: string) => {
             Text(kw)
@@ -490,8 +632,7 @@ export struct SearchPage {
                 this.submitSearch();
               })
               .gesture(LongPressGesture().onAction(async () => {
-                await AppState.get().removeSearchHistory(kw);
-                this.history = AppState.get().searchHistory.slice();
+                await this.removeHistory(kw);
               }))
           }, (kw: string, idx: number) => kw + '_' + idx)
         }
@@ -499,48 +640,112 @@ export struct SearchPage {
       }
     }
     .width('100%')
-    .padding({ top: 8 })
+    .padding({ top: 6 })
     .transition(TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut }))
   }
 
+  /** Dedicated editing state: search history first (single delete + clear), then real suggestions. */
   @Builder
-  suggestionArea() {
-    Column({ space: 6 }) {
-      ForEach(this.currentSuggestions(), (s: SuggestionItem) => {
-        Row({ space: 10 }) {
-          Text(s.hint)
-            .fontSize(11)
-            .fontColor(Theme.accent)
-            .width(32)
-          Text(s.label)
-            .fontSize(14)
-            .fontColor(Theme.textPrimary)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .layoutWeight(1)
-          Text('›')
-            .fontSize(16)
-            .fontColor(Theme.textMuted)
+  editingArea() {
+    Column({ space: 10 }) {
+      Row() {
+        Text('搜索历史')
+          .fontSize(13)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(Theme.textPrimary)
+        Blank()
+        if (this.history.length > 0) {
+          Text('清空')
+            .fontSize(12)
+            .fontColor(Theme.danger)
+            .padding({ left: 10, right: 4, top: 4, bottom: 4 })
+            .onClick(() => {
+              this.clearHistory();
+            })
         }
-        .width('100%')
-        .padding({ left: 12, right: 12, top: 11, bottom: 11 })
-        .borderRadius(12)
-        .backgroundColor(Theme.glass)
-        .border({ width: 1, color: Theme.glassBorder })
-        .onClick(() => {
-          this.pickSuggestion(s);
-        })
-      }, (s: SuggestionItem, idx: number) => s.hint + '_' + s.label + '_' + idx)
-      if (this.currentSuggestions().length === 0) {
-        Text('按回车或点「搜索」查找「' + this.query.trim() + '」')
+      }
+      .width('100%')
+
+      if (this.history.length === 0) {
+        Text('暂无搜索历史')
           .fontSize(12)
           .fontColor(Theme.textMuted)
           .width('100%')
-          .padding({ top: 8, left: 4 })
+      } else {
+        Flex({ wrap: FlexWrap.Wrap }) {
+          ForEach(this.history, (kw: string) => {
+            Row({ space: 2 }) {
+              Text(kw)
+                .fontSize(12)
+                .fontColor(Theme.textPrimary)
+                .padding({ top: 6, bottom: 6 })
+                .onClick(() => {
+                  this.query = kw;
+                  this.submitSearch();
+                })
+              Row() {
+                Icon({ name: ICON_CLOSE, iconSize: 12, color: Theme.textMuted })
+              }
+              .padding({ left: 6, right: 2, top: 4, bottom: 4 })
+              .onClick(() => {
+                this.removeHistory(kw);
+              })
+            }
+            .padding({ left: 10, right: 6 })
+            .borderRadius(14)
+            .backgroundColor(Theme.glass)
+            .border({ width: 1, color: Theme.glassBorder })
+            .margin({ right: 8, bottom: 8 })
+          }, (kw: string) => 'hist_' + kw)
+        }
+        .width('100%')
+      }
+
+      if (this.query.trim().length > 0) {
+        Row() {
+          Text('搜索建议')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(Theme.textPrimary)
+          Blank()
+          Text(this.mode === 'users' ? '画师暂无在线联想' : (this.realSuggestions.length > 0 ? '含 pixiv 相关标签' : '按回车直接搜索'))
+            .fontSize(11)
+            .fontColor(Theme.textMuted)
+        }
+        .width('100%')
+        .margin({ top: 4 })
+
+        Column({ space: 6 }) {
+          ForEach(this.currentSuggestions(), (s: SuggestionItem) => {
+            Row({ space: 10 }) {
+              Text(s.hint)
+                .fontSize(11)
+                .fontColor(Theme.accent)
+                .width(s.hint.length > 2 ? 52 : 34)
+              Text(s.label)
+                .fontSize(14)
+                .fontColor(Theme.textPrimary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .layoutWeight(1)
+              Icon({ name: ICON_FORWARD, iconSize: 16, color: Theme.textMuted })
+            }
+            .width('100%')
+            .padding({ left: 12, right: 12, top: 11, bottom: 11 })
+            .borderRadius(12)
+            .backgroundColor(Theme.glass)
+            .border({ width: 1, color: Theme.glassBorder })
+            .onClick(() => {
+              this.query = s.query;
+              this.submitSearch();
+            })
+          }, (s: SuggestionItem, idx: number) => s.hint + '_' + s.label + '_' + idx)
+        }
+        .width('100%')
       }
     }
     .width('100%')
-    .padding({ top: 8 })
+    .padding({ top: 6 })
     .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 8 }))
       .animation({ duration: 160, curve: Curve.EaseOut }))
   }
@@ -630,11 +835,7 @@ export struct SearchPage {
   @Builder
   resultArea() {
     if (this.editing) {
-      if (this.query.trim().length > 0) {
-        this.suggestionArea()
-      } else {
-        this.idleArea()
-      }
+      this.editingArea()
     } else if (!this.searched) {
       this.idleArea()
     } else {
@@ -651,35 +852,43 @@ export struct SearchPage {
     Stack() {
       GlassBackground()
       Column() {
-        Row() {
-          Text('搜索')
-            .fontSize(24)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Theme.textPrimary)
+        if (!this.editing) {
+          Row() {
+            Text('搜索')
+              .fontSize(24)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Theme.textPrimary)
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 14, bottom: 8 })
+          .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 }))
+            .animation({ duration: 150, curve: Curve.EaseOut }))
         }
-        .width('100%')
-        .padding({ left: 16, right: 16, top: 14, bottom: 8 })
 
         // HarmonyOS native Search bar
         Row({ space: 6 }) {
           Search({ value: $$this.query, placeholder: '搜索作品、画师或小说', controller: this.searchController })
             .layoutWeight(1)
-            .height(42)
+            .height(44)
             .backgroundColor(Theme.glass)
-            .borderRadius(21)
-            .border({ width: 1, color: this.editing ? Theme.accent : Theme.glassBorder })
+            .borderRadius(22)
+            .border({ width: this.editing ? 1.5 : 1, color: this.editing ? Theme.accent : Theme.glassBorder })
+            .animation({ duration: 180, curve: Curve.EaseOut })
             .placeholderColor(Theme.textMuted)
             .placeholderFont({ size: 15 })
             .textFont({ size: 15, weight: FontWeight.Regular })
             .fontColor(Theme.textPrimary)
             .caretStyle({ color: Theme.accent, width: 2 })
-            .searchIcon({ size: 18, color: Theme.textSecondary })
+            .searchIcon({ size: 18, color: this.editing ? Theme.accent : Theme.textSecondary })
             .cancelButton({ style: CancelButtonStyle.INPUT, icon: { size: 16, color: Theme.textSecondary } })
-            .searchButton('搜索', { fontSize: 14, fontColor: Theme.accent })
+            .searchButton(this.loading ? '搜索中' : '搜索', { fontSize: 14, fontColor: this.loading ? Theme.textMuted : Theme.accent })
             .enterKeyType(EnterKeyType.Search)
             .enableKeyboardOnFocus(true)
             .onChange((value: string) => {
               this.query = value;
+              if (this.editing) {
+                this.scheduleRealSuggestions();
+              }
             })
             .onEditChange((isEditing: boolean) => {
               this.onEditChange(isEditing);
@@ -691,34 +900,44 @@ export struct SearchPage {
             Text('取消')
               .fontSize(14)
               .fontColor(Theme.accent)
-              .padding({ left: 6, right: 6, top: 8, bottom: 8 })
-              .transition(TransitionEffect.OPACITY.animation({ duration: 150, curve: Curve.EaseOut }))
+              .padding({ left: 12, right: 12, top: 9, bottom: 9 })
+              .borderRadius(16)
+              .backgroundColor(Theme.glass)
+              .border({ width: 1, color: Theme.glassBorder })
+              .opacity(this.cancelPressed ? 0.55 : 1)
+              .onTouch((event: TouchEvent) => {
+                if (event.type === TouchType.Down) {
+                  this.cancelPressed = true;
+                } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+                  this.cancelPressed = false;
+                }
+              })
+              .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ x: 12 }))
+                .animation({ duration: 150, curve: Curve.EaseOut }))
               .onClick(() => {
                 this.cancelEditing();
               })
           }
         }
-        .padding({ left: 16, right: 16, bottom: 8 })
+        .padding({ left: 16, right: 16, top: this.editing ? 14 : 0, bottom: 8 })
         .width('100%')
 
+        // Category switch (works / users / novels), sort only in browse/results mode
         Row({ space: 8 }) {
-          ForEach(['works', 'users', 'novels'], (m: string) => {
+          ForEach(CATEGORIES, (m: string) => {
             Text(m === 'works' ? '作品' : (m === 'users' ? '画师' : '小说'))
               .fontSize(12)
               .fontColor(this.mode === m ? Color.White : Theme.textSecondary)
               .backgroundColor(this.mode === m ? Theme.accentStrong : Theme.glass)
+              .border({ width: 1, color: this.mode === m ? Theme.accentStrong : Theme.glassBorder })
               .padding({ left: 12, right: 12, top: 6, bottom: 6 })
               .borderRadius(14)
               .onClick(() => {
-                this.mode = m;
-                this.page = 1;
-                if (this.searched) {
-                  this.doSearch(true);
-                }
+                this.selectMode(m);
               })
           }, (m: string) => m)
 
-          if (this.mode === 'works') {
+          if (this.mode === 'works' && !this.editing) {
             Blank()
             ForEach(SORTS, (s: SortChip) => {
               Text(s.label)
@@ -741,7 +960,10 @@ export struct SearchPage {
           Column() {
             Column({ space: 6 }) {
               Row({ space: 8 }) {
-                Text('筛选').fontSize(12).fontColor(Theme.textPrimary)
+                Row({ space: 4 }) {
+                  Icon({ name: ICON_FILTER, iconSize: 14, color: Theme.textPrimary })
+                  Text('筛选').fontSize(12).fontColor(Theme.textPrimary)
+                }
                 Text('收藏 ' + this.bookmarkLabel(this.minBookmarks) + ' · 浏览 ' + this.viewLabel(this.minViews))
                   .fontSize(12)
                   .fontColor(this.minBookmarks > 0 || this.minViews > 0 ? Theme.accent : Theme.textMuted)
@@ -819,6 +1041,7 @@ export struct SearchPage {
         .scrollBar(BarState.Off)
         .width('100%')
         .edgeEffect(EdgeEffect.Spring)
+        .align(Alignment.Top)
       }
       .width('100%')
       .height('100%')

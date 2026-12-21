@@ -2,7 +2,7 @@
 
 - 交接时间：2026-12-21（Asia/Shanghai）
 - 原 Agent 平台：TraeCode（本地 Windows 开发环境，模型 DeepSeek-V4.1-Flash-1214）
-- 当前完成阶段（2026-12-21 21:45 更新，第五轮）：**导航返回统一（onBackPress 优先级 + 页面/Tab 保活 + Tab 历史）、原生 Search 搜索栏（编辑/取消/清除/提交/实时建议/动画/键盘 RESIZE）、深浅/跟随系统主题已完成并在模拟器实测**；上一轮已完成登录/推荐/排行/搜索/详情/图片上机验证；详见 `docs/navigation-and-search-rework.md`
+- 当前完成阶段（2026-12-21 22:00 更新，第六轮）：**搜索页专项优化完成**（键盘弹出自动隐藏 Dock、编辑态专用界面、历史优先+单条删除/清空、分类对应建议与真实标签联想接入、紧凑可展开标签墙、Scroll 顶部对齐修复、原生 Search 样式与状态反馈）已实测；**图标体系改为遵循上游 Android/NexioUI**：17 个 SVG 由上游 Compose ImageVector 原样转换（`tools/convert-nexioui-icons.js`），统一 `Icon/IconButton/BackAction` 组件（`docs/icon-sources.md`），Dock/返回/收藏/下载/刷新/筛选/展开收起/隐藏媒体等字符图标全部替换已上机验证渲染
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 
@@ -65,6 +65,13 @@
 - `DetailPage` 收藏浮层注册 `NavManager.registerOverlay`；`RecommendPage/FavoritesPage/ProfilePage` 通过 `@Prop @Watch('onActiveTick') activeTick` 在重新可见时刷新；隐藏媒体 `HiddenMediaHome` 新增 `onBackHandler` 回调（内部子页 → 首页）。
 - 验收与截图见 `docs/navigation-and-search-rework.md` 第 5 节与 `artifacts/screenshots/`（01–18）；未覆盖：小说阅读页返回/画师内容（测试末段 pixiv HTTP 429 限流）、登录页返回（已登录状态无入口）、真机返回手势（模拟器注入滑动不被系统识别，返回键已验证同一 `onBackPress` 链）。
 - HAP：新签名包 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`（16,450,774 B，sha256 `3bb0ad6e…`，已安装到模拟器）；旧包保留为 `…-signed-prev.hap` / `…-unsigned-prev.hap`（21:18 构建，sha256 `09e40ba7…` / `62ea061f…`）。
+
+### 2026-12-21 第六轮已完成（搜索页专项优化 + 图标体系上游化，详见 `docs/search-page-optimization.md`、`docs/icon-sources.md`）
+- 搜索页：`SearchPage.ets` 重写编辑态（优先历史：单条 × / 清空；建议按 作品/画师/小说 分类对应；`PixivService.tagInfo` 真实相关标签防抖+缓存+静默失败；无数据不伪造）；紧凑标签墙（4 张 74vp，展开↔收起 8 张，`TagWallService` 上限 18→8）；`Scroll.align(Alignment.Top)` 修复内容居中；原生 Search 高 44 / 聚焦边框动画 / 搜索中状态 / 取消胶囊按压反馈。
+- Dock 联动：`Index` 新增 `searchEditing`（SearchPage `onEditingChange` 回调）与 `keyboardShown`（`avoidAreaChange TYPE_KEYBOARD`）；Dock 渲染条件 `!searchEditing && !keyboardShown`，过渡动画隐藏/恢复；键盘避让沿用 `KeyboardAvoidMode.RESIZE`。
+- 图标体系：`components/Icon.ets`（`Icon/IconButton/BackAction` + `ICON_*` 常量 + `upstreamIconSource`）、`resources/rawfile/icons/` 17 个 SVG（来自 NexioUI@0.1.11 `Regular` 变体转换，`tools/convert-nexioui-icons.js`）、隐藏媒体 `components/HdIcon.ets` + 4 个同源 SVG；已替换 Dock、返回、收藏/已收藏、收藏数、下载/下载本页/导出TXT、设置/隐藏媒体/下载队列入口、刷新、筛选、展开收起、历史删除、标签移除、动图播放角标等；桌面图标保持 HarmonyOS 模板（见 icon-sources §5）。
+- 实测：`artifacts/screenshots/19…32_*`（优化后搜索各状态 + 新图标渲染：Dock/搜索页/我的/排行）；验收 1–10 全部通过，真实标签联想待有词条标签复测（`miku` 无词条/受限流时显示直接搜索项）。
+- HAP：新包 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`（16,596,718 B，sha256 `2eb64ae1…`，已安装模拟器）；旧包存为 `…-signed-20261221-2145.hap`（16,450,774 B，`3bb0ad6e…`）、`…-signed-20261221-2118.hap`（16,374,210 B，`09e40ba7…`）及对应 unsigned。
 
 ### 尚未开始（详见 `docs/migration-status.md`）
 - 🟡/⬜ 项：热门标签墙封面补齐与 UI、在线标签联想、页面切换动画、连续竖读漫画、动图 ugoira 逐帧播放、关注列表/分组、通知/画师新作提醒、小说导出 TXT、AI 批量翻译/漫画气泡回填/翻译缓存、主题/壁纸取色/模糊顶栏、图片缓存管理、检查更新、多语言 I18n、首次引导、后台下载/断点续传、ECH、系统分享/链接接管、x86_64 模拟器产物

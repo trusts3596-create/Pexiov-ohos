@@ -6,6 +6,7 @@ import { postJson } from '../common/Http';
 import { core, parseEngineInfo, sharedCoreVersion } from '../common/Bridge';
 import { TranslationEngineInfo, MuteEntryJson } from '../common/Types';
 import { Theme } from '../components/Glass';
+import { BackAction, Icon, ICON_FORWARD } from '../components/Icon';
 import { HiddenMediaStore } from 'hidden_media';
 
 const VERSION_TAPS_TO_UNLOCK: number = 7;
@@ -233,15 +234,16 @@ export struct SettingsPage {
   build() {
     Column() {
       Row() {
-        Text('‹ 返回')
-          .fontSize(16)
-          .fontColor(Theme.accent)
-          .onClick(() => this.onBack())
+        BackAction({
+          onTap: () => {
+            this.onBack();
+          },
+        })
         Text('设置')
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
           .fontColor(Theme.textPrimary)
-          .margin({ left: 12 })
+          .margin({ left: 8 })
       }
       .width('100%')
       .padding({ left: 16, right: 16, top: 12, bottom: 6 })
@@ -289,7 +291,10 @@ export struct SettingsPage {
             }
             .alignItems(HorizontalAlign.Start)
             .layoutWeight(1)
-            Text(this.state.themeLabel() + ' ›').fontSize(12).fontColor(Theme.accent)
+            Row({ space: 2 }) {
+              Text(this.state.themeLabel()).fontSize(12).fontColor(Theme.accent)
+              Icon({ name: ICON_FORWARD, iconSize: 14, color: Theme.accent })
+            }
           }
           .width('100%')
           .padding({ left: 14, right: 14, top: 10, bottom: 10 })

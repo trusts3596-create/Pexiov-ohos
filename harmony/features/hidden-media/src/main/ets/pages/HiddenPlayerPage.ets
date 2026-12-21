@@ -2,6 +2,7 @@ import { promptAction } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { HiddenTheme } from '../components/HiddenMediaWidgets';
+import { HdIcon, HD_ICON_FAVORITES, HD_ICON_FAVORITES_FILL } from '../components/HdIcon';
 import { MediaItem, mediaItemKey, HistoryEntry } from '../model/Models';
 import { HiddenMediaStore } from '../store/HiddenMediaStore';
 import {
@@ -305,14 +306,24 @@ export struct HiddenPlayerPage {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
 
-        Button(this.favorite ? '★ 已收藏' : '☆ 收藏')
-          .fontSize(12)
-          .height(30)
-          .backgroundColor(HiddenTheme.card)
-          .fontColor(this.favorite ? HiddenTheme.accent : HiddenTheme.textPrimary)
-          .onClick(async () => {
-            this.favorite = await this.store.toggleFavorite(this.item);
-          })
+        Button() {
+          Row({ space: 4 }) {
+            HdIcon({
+              name: this.favorite ? HD_ICON_FAVORITES_FILL : HD_ICON_FAVORITES,
+              iconSize: 13,
+              color: this.favorite ? HiddenTheme.accent : HiddenTheme.textPrimary,
+            })
+            Text(this.favorite ? '已收藏' : '收藏')
+              .fontSize(12)
+              .fontColor(this.favorite ? HiddenTheme.accent : HiddenTheme.textPrimary)
+          }
+        }
+        .height(30)
+        .padding({ left: 8, right: 8 })
+        .backgroundColor(HiddenTheme.card)
+        .onClick(async () => {
+          this.favorite = await this.store.toggleFavorite(this.item);
+        })
       }
       .width('100%')
       .padding({ left: 16, right: 16, top: 10, bottom: 4 })

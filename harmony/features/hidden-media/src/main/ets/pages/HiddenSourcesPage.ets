@@ -1,5 +1,6 @@
 import { promptAction } from '@kit.ArkUI';
 import { HiddenTheme } from '../components/HiddenMediaWidgets';
+import { HdIcon, HD_ICON_BACK } from '../components/HdIcon';
 import {
   MediaItem,
   MediaSourceConfig,
@@ -173,15 +174,19 @@ export struct HiddenSourcesPage {
   build() {
     Column() {
       Row() {
-        Text('‹ 返回')
-          .fontSize(16)
-          .fontColor(HiddenTheme.accent)
-          .onClick(() => this.onBack())
+        Row({ space: 2 }) {
+          HdIcon({ name: HD_ICON_BACK, iconSize: 18, color: HiddenTheme.accent })
+          Text('返回')
+            .fontSize(16)
+            .fontColor(HiddenTheme.accent)
+        }
+        .padding({ left: 2, right: 8, top: 6, bottom: 6 })
+        .onClick(() => this.onBack())
         Text('媒体源管理')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
           .fontColor(HiddenTheme.textPrimary)
-          .margin({ left: 12 })
+          .margin({ left: 4 })
         Blank()
         Button(this.checking ? '检查中…' : '检查可用性')
           .fontSize(13)

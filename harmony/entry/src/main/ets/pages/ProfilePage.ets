@@ -4,6 +4,7 @@ import { Illust } from '../common/Types';
 import { Route, ROUTE_DOWNLOADS, ROUTE_HIDDEN, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
+import { Icon, ICON_DOWNLOAD, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_SETTINGS } from '../components/Icon';
 import { HiddenMediaStore } from 'hidden_media';
 
 @Component
@@ -66,7 +67,10 @@ export struct ProfilePage {
   @Builder
   entry(icon: string, title: string, subtitle: string, onTap: () => void) {
     Row() {
-      Text(icon).fontSize(18).width(28)
+      Column() {
+        Icon({ name: icon, iconSize: 18, color: Theme.textSecondary })
+      }
+      .width(28)
       Column({ space: 2 }) {
         Text(title).fontSize(15).fontColor(Theme.textPrimary)
         if (subtitle.length > 0) {
@@ -75,7 +79,7 @@ export struct ProfilePage {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Text('›').fontSize(18).fontColor(Theme.textMuted)
+      Icon({ name: ICON_FORWARD, iconSize: 18, color: Theme.textMuted })
     }
     .width('100%')
     .padding({ left: 14, right: 14, top: 12, bottom: 12 })
@@ -104,9 +108,13 @@ export struct ProfilePage {
             Column({ space: 8 }) {
               Row({ space: 12 }) {
                 Column() {
-                  Text(this.loggedIn ? '✦' : '?')
-                    .fontSize(20)
-                    .fontColor(Theme.textPrimary)
+                  if (this.loggedIn) {
+                    Icon({ name: ICON_PROFILE, iconSize: 24, color: Theme.textPrimary })
+                  } else {
+                    Text('?')
+                      .fontSize(20)
+                      .fontColor(Theme.textPrimary)
+                  }
                 }
                 .width(48)
                 .height(48)
@@ -157,14 +165,14 @@ export struct ProfilePage {
             .border({ width: 1, color: Theme.glassBorder })
 
             // Entries
-            this.entry('⬇', '下载队列', '批量保存原图、暂停与重试', () => {
+            this.entry(ICON_DOWNLOAD, '下载队列', '批量保存原图、暂停与重试', () => {
               this.onOpen(new Route(ROUTE_DOWNLOADS));
             })
-            this.entry('⚙', '设置', '内容过滤、外观、下载、AI 翻译', () => {
+            this.entry(ICON_SETTINGS, '设置', '内容过滤、外观、下载、AI 翻译', () => {
               this.onOpen(new Route(ROUTE_SETTINGS));
             })
             if (this.hiddenUnlocked) {
-              this.entry('▣', '隐藏媒体', this.hiddenEnabled ? '已启用 · 独立媒体库与播放器' : '已解锁但未启用', () => {
+              this.entry(ICON_HIDE, '隐藏媒体', this.hiddenEnabled ? '已启用 · 独立媒体库与播放器' : '已解锁但未启用', () => {
                 this.onOpen(new Route(ROUTE_HIDDEN));
               })
             }

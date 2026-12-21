@@ -16,6 +16,15 @@ import {
 import { DownloadManager } from '../services/DownloadManager';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
+import {
+  Icon,
+  ICON_FAVORITES,
+  ICON_FAVORITES_FILL,
+  ICON_PROFILE,
+  ICON_RANKING,
+  ICON_RECOMMEND,
+  ICON_SEARCH,
+} from '../components/Icon';
 import { RecommendPage } from './RecommendPage';
 import { RankingPage } from './RankingPage';
 import { SearchPage } from './SearchPage';
@@ -33,15 +42,18 @@ import { HiddenMediaHome, HiddenMediaStore } from 'hidden_media';
 interface TabItem {
   id: number;
   icon: string;
+  iconSelected: string;
   label: string;
 }
 
+// Dock icons mirror the upstream Android bottom bar (NexioIcons Promotions / Sort / Search /
+// FavoritesFill / ContactsCircle); 星标 uses the upstream Favorites -> FavoritesFill state pair.
 const TABS: TabItem[] = [
-  { id: 0, icon: '✦', label: '推荐' },
-  { id: 1, icon: '▲', label: '排行' },
-  { id: 2, icon: '⌕', label: '搜索' },
-  { id: 3, icon: '★', label: '星标' },
-  { id: 4, icon: '◉', label: '我的' },
+  { id: 0, icon: ICON_RECOMMEND, iconSelected: ICON_RECOMMEND, label: '推荐' },
+  { id: 1, icon: ICON_RANKING, iconSelected: ICON_RANKING, label: '排行' },
+  { id: 2, icon: ICON_SEARCH, iconSelected: ICON_SEARCH, label: '搜索' },
+  { id: 3, icon: ICON_FAVORITES, iconSelected: ICON_FAVORITES_FILL, label: '星标' },
+  { id: 4, icon: ICON_PROFILE, iconSelected: ICON_PROFILE, label: '我的' },
 ];
 
 const TAB_SEARCH: number = 2;
@@ -68,6 +80,8 @@ struct Index {
   @State routes: Route[] = [];
   @State visitedTabs: number[] = [0];
   @State visibleTick: number = 0;
+  @State keyboardShown: boolean = false;
+  @State searchEditing: boolean = false;
   private tabHistory: number[] = [];
   private hiddenBackHandler: (() => boolean) | undefined = undefined;
   private context: common.UIAbilityContext | undefined = undefined;
@@ -114,13 +128,17 @@ struct Index {
         this.mainWindow = win;
         try {
           const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_KEYBOARD);
-          NavManager.setKeyboardVisible(area.bottomRect.height > 0);
+          const shown = area.bottomRect.height > 0;
+          NavManager.setKeyboardVisible(shown);
+          this.keyboardShown = shown;
         } catch (e) {
         }
         try {
           win.on('avoidAreaChange', (options: window.AvoidAreaOptions) => {
             if (options.type === window.AvoidAreaType.TYPE_KEYBOARD) {
-              NavManager.setKeyboardVisible(options.area.bottomRect.height > 0);
+              const shown = options.area.bottomRect.height > 0;
+              NavManager.setKeyboardVisible(shown);
+              this.keyboardShown = shown;
             }
           });
         } catch (e) {
@@ -338,6 +356,9 @@ struct Index {
             onOpen: (r: Route) => {
               this.open(r);
             },
+            onEditingChange: (editing: boolean) => {
+              this.searchEditing = editing;
+            },
           })
         }
         .width('100%')
@@ -401,33 +422,40 @@ struct Index {
                 .layoutWeight(1)
                 .width('100%')
 
-                // Liquid glass bottom dock
-                Row() {
-                  ForEach(TABS, (item: TabItem) => {
-                    Column({ space: 2 }) {
-                      Text(item.icon)
-                        .fontSize(18)
-                        .fontColor(this.tab === item.id ? Theme.accent : Theme.textMuted)
-                      Text(item.label)
-                        .fontSize(10)
-                        .fontColor(this.tab === item.id ? Theme.accent : Theme.textMuted)
-                    }
-                    .layoutWeight(1)
-                    .padding({ top: 8, bottom: 6 })
-                    .borderRadius(16)
-                    .backgroundColor(this.tab === item.id ? Theme.dockActive : Color.Transparent)
-                    .onClick(() => {
-                      this.switchTab(item.id);
-                    })
-                  }, (item: TabItem) => '' + item.id)
+                // Liquid glass bottom dock. Hidden while the search box is being edited or the soft
+                // keyboard is up, so it is never squeezed, covered, or floating above the keyboard.
+                if (!this.searchEditing && !this.keyboardShown) {
+                  Row() {
+                    ForEach(TABS, (item: TabItem) => {
+                      Column({ space: 3 }) {
+                        Icon({
+                          name: this.tab === item.id ? item.iconSelected : item.icon,
+                          iconSize: 21,
+                          color: this.tab === item.id ? Theme.accent : Theme.textMuted,
+                        })
+                        Text(item.label)
+                          .fontSize(10)
+                          .fontColor(this.tab === item.id ? Theme.accent : Theme.textMuted)
+                      }
+                      .layoutWeight(1)
+                      .padding({ top: 8, bottom: 6 })
+                      .borderRadius(16)
+                      .backgroundColor(this.tab === item.id ? Theme.dockActive : Color.Transparent)
+                      .onClick(() => {
+                        this.switchTab(item.id);
+                      })
+                    }, (item: TabItem) => '' + item.id)
+                  }
+                  .width('94%')
+                  .margin({ bottom: 8, top: 4 })
+                  .padding({ left: 6, right: 6 })
+                  .borderRadius(24)
+                  .backgroundColor(Theme.dock)
+                  .border({ width: 1, color: Theme.glassBorder })
+                  .backdropBlur(18)
+                  .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
+                    .animation({ duration: 180, curve: Curve.EaseOut }))
                 }
-                .width('94%')
-                .margin({ bottom: 8, top: 4 })
-                .padding({ left: 6, right: 6 })
-                .borderRadius(24)
-                .backgroundColor(Theme.dock)
-                .border({ width: 1, color: Theme.glassBorder })
-                .backdropBlur(18)
               }
               .width('100%')
               .height('100%')

@@ -41,7 +41,7 @@ export class TagWallService {
       });
     }
     TAG_SEEDS.forEach((tag: string) => push(tag));
-    return TagWallService.resolveAll(names.slice(0, Math.max(limit, 18)));
+    return TagWallService.resolveAll(names.slice(0, Math.max(limit, 8)));
   }
 
   /** Retry items that came back without a cover (rate limit / transient failure). */

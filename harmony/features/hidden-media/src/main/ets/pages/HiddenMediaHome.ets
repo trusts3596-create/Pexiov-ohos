@@ -1,5 +1,6 @@
 import { promptAction } from '@kit.ArkUI';
 import { HiddenTheme } from '../components/HiddenMediaWidgets';
+import { HdIcon, HD_ICON_BACK, HD_ICON_CLOSE, HD_ICON_FAVORITES, HD_ICON_FAVORITES_FILL } from '../components/HdIcon';
 import { HistoryEntry, MediaItem, MediaSourceConfig, mediaItemKey } from '../model/Models';
 import { HiddenMediaStore } from '../store/HiddenMediaStore';
 import { registerBuiltinMediaSources } from '../source/MediaSourceRegistry';
@@ -93,19 +94,23 @@ export struct HiddenMediaHome {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
 
-      Text(this.store.isFavorite(item) ? '★' : '☆')
-        .fontSize(18)
-        .fontColor(HiddenTheme.accent)
-        .padding(6)
-        .onClick(async () => {
-          await this.store.toggleFavorite(item);
-          this.reload();
+      Row() {
+        HdIcon({
+          name: this.store.isFavorite(item) ? HD_ICON_FAVORITES_FILL : HD_ICON_FAVORITES,
+          iconSize: 18,
+          color: HiddenTheme.accent,
         })
-      Text('✕')
-        .fontSize(14)
-        .fontColor(HiddenTheme.textSecondary)
-        .padding(6)
-        .onClick(() => {
+      }
+      .padding(6)
+      .onClick(async () => {
+        await this.store.toggleFavorite(item);
+        this.reload();
+      })
+      Row() {
+        HdIcon({ name: HD_ICON_CLOSE, iconSize: 13, color: HiddenTheme.textSecondary })
+      }
+      .padding(7)
+      .onClick(() => {
           AlertDialog.show({
             title: '移除媒体条目',
             message: '从媒体库移除「' + item.title + '」？（不会删除源文件）',
@@ -160,15 +165,19 @@ export struct HiddenMediaHome {
       } else {
         Column() {
           Row() {
-            Text('‹ 返回')
-              .fontSize(16)
-              .fontColor(HiddenTheme.accent)
-              .onClick(() => this.onBack())
+            Row({ space: 2 }) {
+              HdIcon({ name: HD_ICON_BACK, iconSize: 18, color: HiddenTheme.accent })
+              Text('返回')
+                .fontSize(16)
+                .fontColor(HiddenTheme.accent)
+            }
+            .padding({ left: 2, right: 8, top: 6, bottom: 6 })
+            .onClick(() => this.onBack())
             Text('隐藏媒体')
               .fontSize(20)
               .fontWeight(FontWeight.Bold)
               .fontColor(HiddenTheme.textPrimary)
-              .margin({ left: 12 })
+              .margin({ left: 4 })
             Blank()
             Button('媒体源 ' + this.enabledSources + '/' + this.sourceCount)
               .fontSize(12)

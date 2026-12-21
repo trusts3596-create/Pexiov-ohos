@@ -339,4 +339,9 @@ export class AppState {
     this.searchHistory = this.searchHistory.filter((k: string) => k !== keyword);
     await Prefs.putString(KEY_SEARCH_HISTORY, JSON.stringify(this.searchHistory));
   }
+
+  async clearSearchHistory(): Promise<void> {
+    this.searchHistory = [];
+    await Prefs.putString(KEY_SEARCH_HISTORY, '[]');
+  }
 }

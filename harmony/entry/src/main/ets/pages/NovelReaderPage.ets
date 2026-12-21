@@ -5,6 +5,7 @@ import { emptyNovel } from '../common/Defaults';
 import { Novel } from '../common/Types';
 import { PixivService } from '../services/PixivService';
 import { Theme } from '../components/Glass';
+import { BackAction, Icon, ICON_DOWNLOAD } from '../components/Icon';
 
 /** 小说阅读页：详情加载、字号调节、段落阅读、进度保存与续读。 */
 @Component
@@ -94,13 +95,12 @@ export struct NovelReaderPage {
   build() {
     Column() {
       Row() {
-        Text('‹ 返回')
-          .fontSize(16)
-          .fontColor(Theme.accent)
-          .onClick(() => {
+        BackAction({
+          onTap: () => {
             this.saveProgress();
             this.onBack();
-          })
+          },
+        })
         Blank()
         Text('A-')
           .fontSize(14)
@@ -133,13 +133,16 @@ export struct NovelReaderPage {
               promptAction.showToast({ message: '暂无阅读进度' });
             }
           })
-        Text('导出TXT')
-          .fontSize(13)
-          .fontColor(Theme.accent)
-          .padding({ left: 8 })
-          .onClick(() => {
-            this.exportTxt();
-          })
+        Row({ space: 3 }) {
+          Icon({ name: ICON_DOWNLOAD, iconSize: 14, color: Theme.accent })
+          Text('导出TXT')
+            .fontSize(13)
+            .fontColor(Theme.accent)
+        }
+        .padding({ left: 8, top: 6, bottom: 6 })
+        .onClick(() => {
+          this.exportTxt();
+        })
       }
       .width('100%')
       .padding({ left: 16, right: 12, top: 12, bottom: 6 })

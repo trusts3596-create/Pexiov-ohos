@@ -5,6 +5,7 @@ import { Illust } from '../common/Types';
 import { ImageLoader } from '../common/ImageLoader';
 import { DownloadManager } from '../services/DownloadManager';
 import { Theme } from '../components/Glass';
+import { BackAction, Icon, ICON_DOWNLOAD } from '../components/Icon';
 
 /** 看图页：多图翻页、双指缩放、原图候选下载、漫画阅读（连续竖读 / 左右翻页）。 */
 @Component
@@ -72,24 +73,29 @@ export struct ViewerPage {
   build() {
     Column() {
       Row() {
-        Text('‹ 返回')
-          .fontSize(16)
-          .fontColor(Theme.accent)
-          .onClick(() => this.onBack())
+        BackAction({
+          onTap: () => {
+            this.onBack();
+          },
+        })
         Blank()
         Text((this.index + 1) + ' / ' + this.pageCount())
           .fontSize(13)
           .fontColor(Theme.textPrimary)
         Blank()
-        Text(this.saving ? '入队中…' : '下载本页')
-          .fontSize(13)
-          .fontColor(Theme.accent)
-          .onClick(() => {
-            this.saveCurrent();
-          })
+        Row({ space: 4 }) {
+          Icon({ name: ICON_DOWNLOAD, iconSize: 15, color: Theme.accent })
+          Text(this.saving ? '入队中…' : '下载本页')
+            .fontSize(13)
+            .fontColor(Theme.accent)
+        }
+        .padding({ left: 4, right: 4, top: 6, bottom: 6 })
+        .onClick(() => {
+          this.saveCurrent();
+        })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 6 })
+      .padding({ left: 12, right: 12, top: 8, bottom: 4 })
 
       Stack() {
         if (this.pixel !== undefined) {

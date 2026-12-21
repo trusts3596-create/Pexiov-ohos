@@ -4,6 +4,7 @@ import { Route } from '../common/Router';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { Icon, ICON_REFRESH } from '../components/Icon';
 
 interface RankingChip {
   value: string;
@@ -97,12 +98,16 @@ export struct RankingPage {
             .fontWeight(FontWeight.Bold)
             .fontColor(Theme.textPrimary)
           Blank()
-          Text('刷新')
-            .fontSize(13)
-            .fontColor(Theme.accent)
-            .onClick(() => {
-              this.load(true);
-            })
+          Row({ space: 4 }) {
+            Icon({ name: ICON_REFRESH, iconSize: 14, color: Theme.accent })
+            Text('刷新')
+              .fontSize(13)
+              .fontColor(Theme.accent)
+          }
+          .padding({ left: 6, top: 4, bottom: 4 })
+          .onClick(() => {
+            this.load(true);
+          })
         }
         .width('100%')
         .padding({ left: 16, right: 16, top: 14, bottom: 6 })

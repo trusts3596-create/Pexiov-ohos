@@ -7,6 +7,7 @@ import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { ImageLoader } from '../common/ImageLoader';
 import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { BackAction } from '../components/Icon';
 
 /** 画师主页：资料、关注/取关（需登录）、公开作品列表。 */
 @Component
@@ -82,17 +83,18 @@ export struct ActorPage {
       GlassBackground()
       Column() {
         Row() {
-          Text('‹ 返回')
-            .fontSize(16)
-            .fontColor(Theme.accent)
-            .onClick(() => this.onBack())
+          BackAction({
+            onTap: () => {
+              this.onBack();
+            },
+          })
           Blank()
           Text('画师主页')
             .fontSize(15)
             .fontColor(Theme.textSecondary)
         }
         .width('100%')
-        .padding({ left: 16, right: 16, top: 12, bottom: 6 })
+        .padding({ left: 12, right: 16, top: 8, bottom: 4 })
 
         if (this.loading && this.profile === undefined) {
           StatusHint({ text: '正在加载画师资料…', loading: true })

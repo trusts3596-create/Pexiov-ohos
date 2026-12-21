@@ -4,6 +4,7 @@ import { Route, ROUTE_LOGIN } from '../common/Router';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { Icon, ICON_REFRESH } from '../components/Icon';
 
 /** 首页推荐（对应上游推荐页：登录后按账号口味推荐，支持游标翻页）。 */
 @Component
@@ -91,12 +92,16 @@ export struct RecommendPage {
             .fontColor(Theme.textPrimary)
           Blank()
           if (this.loggedIn) {
-            Text('刷新')
-              .fontSize(13)
-              .fontColor(Theme.accent)
-              .onClick(() => {
-                this.reload();
-              })
+            Row({ space: 4 }) {
+              Icon({ name: ICON_REFRESH, iconSize: 14, color: Theme.accent })
+              Text('刷新')
+                .fontSize(13)
+                .fontColor(Theme.accent)
+            }
+            .padding({ left: 6, top: 4, bottom: 4 })
+            .onClick(() => {
+              this.reload();
+            })
           }
         }
         .width('100%')
