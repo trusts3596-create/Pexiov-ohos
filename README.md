@@ -7,10 +7,12 @@
 
 ## 下载安装包（HAP）
 
+> **Release 页**：https://github.com/trusts3596-create/Pexiov-ohos/releases/tag/ohos-v1.6.119 （下表直链即 Release 资产；仓库内 `artifacts/` 也保留归档副本）
+
 | 产物 | 大小 | SHA-256 |
 | --- | --- | --- |
-| [Pexiov-1.6.119-harmony-arm64-debug-signed.hap](artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap) | 16,707,044 B | `a6fa7f7c3c60024f38da8ddca8a405575b30519ebaf969eb300f508b275e93ee` |
-| [Pexiov-1.6.119-harmony-arm64-debug-unsigned.hap](artifacts/Pexiov-1.6.119-harmony-arm64-debug-unsigned.hap) | — | 未签名调试包 |
+| [Pexiov-1.6.119-harmony-arm64-debug-signed.hap](https://github.com/trusts3596-create/Pexiov-ohos/releases/download/ohos-v1.6.119/Pexiov-1.6.119-harmony-arm64-debug-signed.hap) | 16,707,044 B | `a6fa7f7c3c60024f38da8ddca8a405575b30519ebaf969eb300f508b275e93ee` |
+| [Pexiov-1.6.119-harmony-arm64-debug-unsigned.hap](https://github.com/trusts3596-create/Pexiov-ohos/releases/download/ohos-v1.6.119/Pexiov-1.6.119-harmony-arm64-debug-unsigned.hap) | — | 未签名调试包 |
 
 - 平台：HarmonyOS NEXT API 26（HarmonyOS 6.x 真机），ABI `arm64-v8a`；当前为 **Debug 签名**包，可直接侧载调试，不可上架。
 - 有线安装：
