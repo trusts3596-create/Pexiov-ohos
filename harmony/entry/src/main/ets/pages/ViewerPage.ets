@@ -41,6 +41,9 @@ export struct ViewerPage {
   @State stageH: number = 0;
   private baseScale: number = 1.0;
   private errorToken: number = 0;
+  /** 当前 pin 住的图片 URL：防 ImageLoader 淘汰已上屏的 PixelMap。 */
+  private pinnedUrl: string = '';
+  private disposed: boolean = false;
 
   aboutToAppear(): void {
     if (this.heroId.length > 0 && !HeroAnchor.coverAlive(this.heroId)) {
@@ -50,8 +53,15 @@ export struct ViewerPage {
     this.restoreAndLoad();
   }
 
+  aboutToDisappear(): void {
+    this.disposed = true;
+    this.errorToken++;
+    this.switchPin('');
+  }
+
   /** 状态恢复兜底：内存 → 持久化 Prefs → 首页，页码越界自动回落。 */
   private async restoreAndLoad(): Promise<void> {
+    const restoreToken = ++this.errorToken;
     const total = this.pageCount();
     let start = 0;
     const mem = AppStorage.get<number>('viewerIdx_' + this.illust.id);
@@ -59,12 +69,17 @@ export struct ViewerPage {
       start = Math.floor(mem);
     } else {
       const raw = await Prefs.getString('viewer_idx_' + this.illust.id, '');
+      if (this.disposed || restoreToken !== this.errorToken) {
+        return;
+      }
       const n = raw.length > 0 ? Number(raw) : -1;
       if (n >= 0 && n < total) {
         start = Math.floor(n);
       }
     }
-    this.loadPage(start);
+    if (!this.disposed && restoreToken === this.errorToken) {
+      this.loadPage(start);
+    }
   }
 
   onHeroExit(): void {
@@ -126,6 +141,20 @@ export struct ViewerPage {
     return w / h > ratio ? h : w / ratio;
   }
 
+  private switchPin(url: string): void {
+    if (url === this.pinnedUrl) {
+      return;
+    }
+    if (url.length > 0) {
+      ImageLoader.pin(url);
+    }
+    const old = this.pinnedUrl;
+    this.pinnedUrl = url;
+    if (old.length > 0) {
+      ImageLoader.unpin(old);
+    }
+  }
+
   private async loadPage(index: number): Promise<void> {
     this.index = index;
     const token = ++this.errorToken;
@@ -135,33 +164,54 @@ export struct ViewerPage {
     this.imageError = '';
     const url = this.pageUrl(index);
     // 首帧接力：同 URL 或详情已缓存的封面同步上屏，高清就绪后再淡入替换，避免闪占位。
+    let cachedUrl = url;
     let cached = ImageLoader.peek(url);
     if (cached === undefined && index === 0) {
       const cover = this.illust.masterUrl.length > 0 ? this.illust.masterUrl : (this.illust.coverUrl.length > 0 ? this.illust.coverUrl : this.illust.thumbUrl);
       cached = ImageLoader.peek(cover);
+      if (cached !== undefined) {
+        cachedUrl = cover;
+      }
     }
     if (cached !== undefined) {
       this.applyPixel(cached, false);
+      this.switchPin(cachedUrl);
       this.loadingImage = false;
     } else {
-      this.pixel = undefined;
       this.loadingImage = true;
     }
     try {
       const pm = await ImageLoader.load(url);
+      if (token !== this.errorToken || this.disposed) {
+        return;
+      }
       if (pm !== undefined) {
         this.applyPixel(pm, this.pixel !== undefined && pm !== this.pixel);
+        this.switchPin(url);
+        this.prefetchNext(index);
       } else if (cached === undefined) {
+        this.pixel = undefined;
+        this.switchPin('');
         // 失败态防抖：弱网下延迟 260ms 再显示错误，若期间已换页/成功则忽略。
         setTimeout(() => {
-          if (token === this.errorToken && this.pixel === undefined) {
+          if (token === this.errorToken && !this.disposed && this.pixel === undefined) {
             this.imageError = '图片加载失败（可能需要重试或当前网络无法访问 i.pximg.net）';
           }
         }, 260);
       }
     } finally {
-      this.loadingImage = false;
+      if (token === this.errorToken) {
+        this.loadingImage = false;
+      }
     }
+  }
+
+  /** 静默预取下一页：命中缓存后翻页零等待；失败静默不提示。 */
+  private prefetchNext(index: number): void {
+    if (index + 1 >= this.pageCount()) {
+      return;
+    }
+    ImageLoader.load(this.pageUrl(index + 1));
   }
 
   private async saveCurrent(): Promise<void> {

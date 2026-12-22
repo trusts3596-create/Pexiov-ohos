@@ -11,7 +11,23 @@ import { HttpRequestSpec } from './Types';
 export class ImageLoader {
   private static cache: Map<string, image.PixelMap> = new Map<string, image.PixelMap>();
   private static inflight: Map<string, Promise<image.PixelMap | undefined>> = new Map<string, Promise<image.PixelMap | undefined>>();
+  private static pinned: Map<string, number> = new Map<string, number>();
   private static readonly MAX_ITEMS: number = 90;
+
+  static pin(url: string): void {
+    if (url.length > 0) {
+      ImageLoader.pinned.set(url, (ImageLoader.pinned.get(url) ?? 0) + 1);
+    }
+  }
+
+  static unpin(url: string): void {
+    const count = ImageLoader.pinned.get(url) ?? 0;
+    if (count <= 1) {
+      ImageLoader.pinned.delete(url);
+    } else {
+      ImageLoader.pinned.set(url, count - 1);
+    }
+  }
 
   private static imageHeaders(): Record<string, string> {
     const specJson = core().imageRequest('https://i.pximg.net/');
@@ -29,9 +45,16 @@ export class ImageLoader {
       return;
     }
     const keys = ImageLoader.cache.keys();
-    const first = keys.next();
-    if (!first.done) {
+    // 淘汰最老条目直到回到上限；正在显示（pinned）的跳过，等解除 pin 后再淘汰。
+    while (ImageLoader.cache.size > ImageLoader.MAX_ITEMS) {
+      const first = keys.next();
+      if (first.done) {
+        return;
+      }
       const key = first.value as string;
+      if ((ImageLoader.pinned.get(key) ?? 0) > 0) {
+        continue;
+      }
       const old = ImageLoader.cache.get(key);
       ImageLoader.cache.delete(key);
       if (old !== undefined) {
@@ -74,8 +97,8 @@ export class ImageLoader {
       const source = image.createImageSource(bytes);
       const pixelMap = await source.createPixelMap();
       await source.release();
-      ImageLoader.trim();
       ImageLoader.cache.set(url, pixelMap);
+      ImageLoader.trim();
       return pixelMap;
     } catch (e) {
       return undefined;
@@ -87,5 +110,6 @@ export class ImageLoader {
       value.release();
     });
     ImageLoader.cache.clear();
+    ImageLoader.pinned.clear();
   }
 }

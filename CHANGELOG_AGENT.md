@@ -2,6 +2,23 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第十七轮·GLM 分工轮）— B1 横竖切状态保持 / B2 看图翻页修复 / B3 Dock 残留复位 / B5 光感 scrim
+
+> 依据 `docs/handoff-round-2026-12-22.md` 与 `WORK_DISPATCH.md`（G1→G5）；执行角色 GLM（写码+构建），真机验收留给 Kimi。派发前取证结论见 `WORK_DISPATCH.md` 取证表，B5 SDK 能力探测见 `docs/material-probe.md`。
+
+- **G1 · B1 横竖切换推荐页刷新/丢状态**（`Index.ets`）：根布局 `if (this.useRail())` 两个分支各自持有 `tabContent()`，跨 600vp 断点时 if 分支切换销毁重建整个 Tab 子树 → `RecommendPage.aboutToAppear` 重跑 `reload()`。改为 Tab 内容常驻单实例（Row 内 sideRail 用 `if` 覆盖层挂载/卸载），Dock/动态模糊层独立 `if` 浮层——旋转/折叠不再触发 Tab 页重建。
+- **G2 · B3 Dock 滑块残留/材质失效**（`Index.ets`）：拖拽中旋转跨断点时 Dock 子树销毁、PanGesture `onActionCancel` 不可达 → `dragging` 卡 true，重建后 `onDockAreaChange` 的 `!dragging` 门控挡住 sliderX 重算。新增 `railMode` 跟踪 + `resetDockTransient()`：`dragging/dragHover` 复位、`DockMotion.release()`、sliderX 对齐当前 Tab、`dockBlur/sliderScale` 动画归零回基准材质。
+- **G3 · B2 看图卡顿/异常重复加载**（`ViewerPage.ets` + `ImageLoader.ets` + `DetailPage.ets` + `Index.ets`）：
+  - `loadPage` 成功分支补 `token !== errorToken` 丢弃——快速翻页时旧页图异步完成后不再覆盖新页（原仅失败分支有校验，乱序必现覆盖）。
+  - 缓存未命中不再 `pixel=undefined` 清屏：保留上一张（Image 节点与 geometryTransition 不重建），新图就绪后淡入替换；首图仍走 loading 态。
+  - `ImageLoader` 新增 `pin/unpin`：`trim()` 淘汰跳过正在显示的 URL，不再 `release()` 已上屏 PixelMap（此前 90 张上限 FIFO 可释放当前显示图，黑块/重复解码来源之一）；ViewerPage 翻页换 pin、aboutToDisappear 解 pin；DetailPage 封面同法。
+  - 翻页成功后静默预取下一页 `ImageLoader.load(pageUrl(index+1))`（失败静默不伪造）。
+  - `Index.open()` 连点防抖 260ms→150ms（防双 push 主责由 routeIdentity 去重承担），缓解「进入看图概率需多次点击」。
+- **G4 · B4 动画**：不改代码（用户定案不重构转场层；点击失效已由 G3 openLock 缓解，空飞已有 `fallbackPop`/`HeroAnchor` 视口门控）。
+- **G5 · B5 Dock 光感自适应**（新增 `common/AmbientLight.ets` + `Index.ets` + `Glass.ets` 不动）：SDK 实探 API 26 `sensor.on(SensorId.AMBIENT_LIGHT)` 存在且无 @permission（见 `docs/material-probe.md`）；订阅 1s 上报 + 500ms 节流，lux 分档 `>6000→2 强光 / <150→0 弱光 / 其余 1 正常`，发布 `AppStorage('ambientLevel')`；`Index.dockScrim()` 三档（强 `#E6*` 防透字 / 弱 `#A6*` 显材质 / **NORMAL 档 = Theme.dockScrim 旧值逐字节一致**）。订阅失败/无传感器静默降级 NORMAL（旧行为），`AppStorage('ambientDock')=0` 可整体关闭（代码级开关，真机对比通过前保留）。
+- 红线自查：`shared/` Kotlin 与上游 `app/` 零改动；看图页顶栏未触碰；Dock 居中/防透字、Side Rail ≥600vp、浅色沉浸、`COLOR_MODE_NOT_SET` 不变量全部保持；无新增 `$r('sys.*')`（scrim 为半透明遮罩透明度调整，沿用既有色值家族）。
+- 构建/产物：G1+G2、G3、G5 三段增量构建各 0 error 0 warning；Clean 全量 `assembleHap` 0 error 0 warning（`artifacts/build_g_clean.log`/`build_g_final.log`）。新签名 HAP `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap` 16,713,599 B / sha256 `ebee946b50fa58dc9cd0bdc9b052c050a8278d1469e61bbb6fd951238e96728c`；基线包归档 `…-20261222-1234.hap`（16,707,044 B / `a6fa7f7c…`）；Downloads 副本已刷新。**全部改动仅「已编译」级：B1–B5 真机回归与 B6 清单（Cookie 域隔离/飞空坐标/连转 5 次/主题保持）待 Kimi 真机验收，未实测不写通过。**
+
 ## 2026-12-22（第十四轮）— 浅色修复 / 共享元素转场 / 看图手势与媒体闭环 / 断点联动 / 限制补齐
 - 浅色三项（`7217d46`）：根 Stack 铺 `Theme.bgPrimary` + `windowBgColor()` 用 `resourceManager.getColorSync($r('sys.color.ohos_id_color_background').id)` 取实际值设窗口底色（修浅色顶部白条）；Dock 底座 `backgroundBlurStyle` THICK→`COMPONENT_ULTRA_THICK`、`dockScrim` 调 75%（浅 `#BFF2F4F6`/暗 `#BF000000`）恢复磨砂散射且防透字；新增 `Theme.cardBorder`（浅 `#1A000000`/暗透明）极淡边框给浅色卡片分层。
 - 共享元素转场（`7671819`）：新增 `common/Hero.ets`（`heroIdFor(tab,id)=hero_<tab>_<id>` + 计数式 `HeroAnchor`）；`IllustGrid.heroTab`→`IllustCard.heroId`，封面 Stack 加 `geometryTransition`；四板块（推荐/排行/星标/搜索）详情路由带 `heroId`；`Index` NavDestination `customTransition` 对 hero 路由抑制侧滑、源存活 300ms 收回到原卡片、源被回收写 `AppStorage('heroExitDim',0)` 淡出+缩至 0.92 兜底；`DetailPage` 封面 `geometryTransition(follow:true)` + opacity/scale 兜底。

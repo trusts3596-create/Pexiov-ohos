@@ -58,6 +58,24 @@ export struct DetailPage {
   private overlayCloser: () => void = () => {
     this.beOpen = false;
   };
+  /** 当前 pin 住的封面 URL：防 ImageLoader 淘汰已上屏的 PixelMap。 */
+  private pinnedUrl: string = '';
+  private disposed: boolean = false;
+  private coverToken: number = 0;
+
+  private switchPin(url: string): void {
+    if (url === this.pinnedUrl) {
+      return;
+    }
+    if (url.length > 0) {
+      ImageLoader.pin(url);
+    }
+    const old = this.pinnedUrl;
+    this.pinnedUrl = url;
+    if (old.length > 0) {
+      ImageLoader.unpin(old);
+    }
+  }
 
   aboutToAppear(): void {
     this.illust = this.seed;
@@ -78,6 +96,9 @@ export struct DetailPage {
   }
 
   aboutToDisappear(): void {
+    this.disposed = true;
+    this.coverToken++;
+    this.switchPin('');
     if (this.heroId.length > 0) {
       HeroAnchor.leaveCover(this.geoId());
     }
@@ -174,10 +195,11 @@ export struct DetailPage {
     if (url.length === 0) {
       return;
     }
-    // 首帧接力：列表页已解码的封面直接上屏，高清/详情封面就绪后只在变化时替换，避免闪烁占位。
+    const token = ++this.coverToken;
     const cached = ImageLoader.peek(url);
     if (cached !== undefined) {
       this.cover = cached;
+      this.switchPin(url);
       this.coverLoading = false;
       this.coverFailed = false;
     } else if (this.cover === undefined) {
@@ -185,10 +207,14 @@ export struct DetailPage {
       this.coverFailed = false;
     }
     ImageLoader.load(url).then((pm: image.PixelMap | undefined) => {
+      if (this.disposed || token !== this.coverToken) {
+        return;
+      }
       if (pm !== undefined) {
         if (pm !== this.cover) {
           this.cover = pm;
         }
+        this.switchPin(url);
         this.coverLoading = false;
         this.coverFailed = false;
       } else if (this.cover === undefined) {

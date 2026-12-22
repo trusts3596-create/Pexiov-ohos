@@ -18,6 +18,8 @@ import {
 } from '../common/Router';
 import { HeroAnchor } from '../common/Hero';
 import { Motion } from '../common/Motion';
+import { AmbientLight } from '../common/AmbientLight';
+import { Prefs } from '../common/Prefs';
 import { DownloadManager } from '../services/DownloadManager';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
@@ -103,6 +105,8 @@ struct Index {
   @State windowWidthVp: number = 0;
   @State windowHeightVp: number = 0;
   @State leftInset: number = 0;
+  // Side Rail / Dock 形态跟踪：跨断点翻转时复位 Dock 瞬态，防滑块/模糊残留。
+  @State railMode: boolean = false;
   // Floating dock slider state.
   @State dockWidth: number = 0;
   @State dockTabWidth: number = 0;
@@ -112,6 +116,9 @@ struct Index {
   @StorageProp('dockMotion') @Watch('onDockMotion') dockMotion: number = 0;
   @State dockBlur: number = 0;
   @State sliderScale: number = 1;
+  // 环境光档位（AmbientLight 发布）：0 弱光 / 1 正常 / 2 强光；NORMAL 档 scrim 与旧值一致。
+  @StorageProp('ambientLevel') ambientLevel: number = 1;
+  @StorageProp('ambientDock') @Watch('onAmbientDock') ambientDock: number = 1;
   private dragging: boolean = false;
   private dragStartX: number = 0;
   private topInsetPx: number = 0;
@@ -120,7 +127,7 @@ struct Index {
   private context: common.UIAbilityContext | undefined = undefined;
   private mainWindow: window.Window | undefined = undefined;
   private navStack: NavPathStack = new NavPathStack();
-  /** 快速连点防抖：路由推入后 260ms 内忽略重复点击，避免转场抢跑/双 push。 */
+  /** 快速连点防抖：路由推入后 150ms 内忽略重复点击，避免转场抢跑/双 push；主责防重由 routeIdentity 去重承担。 */
   private openLockUntil: number = 0;
   private fallbackTimer: number = -1;
   private heroActiveTimer: number = -1;
@@ -135,6 +142,11 @@ struct Index {
       this.setupKeyboardObserver();
       this.setupFoldObserver();
       await AppState.get().init(this.context);
+      const ambientOn = await Prefs.getBool('ambient_dock', true);
+      AppStorage.setOrCreate('ambientDock', ambientOn ? 1 : 0);
+      if (ambientOn) {
+        AmbientLight.start();
+      }
       AppState.get().applyTheme();
       await DownloadManager.init(this.context);
       await HiddenMediaStore.get().init(this.context);
@@ -149,6 +161,7 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    AmbientLight.stop();
     if (this.mainWindow !== undefined) {
       try {
         this.mainWindow.off('avoidAreaChange');
@@ -367,7 +380,15 @@ struct Index {
     this.switchTab(id);
   }
 
-  /** Width of the inner dock content area (padding excluded) split into 5 equal cells. */
+  private onAmbientDock(): void {
+    if (this.ambientDock === 0) {
+      AmbientLight.stop();
+      AppStorage.setOrCreate('ambientLevel', 1);
+    } else {
+      AmbientLight.start();
+    }
+  }
+
   private onDockAreaChange(width: number): void {
     if (width <= 0) {
       return;
@@ -375,7 +396,9 @@ struct Index {
     if (Math.abs(width - this.dockWidth) > 0.5) {
       this.dockWidth = width;
       this.dockTabWidth = Math.max((width - DOCK_PAD * 2) / TABS.length, 0);
-      if (!this.dragging) {
+      if (this.dragging) {
+        this.resetDockTransient();
+      } else {
         this.sliderX = this.clampDockX(this.tab * this.dockTabWidth);
       }
     }
@@ -429,6 +452,12 @@ struct Index {
     this.hapticLight();
   }
 
+  private onDockPanCancel(): void {
+    if (this.dragging) {
+      this.resetDockTransient();
+    }
+  }
+
   /** 活动度 → 附加模糊半径 / 滑块胶囊缩放；归零时动画恢复基准材质。 */
   private onDockMotion(): void {
     if (this.dockMotion <= 0) {
@@ -444,6 +473,33 @@ struct Index {
     }
   }
 
+  private resetDockTransient(): void {
+    this.dragging = false;
+    this.dragHover = -1;
+    DockMotion.release();
+    if (this.dockTabWidth > 0) {
+      this.sliderX = this.clampDockX(this.tab * this.dockTabWidth);
+    }
+    this.getUIContext().animateTo({ duration: Motion.DOCK_RELEASE_MS, curve: Curve.EaseOut }, () => {
+      this.dockBlur = 0;
+      this.sliderScale = 1;
+    });
+  }
+
+  private dockScrim(): string {
+    if (this.ambientDock === 0) {
+      return Theme.dockScrim;
+    }
+    const hex = Theme.isLight() ? 'F2F4F6' : '000000';
+    if (this.ambientLevel === 2) {
+      return '#E6' + hex;
+    }
+    if (this.ambientLevel === 0) {
+      return '#A6' + hex;
+    }
+    return Theme.dockScrim;
+  }
+
   // ---------- navigation (ArkUI Navigation + NavPathStack) ----------
 
   private open(route: Route): void {
@@ -457,7 +513,7 @@ struct Index {
         return;
       }
     }
-    this.openLockUntil = now + 260;
+    this.openLockUntil = now + 150;
     if (route.heroId.length > 0) {
       AppStorage.setOrCreate('heroExitDim', 1);
       this.flashHeroActive(Motion.HERO_ENTER_MS + 30);
@@ -921,7 +977,7 @@ struct Index {
               this.onDockPanEnd();
             })
             .onActionCancel(() => {
-              this.onDockPanEnd();
+              this.onDockPanCancel();
             }),
         )
       }
@@ -938,7 +994,7 @@ struct Index {
     .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
     .borderRadius(Radius.large)
     .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
-    .backgroundColor(Theme.dockScrim)
+    .backgroundColor(this.dockScrim())
     .border({ width: 0.5, color: Theme.isLight() ? '#33000000' : '#40FFFFFF' })
     .clip(true)
     .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
@@ -961,25 +1017,10 @@ struct Index {
           } else {
             Navigation(this.navStack) {
               Stack({ alignContent: Alignment.Bottom }) {
-                if (this.useRail()) {
-                  Row() {
+                Row() {
+                  if (this.useRail()) {
                     this.sideRail()
-                    Column() {
-                      if (this.initError.length > 0) {
-                        Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
-                      }
-                      Column() {
-                        this.tabContent()
-                      }
-                      .layoutWeight(1)
-                      .width('100%')
-                    }
-                    .layoutWeight(1)
-                    .height('100%')
                   }
-                  .width('100%')
-                  .height('100%')
-                } else {
                   Column() {
                     if (this.initError.length > 0) {
                       Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
@@ -990,25 +1031,27 @@ struct Index {
                     .layoutWeight(1)
                     .width('100%')
                   }
-                  .width('100%')
+                  .layoutWeight(1)
                   .height('100%')
+                }
+                .width('100%')
+                .height('100%')
 
-                  if (!this.searchEditing && !this.keyboardShown) {
-                    // 动态模糊层：与 Dock 同足迹的透明层，仅在此层插值 backdropBlur，
-                    // 避免 backdropBlur(0) 覆盖底座 backgroundBlurStyle 的材质模糊。
-                    Row()
-                      .width('94%')
-                      .constraintSize({ maxWidth: 560 })
-                      .height(DOCK_HEIGHT)
-                      .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
-                      .borderRadius(Radius.large)
-                      .clip(true)
-                      .backdropBlur(this.dockBlur)
-                      .hitTestBehavior(HitTestMode.None)
-                      .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
-                        .animation({ duration: Motion.DOCK_FADE_MS, curve: Curve.EaseOut }))
-                    this.dockBar()
-                  }
+                if (!this.useRail() && !this.searchEditing && !this.keyboardShown) {
+                  // 动态模糊层：与 Dock 同足迹的透明层，仅在此层插值 backdropBlur，
+                  // 避免 backdropBlur(0) 覆盖底座 backgroundBlurStyle 的材质模糊。
+                  Row()
+                    .width('94%')
+                    .constraintSize({ maxWidth: 560 })
+                    .height(DOCK_HEIGHT)
+                    .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
+                    .borderRadius(Radius.large)
+                    .clip(true)
+                    .backdropBlur(this.dockBlur)
+                    .hitTestBehavior(HitTestMode.None)
+                    .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
+                      .animation({ duration: Motion.DOCK_FADE_MS, curve: Curve.EaseOut }))
+                  this.dockBar()
                 }
               }
               .width('100%')
@@ -1020,6 +1063,11 @@ struct Index {
                 this.windowHeightVp = h;
                 AppStorage.setOrCreate('windowWidthVp', w);
                 AppStorage.setOrCreate('windowHeightVp', h);
+                const rail = this.useRail();
+                if (rail !== this.railMode) {
+                  this.railMode = rail;
+                  this.resetDockTransient();
+                }
                 this.syncInsets();
               })
             }
