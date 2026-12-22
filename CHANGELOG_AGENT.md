@@ -2,6 +2,18 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第十九轮）— 设置点击防重入 / 详情返回卡片闪重载修复
+
+- **Bug 1 · 我的页设置需多次点击**（`Index.ets`、`ProfilePage.ets`）：
+  - 根因：`open()` 仅靠 150ms 时间戳锁 `openLockUntil` 静默丢弃点击；`routes` 镜像若因 pop 回调滞后/转场打断残留 `settings`，后续点击被 `routeIdentity` 去重永久跳过；`NavPathStack.pushPathByName` 异常无回滚复位。
+  - 修复：改为 `navBusy` 显式导航锁，由 `NavDestination.onShown/onHidden` 与 `push` 的 `onPop` 回调统一 `endNavLock()`，并加 450ms 超时兜底；锁期间的点击存 `pendingRoute`，锁释放后自动执行不丢弃；简单页（settings/downloads/login/hidden）额外用 `navStack.getAllPathName()` 真实栈顶同名去重；`pushPathByName` try/catch 回滚镜像并复位锁。`ProfilePage.entryRow` 整行 Row 加 `hitTestBehavior(Block)`，图标/标题/副标题/箭头/内边距全部落入行级热区。
+  - 设置页 `NavDestination` 保持 `STANDARD` + `bgPrimary` 不透明底与 `systemTransition(NONE)`，无半屏残影。
+- **Bug 2 · 详情返回主界面卡片图片先重载再退场**（`Glass.ets`、`DetailPage.ets`）：
+  - 根因：`IllustCard.loadCover` 仅异步 `ImageLoader.load(...).then` 回填 `pixelMap`，卡片若在返回时重新挂载/重建会先闪一帧空占位再出图；列表缩略图未 pin，`ImageLoader.trim()` 可能释放上屏 PixelMap；详情进入时两次 `addHistory`（`aboutToAppear` seed + `load` merged）即时写状态层。
+  - 修复：`IllustCard.loadCover` 先 `ImageLoader.peek()` 同步命中内存缓存并上屏（禁止闪回空占位），异步分支加 `coverToken` 防过期回写；固定封面缓存键 `coverUrl/thumbUrl` 与详情/看图 `masterUrl` 隔离；卡片挂载期间 `pin` 自己显示的缩略图、`aboutToDisappear` 解除；详情浏览历史改为 `historyPending` 单次合并写入，并延后到退出动画（`HERO_EXIT_MS + 40ms`）结束后再 `AppState.addHistory`。退场锚点仍走 `heroAnchorUsable` → 不可用即 `fallbackPop` 原地淡出/微缩放，不阻塞等待图片。标题栏返回走原生 pop 时同样 `flashHeroActive` + 导航锁。
+- 不变量：`COLOR_MODE_NOT_SET`、既有 `$r('sys.color.*')/$r('sys.float.*')/SymbolGlyph`、Dock 居中/滑块/防透字、≥600vp Side Rail、多列自适应、看图页顶栏红圈区域均未改动。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r29.log`）；新签名 HAP 16,729,355 B / sha256 `d81714c0e09b1f51b578f7ce3e10868ef7cec5ec666af17694583b28015c1198`，旧包归档 `…-20261222-1256.hap`，Downloads 同哈希。自检为已编译 + 代码级核对；真机回归（连点设置 5 次、副标题区点击、推荐/排行→详情→看图→返回 ×3）待空闲时补测。
+
 ## 2026-12-22（第十八轮）— 浅色白底图圆角描边 / 浅色 Dock 对比度 / 详情相关推荐与首屏留白
 
 - **白底/浅底图圆角可读性**（`Glass.ets`、`DetailPage.ets`）：新增 `Theme.mediaBorder`（浅色 `#24000000`，暗色透明）与 `Theme.mediaBorderWidth`（浅色 1vp，暗色 0），给 `IllustCard` 封面圆角 Stack 与详情主图圆角容器补极轻描边，描边与 `clip(true)` 同一外层壳层，白底插画不再与浅色页面融合致圆角“消失”；暗色零变化。

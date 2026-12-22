@@ -215,6 +215,8 @@ export struct IllustCard {
   @StorageProp('heroActive') heroActive: number = 0;
   @StorageProp('windowHeightVp') windowHeightVp: number = 800;
   @State pixelMap: image.PixelMap | undefined = undefined;
+  private pinnedUrl: string = '';
+  private coverToken: number = 0;
 
   aboutToAppear(): void {
     this.loadCover();
@@ -222,6 +224,8 @@ export struct IllustCard {
   }
 
   aboutToDisappear(): void {
+    this.coverToken++;
+    this.switchPin('');
     HeroAnchor.leaveSource(this.heroId);
   }
 
@@ -229,11 +233,45 @@ export struct IllustCard {
     return this.heroId.length > 0 ? this.heroId : 'card_solo_' + this.illust.id;
   }
 
+  /** 列表封面固定使用缩略图键（coverUrl/thumbUrl），与详情/看图的高清 masterUrl 隔离。 */
+  private coverUrlKey(): string {
+    return this.illust.coverUrl.length > 0 ? this.illust.coverUrl : this.illust.thumbUrl;
+  }
+
+  private switchPin(url: string): void {
+    if (url === this.pinnedUrl) {
+      return;
+    }
+    if (url.length > 0) {
+      ImageLoader.pin(url);
+    }
+    const old = this.pinnedUrl;
+    this.pinnedUrl = url;
+    if (old.length > 0) {
+      ImageLoader.unpin(old);
+    }
+  }
+
   private loadCover(): void {
-    const url = this.illust.coverUrl.length > 0 ? this.illust.coverUrl : this.illust.thumbUrl;
+    const url = this.coverUrlKey();
+    if (url.length === 0) {
+      return;
+    }
+    const token = ++this.coverToken;
+    // 返回过渡期同步命中内存缓存，禁止闪回空占位或等待异步重载。
+    const cached = ImageLoader.peek(url);
+    if (cached !== undefined) {
+      this.pixelMap = cached;
+      this.switchPin(url);
+      return;
+    }
     ImageLoader.load(url).then((pm: image.PixelMap | undefined) => {
+      if (token !== this.coverToken) {
+        return;
+      }
       if (pm !== undefined) {
         this.pixelMap = pm;
+        this.switchPin(url);
       }
     });
   }

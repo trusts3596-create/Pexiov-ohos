@@ -148,6 +148,8 @@ export struct ProfilePage {
     }
     .width('100%')
     .padding({ left: 16, right: 14, top: 13, bottom: 13 })
+    // 整行热区（图标/标题/副标题/箭头）统一由本 Row 接收点击，不被子节点或滚动容器吞掉。
+    .hitTestBehavior(HitTestMode.Block)
     .onClick(() => {
       this.openEntry(item.action);
     })

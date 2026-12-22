@@ -62,6 +62,7 @@ export struct DetailPage {
   private pinnedUrl: string = '';
   private disposed: boolean = false;
   private coverToken: number = 0;
+  private historyPending: Illust | undefined = undefined;
 
   private switchPin(url: string): void {
     if (url === this.pinnedUrl) {
@@ -80,6 +81,7 @@ export struct DetailPage {
   aboutToAppear(): void {
     this.disposed = false;
     this.illust = this.seed;
+    this.historyPending = this.seed;
     this.initCoverRatio(this.seed);
     this.favorite = AppState.get().isFavorite(this.seed.id);
     // 源封面已被回收时，进入改用淡入 + 轻微放大兜底。
@@ -93,13 +95,20 @@ export struct DetailPage {
     }
     this.loadCover(this.seed);
     this.load();
-    AppState.get().addHistory(this.seed);
   }
 
   aboutToDisappear(): void {
     this.disposed = true;
     this.coverToken++;
     this.switchPin('');
+    // 浏览历史回填延后到退场动画结束，且整次详情只合并写入一次，避免打断主列表/转场。
+    const pending = this.historyPending;
+    this.historyPending = undefined;
+    if (pending !== undefined) {
+      setTimeout(() => {
+        AppState.get().addHistory(pending);
+      }, Motion.HERO_EXIT_MS + 40);
+    }
     if (this.heroId.length > 0) {
       HeroAnchor.leaveCover(this.geoId());
     }
@@ -180,7 +189,7 @@ export struct DetailPage {
         this.favorite = AppState.get().isFavorite(merged.id);
         this.initCoverRatio(merged);
         this.loadCover(merged);
-        AppState.get().addHistory(merged);
+        this.historyPending = merged;
       } else if (PixivService.lastError.length > 0) {
         this.error = PixivService.lastError;
       }

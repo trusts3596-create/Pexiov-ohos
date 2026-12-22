@@ -127,8 +127,10 @@ struct Index {
   private context: common.UIAbilityContext | undefined = undefined;
   private mainWindow: window.Window | undefined = undefined;
   private navStack: NavPathStack = new NavPathStack();
-  /** 快速连点防抖：路由推入后 150ms 内忽略重复点击，避免转场抢跑/双 push；主责防重由 routeIdentity 去重承担。 */
-  private openLockUntil: number = 0;
+  /** 导航防重入锁：由 NavDestination onShown/onHidden 复位并带超时兜底，期间点击排队不丢弃。 */
+  private navBusy: boolean = false;
+  private navBusyTimer: number = -1;
+  private pendingRoute: Route | undefined = undefined;
   private fallbackTimer: number = -1;
   private heroActiveTimer: number = -1;
 
@@ -502,26 +504,70 @@ struct Index {
 
   // ---------- navigation (ArkUI Navigation + NavPathStack) ----------
 
+  private beginNavLock(ms: number = 450): void {
+    this.navBusy = true;
+    if (this.navBusyTimer >= 0) {
+      clearTimeout(this.navBusyTimer);
+    }
+    this.navBusyTimer = setTimeout(() => {
+      this.navBusyTimer = -1;
+      this.navBusy = false;
+      this.flushPendingRoute();
+    }, ms);
+  }
+
+  private endNavLock(): void {
+    if (this.navBusyTimer >= 0) {
+      clearTimeout(this.navBusyTimer);
+      this.navBusyTimer = -1;
+    }
+    this.navBusy = false;
+    this.flushPendingRoute();
+  }
+
+  private flushPendingRoute(): void {
+    const next = this.pendingRoute;
+    if (next !== undefined) {
+      this.pendingRoute = undefined;
+      this.open(next);
+    }
+  }
+
+  private topStackName(): string {
+    const names = this.navStack.getAllPathName();
+    return names.length > 0 ? names[names.length - 1] : '';
+  }
+
   private open(route: Route): void {
-    const now = Date.now();
-    if (now < this.openLockUntil) {
+    const top = this.routes.length > 0 ? this.routes[this.routes.length - 1] : undefined;
+    if (top !== undefined && routeIdentity(top) === routeIdentity(route)) {
       return;
     }
-    if (this.routes.length > 0) {
-      const top = this.routes[this.routes.length - 1];
-      if (routeIdentity(top) === routeIdentity(route)) {
-        return;
-      }
+    // 简单页（设置/下载/登录/隐藏媒体）同名已在真实 NavPathStack 栈顶时跳过重复入栈，
+    // 镜像 routes 滞后也不会误拦或重复 push。
+    if (routeIdentity(route) === route.name && this.topStackName() === route.name) {
+      return;
     }
-    this.openLockUntil = now + 150;
+    if (this.navBusy) {
+      // 转场进行中：排队最近一次点击，锁释放后自动执行，不静默丢弃。
+      this.pendingRoute = route;
+      return;
+    }
+    this.beginNavLock();
     if (route.heroId.length > 0) {
       AppStorage.setOrCreate('heroExitDim', 1);
       this.flashHeroActive(Motion.HERO_ENTER_MS + 30);
     }
     this.routes = this.routes.concat([route]);
-    this.navStack.pushPathByName(route.name, route, (info: PopInfo) => {
+    try {
+      this.navStack.pushPathByName(route.name, route, (info: PopInfo) => {
+        this.onRoutePopped();
+      });
+    } catch (e) {
+      // 入栈异常：回滚镜像并释放锁，允许用户重新点击。
       this.onRoutePopped();
-    });
+      this.endNavLock();
+    }
   }
 
   private onRoutePopped(): void {
@@ -532,6 +578,7 @@ struct Index {
     if (this.routes.length === 0) {
       this.visibleTick++;
     }
+    this.endNavLock();
   }
 
   private popRoute(): boolean {
@@ -546,6 +593,7 @@ struct Index {
     if (this.isHeroNav(top)) {
       this.flashHeroActive(Motion.HERO_EXIT_MS + 30);
     }
+    this.beginNavLock();
     if (this.navStack.size() > 0) {
       this.navStack.pop();
     } else {
@@ -553,8 +601,6 @@ struct Index {
     }
     return true;
   }
-
-  /** 转场期间临时置 heroActive：卡片角标/暗角淡出，动画结束自动复位。 */
   private flashHeroActive(ms: number): void {
     AppStorage.setOrCreate('heroActive', 1);
     if (this.heroActiveTimer >= 0) {
@@ -705,6 +751,14 @@ struct Index {
     .backgroundColor(Theme.bgPrimary)
     // hero 路由与设置页禁用系统默认侧滑（避免与几何转场抢跑/半屏重叠残影），其余保留默认。
     .systemTransition(this.isHeroNav(this.routeOf(param)) || name === ROUTE_SETTINGS ? NavigationSystemTransitionType.NONE : NavigationSystemTransitionType.DEFAULT)
+    .onShown(() => {
+      // 进场完成：统一复位导航锁并执行排队点击（含被系统打断的转场）。
+      this.endNavLock();
+    })
+    .onHidden(() => {
+      // 退场/被覆盖：同样复位锁，避免锁悬空吞掉后续点击。
+      this.endNavLock();
+    })
     .onBackPressed(() => {
       if (NavManager.closeTopOverlay()) {
         return true;
@@ -730,6 +784,11 @@ struct Index {
       }
       if (NavManager.runInterceptor('route:' + routeIdentity(this.routeOf(param)))) {
         return true;
+      }
+      if (this.isHeroNav(backRoute)) {
+        // 标题栏返回交给原生 pop 时同样标记 heroActive，使卡片角标/暗角与退场一致。
+        this.flashHeroActive(Motion.HERO_EXIT_MS + 30);
+        this.beginNavLock();
       }
       return false;
     })
