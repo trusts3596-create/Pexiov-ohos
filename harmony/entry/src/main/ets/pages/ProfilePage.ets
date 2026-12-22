@@ -327,6 +327,9 @@ export struct ProfilePage {
         .onDidScroll((scrollOffset: number, state: ScrollState) => {
           DockMotion.scroll(scrollOffset, state);
         })
+        .onReachStart(() => {
+          DockMotion.revealDock();
+        })
       }
       .width('100%')
       .height('100%')

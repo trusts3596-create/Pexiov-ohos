@@ -202,6 +202,9 @@ export struct RankingPage {
           .onDidScroll((xOffset: number, yOffset: number, state: ScrollState) => {
             DockMotion.scroll(yOffset, state);
           })
+          .onReachStart(() => {
+            DockMotion.revealDock();
+          })
         }
       }
       .width('100%')

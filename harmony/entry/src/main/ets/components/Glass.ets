@@ -213,6 +213,7 @@ export struct GlassHeader {
       .width('100%')
       .backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })
       .backgroundColor(Theme.headerScrim)
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
       .hitTestBehavior(HitTestMode.Transparent)
       Row()
         .width('100%')

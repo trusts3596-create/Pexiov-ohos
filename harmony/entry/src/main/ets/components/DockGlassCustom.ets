@@ -53,6 +53,8 @@ export struct DockGlassCustom {
   @StorageProp('ambientLevel') ambientLevel: number = 1;
   @StorageProp('ambientDock') ambientDock: number = 1;
   @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
+  @StorageProp('dockHidden') @Watch('onDockHiddenChanged') dockHidden: number = 0;
+  @State hideShift: number = 0;
   @StorageProp('dockMotion') @Watch('onDockMotion') dockMotion: number = 0;
   @State dockWidth: number = 0;
   @State dockTabWidth: number = 0;
@@ -63,6 +65,17 @@ export struct DockGlassCustom {
   private dragging: boolean = false;
   private dragStartX: number = 0;
   private lastVelocityX: number = 0;
+
+  /** 列表向下浏览收起 / 回滑展开：平滑下移淡出并复位拖拽瞬态。 */
+  onDockHiddenChanged(): void {
+    const target = this.dockHidden === 1 ? 1 : 0;
+    if (target === 1 && this.dragging) {
+      this.resetDockTransient();
+    }
+    this.getUIContext().animateTo({ duration: Motion.DOCK_RELEASE_MS, curve: Curve.EaseOut }, () => {
+      this.hideShift = target;
+    });
+  }
 
   /** 父级 Tab 变化（点选/返回历史/切换）时同步滑块，避免选中态与滑块错位。 */
   onActiveTabChanged(): void {
@@ -324,6 +337,8 @@ export struct DockGlassCustom {
     .width('100%')
     .height(DOCK_HEIGHT + Math.max(this.bottomIndicatorHeight - 8, 12))
     .padding({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
-    .hitTestBehavior(HitTestMode.Transparent)
+    .translate({ y: this.hideShift * (DOCK_HEIGHT + Math.max(this.bottomIndicatorHeight - 8, 12) + 16) })
+    .opacity(1 - this.hideShift)
+    .hitTestBehavior(this.hideShift > 0.5 ? HitTestMode.None : HitTestMode.Transparent)
   }
 }

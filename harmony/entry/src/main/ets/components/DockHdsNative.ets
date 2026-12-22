@@ -49,6 +49,7 @@ export struct DockHdsNative {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
+  @StorageProp('dockHidden') @Watch('onDockHiddenChanged') dockHidden: number = 0;
   onOpen: (route: Route) => void = () => {
   };
   onEditingChange: (editing: boolean) => void = () => {
@@ -60,6 +61,17 @@ export struct DockHdsNative {
   aboutToAppear(): void {
     if (this.activeTab > 0 && this.visited.indexOf(this.activeTab) < 0) {
       this.visited = this.visited.concat([this.activeTab]);
+    }
+  }
+
+  onDockHiddenChanged(): void {
+    try {
+      if (this.dockHidden === 1) {
+        this.controller.applyHideAnimation(HdsAnimationMode.SCROLL_ANIMATION);
+      } else {
+        this.controller.applyShowAnimation(HdsAnimationMode.SCROLL_ANIMATION);
+      }
+    } catch (e) {
     }
   }
 

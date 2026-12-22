@@ -4,6 +4,7 @@ import { vibrator } from '@kit.SensorServiceKit';
 import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { NavManager, routeIdentity } from '../common/NavManager';
+import { DockMotion } from '../common/DockMotion';
 import {
   Route,
   ROUTE_ACTOR,
@@ -320,6 +321,7 @@ struct Index {
     }
     this.tab = id;
     this.visibleTick++;
+    DockMotion.revealDock();
     this.animateRailTo(id);
   }
 
@@ -643,6 +645,7 @@ struct Index {
       this.tabHistory = this.tabHistory.slice(0, this.tabHistory.length - 1);
       this.tab = prev;
       this.visibleTick++;
+      DockMotion.revealDock();
       this.animateRailTo(prev);
       return true;
     }
@@ -1055,6 +1058,7 @@ struct Index {
                 this.windowHeightVp = h;
                 AppStorage.setOrCreate('windowWidthVp', w);
                 AppStorage.setOrCreate('windowHeightVp', h);
+                DockMotion.resetDockVisibility();
                 this.syncInsets();
               })
             }

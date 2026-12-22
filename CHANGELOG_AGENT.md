@@ -2,6 +2,18 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第三十二轮）— 顶栏状态栏沉浸衔接 + 列表滚动收纳 Dock
+
+- **红圈顶栏沉浸衔接**（`Glass.ets GlassHeader`）：内层模糊列增加 `.expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])`，同色系 scrim（`#A6FFFFFF/#A6000000`）+ `COMPONENT_REGULAR` 模糊向上无缝延伸进状态栏区域，下缘 14vp 羽化不变；不添加任何自定义手势/pan，外层保持 `hitTestBehavior(HitTestMode.Transparent)`，非按钮区放行点击，系统控制中心从顶部下拉手势不被应用拦截。
+- **列表滚动收纳 Dock**（`DockMotion.ets` 中心化发布 `AppStorage('dockHidden')`，所有列表共用）：
+  - 阈值参数：向下累计 `DOCK_HIDE_THRESHOLD = 24`（vp）收起；向上回滑 `DOCK_SHOW_THRESHOLD = 14`（vp）展开；转向或停顿 `DOCK_DIRECTION_RESET_MS = 180ms` 清零累计；切换冷却防抖 `DOCK_TOGGLE_COOLDOWN_MS = 260ms`；`onReachStart` 回顶强制 `revealDock()`。
+  - `DockGlassCustom.ets`：`@StorageProp('dockHidden') @Watch` 平滑 `translate(y)` + `opacity` 下移淡出（`Motion.DOCK_RELEASE_MS`）；收起前复位拖拽瞬态，隐藏态 `hitTestBehavior(None)`；拖拽取消/切 Tab/旋转均 `revealDock/resetDockVisibility` 复位。
+  - `DockHdsNative.ets`：同 `dockHidden` 触发官方 `HdsTabsController.applyHideAnimation/applyShowAnimation(HdsAnimationMode.SCROLL_ANIMATION)`，双轨同语义。
+  - `Index.ets`：`switchTab`、返回遍历 Tab 历史、`onAreaChange` 旋转时调用 `DockMotion.revealDock()/resetDockVisibility()`；`Recommend/Ranking/Favorites/Profile/Search` 五个 Scroll 增加 `.onReachStart(() => DockMotion.revealDock())`。
+- 回归守卫：Dock 速度吸附/选中同步、搜索页 `searchToken`/8s 标签解锁、横竖屏常驻槽位与欢迎列数重算、详情/看图无 `geometryTransition`、设置一次即进、Dock 三档模糊与双轨开关均保持。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r42.log`）；新签名 HAP 16,843,617 B / sha256 `f0ecce5092bbc78a99ea73f0705c689908fd41e22d05b57772bc1506ee708b23`，旧包归档 `…-20261222-1435.hap`，已装真机。
+- 真机自检：顶栏 bounds `[0,133][1276,323]`、状态栏/顶栏采样均为 (255,255,255) 无接缝色差，首屏卡片 y=330 不被遮挡；列表上滑后 Dock 槽位从布局中退场（dump 无底栏项），下滑/回顶后 Dock 居中胶囊恢复（`round42_home/scrolled/backdown.json`）。控制中心手势与横竖屏旋转因设备无人手/无 hdc 旋转指令，待人工确认。
+
 ## 2026-12-22（第三十一轮）— 修复横屏转竖屏星标/收藏页布局错位
 
 - **根因**：`IllustGrid.columns` 为普通成员，各页传入的是已按横屏宽度展开过的 `gridColumns(AppState.get().columns)`（横屏 4–6 列）；`IllustGrid` 断点变化后自身重渲染但 `this.columns` 不会随父级更新，`effectiveColumns()` 在竖屏宽度下直接返回这个被污染的旧 `columns` → 竖屏仍按 4+ 列排 2 张收藏卡，卡片被压扁/偏移；另 `GlassHeader` 的 `headerH` 实测值在横屏（24vp 边距）与竖屏（16vp 边距）之间可能残留旧高度导致首屏留白错位。
