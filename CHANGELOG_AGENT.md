@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第二十八轮）— 横竖屏互切整页刷新止血
+
+- **根因**：`Index.ets` 主壳 `Row` 内 `if (this.useRail()) { this.railWrap() }` 作为第一个子节点条件插拔；跨 600vp 时子节点位置漂移，ArkUI 重建其后的内容 `Column` → `tabContent()` 整棵页面子树销毁重建 → `RecommendPage/RankingPage/SearchPage/FavoritesPage/ProfilePage` `aboutToAppear` 重新触发 `reload()/load()`，表现为整页刷新、滚动位置丢失、图片重新加载。`activeTick/visibleTick/routes` 在旋转中未变化，但重建重跑了加载逻辑。
+- **修复**（`Index.ets`）：`Row` 始终保留两个固定子节点——左侧 Side Rail 槽位 `Column().width(this.useRail() ? 72 + this.leftInset : 0)`（内部才条件挂载 `railWrap()`，竖屏宽 0 且不渲染，横屏 72+leftInset 挂载，无残留热区），右侧内容 `Column` 位置恒定承载 `tabContent()`；HDS 备用分支条件改为纯 `USE_HDS_DOCK`（不随横竖屏切换）。Dock 仍只在 `!useRail() && !searchEditing && !keyboardShown` 时作为 `Stack` 末尾子节点挂载/卸载，不影响内容子树身份。旋转仅重算 `windowWidthVp/windowHeightVp` 与网格列数（`gridColumns`/`IllustGrid.effectiveColumns`），不再卸载任何列表页。
+- **保留**：`GlassHeader`（`COMPONENT_REGULAR` + 页面同色 scrim + 羽化）、Side Rail 独立滑动指示块、`DockGlassCustom`/`DockHdsNative`/`DockSwitch` 双轨隔离（默认自绘轨道）、详情/看图无 `geometryTransition`、缩略图缓存隔离+pin、历史延后写入、「我的→设置」整行热区+导航锁，均未回退。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r38.log`）；新签名 HAP 16,799,514 B / sha256 `2f2f0a53d669e4e1588a5b61637d668ef3a051330f6a13e76653d102b95d1df6`，旧包归档 `…-20261222-1405.hap`，已装真机启动正常（竖屏 Dock/列表回归正常）。
+- 旋转验证限制：真机 LMR-AL00 无 hdc 旋转指令，`uitest uiInput` 不支持旋转，3 次横竖互切需人工执行；代码级确认 `tabContent()` 子节点索引在 0 与 72+leftInset 槽位间保持恒定、旋转路径不再触发 `aboutToAppear/reload()/load()`。
+
 ## 2026-12-22（第二十七轮）— 顶栏去色差 / Side Rail 独立滑动块 / 双轨 Dock 隔离
 
 - **顶栏色差根因与修复**（`Glass.ets`）：色差来自 `GlassHeader` 的 `BlurStyle.COMPONENT_THICK` 灰色材质叠加偏灰 scrim `#8CF7F8FA`（白底页上采样 236,234,235 vs 页面 255）；改为 `backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })` + 与页面同色系 scrim（浅 `#A6FFFFFF` / 暗 `#A6000000`）与羽化终点（`#00FFFFFF`/`#00000000`）；根容器/`Navigation` 的 `Theme.bgPrimary`、状态栏扩展区无实色白底或 `inactiveColor` 残留。真机竖屏顶栏复采样为 (255,255,255)，与页面一致，滚动后模糊仍生效。

@@ -906,7 +906,7 @@ struct Index {
           } else {
             Navigation(this.navStack) {
               Stack({ alignContent: Alignment.Bottom }) {
-                if (USE_HDS_DOCK && !this.useRail()) {
+                if (USE_HDS_DOCK) {
                   // 备用原生轨道：DockHdsNative.ets（HdsTabs，开关默认 false）。
                   DockHdsNative({
                     activeTab: this.tab,
@@ -925,9 +925,16 @@ struct Index {
                   })
                 } else {
                   Row() {
-                    if (this.useRail()) {
-                      this.railWrap()
+                    // 侧栏槽位常驻（仅宽度随断点 0 ↔ 72+leftInset 变化），禁止插入/移除首个兄弟节点，
+                    // 否则内容 Column 子节点位置漂移会导致 tabContent 整棵页面卸载重建/重新请求。
+                    Column() {
+                      if (this.useRail()) {
+                        this.railWrap()
+                      }
                     }
+                    .width(this.useRail() ? 72 + this.leftInset : 0)
+                    .height('100%')
+                    .clip(true)
                     Column() {
                       if (this.initError.length > 0) {
                         Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
