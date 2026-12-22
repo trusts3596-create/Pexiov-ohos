@@ -132,16 +132,19 @@ export struct ProfilePage {
   }
 
   private groupDivider(): ListDividerOptions {
-    const opt: ListDividerOptions = { strokeWidth: 0.5, color: Theme.divider, startMargin: 16, endMargin: 0 };
+    const opt: ListDividerOptions = { strokeWidth: 0.5, color: Theme.divider, startMargin: 50, endMargin: 0 };
     return opt;
   }
 
   @Builder
   entryRow(item: ProfileEntry) {
     Row({ space: 12 }) {
-      Icon({ name: item.icon, iconSize: 20, color: Theme.textSecondary })
-      Column({ space: 2 }) {
-        Text(item.title).fontSize(15).fontColor(Theme.textPrimary)
+      Icon({ name: item.icon, iconSize: 22, color: Theme.textSecondary })
+      Column({ space: 3 }) {
+        Text(item.title)
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(Theme.textPrimary)
         if (item.subtitle.length > 0) {
           Text(item.subtitle).fontSize(12).fontColor(Theme.textMuted)
         }
@@ -150,16 +153,30 @@ export struct ProfilePage {
       .layoutWeight(1)
       if (item.badge.length > 0) {
         Text(item.badge)
-          .fontSize(12)
+          .fontSize(11)
+          .fontWeight(FontWeight.Medium)
           .fontColor(Theme.textContrary)
+          .textAlign(TextAlign.Center)
+          .constraintSize({ minWidth: 22 })
+          .lineHeight(18)
+          .padding({ left: 7, right: 7 })
           .backgroundColor(Theme.accent2)
-          .padding({ left: 8, right: 8, top: 2, bottom: 2 })
           .borderRadius(Radius.capsule)
       }
       Icon({ name: ICON_FORWARD, iconSize: 16, color: Theme.textMuted })
     }
     .width('100%')
-    .padding({ left: 16, right: 14, top: 13, bottom: 13 })
+    .alignItems(VerticalAlign.Center)
+    .padding({ left: 16, right: 12, top: 14, bottom: 14 })
+    // 官方 List 触控反馈：按压态铺语义灰底（stateStyles），整行热区仍由本 Row 接收点击。
+    .stateStyles({
+      normal: {
+        .backgroundColor(Color.Transparent)
+      },
+      pressed: {
+        .backgroundColor(Theme.bgElevated)
+      },
+    })
     // 整行热区（图标/标题/副标题/箭头）统一由本 Row 接收点击，不被子节点或滚动容器吞掉。
     .hitTestBehavior(HitTestMode.Block)
     .onClick(() => {
@@ -181,24 +198,24 @@ export struct ProfilePage {
         List() {
           // ---- Large user profile card (24vp) ----
           ListItem() {
-            Column({ space: 12 }) {
-              Row({ space: 12 }) {
+            Column({ space: 16 }) {
+              Row({ space: 14 }) {
                 Column() {
                   if (this.loggedIn) {
-                    Icon({ name: ICON_PROFILE, iconSize: 24, color: Theme.textPrimary })
+                    Icon({ name: ICON_PROFILE, iconSize: 26, color: Theme.textPrimary })
                   } else {
-                    Text('?').fontSize(20).fontColor(Theme.textPrimary)
+                    Text('?').fontSize(22).fontColor(Theme.textPrimary)
                   }
                 }
-                .width(48)
-                .height(48)
+                .width(56)
+                .height(56)
                 .borderRadius(Radius.circle)
                 .backgroundColor(Theme.bgElevated)
                 .justifyContent(FlexAlign.Center)
 
-                Column({ space: 2 }) {
+                Column({ space: 3 }) {
                   Text(this.loggedIn ? (this.userName.length > 0 ? this.userName : '已登录') : '未登录')
-                    .fontSize(17)
+                    .fontSize(19)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(Theme.textPrimary)
                   Text(this.loggedIn ? 'UID ' + this.userId + (this.premium ? ' · 会员' : '') : '登录后可推荐、关注、收藏同步')
@@ -210,7 +227,7 @@ export struct ProfilePage {
 
                 if (this.loggedIn) {
                   Button('退出', { type: ButtonType.Capsule })
-                    .fontSize(12)
+                    .fontSize(13)
                     .height(32)
                     .padding({ left: 14, right: 14 })
                     .backgroundColor(Theme.bgElevated)
@@ -230,15 +247,27 @@ export struct ProfilePage {
               }
               .width('100%')
 
-              Row({ space: 18 }) {
-                Text('本地星标 ' + this.favoriteCount).fontSize(12).fontColor(Theme.textSecondary)
-                Text('浏览历史 ' + this.historyCount).fontSize(12).fontColor(Theme.textSecondary)
-                Text('版本 ' + this.version).fontSize(12).fontColor(Theme.textSecondary)
+              Row() {
+                Row({ space: 4 }) {
+                  Text('本地星标').fontSize(12).fontColor(Theme.textSecondary)
+                  Text('' + this.favoriteCount).fontSize(13).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
+                }
+                Row({ space: 4 }) {
+                  Text('浏览历史').fontSize(12).fontColor(Theme.textSecondary)
+                  Text('' + this.historyCount).fontSize(13).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
+                }
+                .margin({ left: 18 })
+                Row({ space: 4 }) {
+                  Text('版本').fontSize(12).fontColor(Theme.textSecondary)
+                  Text(this.version).fontSize(13).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
+                }
+                .margin({ left: 18 })
               }
               .width('100%')
+              .alignItems(VerticalAlign.Center)
             }
-            .padding(16)
             .width('100%')
+            .padding({ left: 18, right: 18, top: 18, bottom: 16 })
             .borderRadius(Radius.large)
             .backgroundColor(Theme.bgCard)
           }

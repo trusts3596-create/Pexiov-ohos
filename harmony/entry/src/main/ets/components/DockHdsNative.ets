@@ -4,6 +4,7 @@ import {
   HdsTabsController,
   HdsAnimationMode,
   HdsTabsFloatingStyle,
+  HdsBarWidthRangeOptions,
   DividerMode,
   hdsMaterial,
   BlurStrategy,
@@ -39,7 +40,18 @@ const HDS_TABS: HdsTabItem[] = [
   { id: 3, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
 ];
 
-const HDS_BAR_HEIGHT: number = 56;
+/** 竖屏悬浮胶囊高度（vp）：收进官方紧凑区间 56–60vp（原 56 + 手势条 = 89vp）。 */
+const HDS_BAR_HEIGHT: number = 58;
+
+/**
+ * 悬浮胶囊宽度（vp，HdsTabs 官方按容器宽度分档）：426vp 竖屏取 smallWidth=296vp，
+ * 左右各留 ~65vp 呼吸位，胶囊明显收窄、居中悬浮（原默认 ~322vp）。
+ */
+const HDS_BAR_WIDTH: HdsBarWidthRangeOptions = {
+  smallWidth: 296,
+  mediumWidth: 360,
+  largeWidth: 420,
+};
 
 /**
  * 官方 @kit.UIDesignKit HdsTabs 导航壳层（悬浮轨）。
@@ -109,8 +121,12 @@ export struct DockHdsNative {
       .renderingStrategy(SymbolRenderingStrategy.SINGLE)
       .fontColor([$r('sys.color.icon_emphasize')]);
     return BottomTabBarStyle.of({ normal: normal, selected: selected }, item.label)
-      .labelStyle({ unselectedColor: $r('sys.color.font_primary') })
-      .padding({ bottom: 0 });
+      .labelStyle({
+        unselectedColor: $r('sys.color.font_primary'),
+        font: { size: 10, weight: FontWeight.Medium },
+      })
+      .padding({ left: 0, right: 0, top: 0, bottom: 0 })
+      .verticalAlign(VerticalAlign.Center);
   }
 
   /** 官方悬浮材质配置：竖屏底部悬浮胶囊；材质档位映射 blurMode（off→NONE / balanced→IMMERSIVE+ADAPTIVE / frosted→IMMERSIVE+EXQUISITE）。 */
@@ -118,6 +134,7 @@ export struct DockHdsNative {
     const mode = normalizeDockBlurMode(this.dockBlurMode);
     const style: HdsTabsFloatingStyle = {
       adaptToHandedness: true,
+      barWidth: HDS_BAR_WIDTH,
       barBottomMargin: this.bottomIndicatorHeight > 0 ? this.bottomIndicatorHeight : $r('sys.float.padding_level8'),
       systemMaterialEffect: {
         materialType: mode === 'off' ? hdsMaterial.MaterialType.NONE : hdsMaterial.MaterialType.IMMERSIVE,
@@ -213,7 +230,7 @@ export struct DockHdsNative {
     // 官方横竖屏互斥：<600vp 底部悬浮栏；>=600vp 切官方侧栏（vertical + Start），悬浮配置卸载。
     .vertical(this.isLandscape())
     .barPosition(this.isLandscape() ? BarPosition.Start : BarPosition.End)
-    .barHeight(this.isLandscape() ? '100%' : HDS_BAR_HEIGHT + Math.max(this.bottomIndicatorHeight, 0))
+    .barHeight(this.isLandscape() ? '100%' : HDS_BAR_HEIGHT)
     .barOverlap(true)
     .barFloatingStyle(this.isLandscape() ? undefined : this.floatingStyle())
     .barBackgroundBlurStyle(this.isLandscape() ? dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)) : BlurStyle.NONE, {

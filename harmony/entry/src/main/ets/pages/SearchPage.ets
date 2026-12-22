@@ -33,6 +33,8 @@ interface SuggestionItem {
   hint: string;
 }
 
+/** 搜索页二级状态（编辑态 / 结果页 / 浏览态）统一短程转场：200ms + EaseOut（官方 180–220ms 区间）。 */
+const SEARCH_TRANSITION_MS: number = 200;
 const TAGS_COLLAPSED: number = 4;
 const TAGS_EXPANDED: number = 8;
 
@@ -277,6 +279,7 @@ export struct SearchPage {
     return dockSurfaceFor(normalizeDockBlurMode(this.dockBlurMode), Theme.isLight(), this.ambientDock !== 0, this.ambientLevel, this.ambientBlend);
   }
   private searchController: SearchController = new SearchController();
+  private contentScroller: Scroller = new Scroller();
   private backHandler: () => boolean = () => this.handleBackKey();
   private suggestTimer: number = -1;
   private tagsGuardTimer: number = -1;
@@ -302,6 +305,14 @@ export struct SearchPage {
     this.onEditingChange(false);
   }
 
+  /** 二级状态切换时把滚动位置复位到顶部：返回上级界面不再停在半截内容上做二次重排。 */
+  private resetContentScroll(): void {
+    try {
+      this.contentScroller.scrollTo({ xOffset: 0, yOffset: 0, animation: false });
+    } catch (e) {
+    }
+  }
+
   // ---------- editing state ----------
 
   private setEditing(value: boolean): void {
@@ -309,6 +320,7 @@ export struct SearchPage {
       return;
     }
     this.editing = value;
+    this.resetContentScroll();
     if (value) {
       this.scheduleRealSuggestions();
     } else {
@@ -332,6 +344,7 @@ export struct SearchPage {
     }
     if (this.searched) {
       this.searched = false;
+      this.resetContentScroll();
       return true;
     }
     return false;
@@ -588,6 +601,7 @@ export struct SearchPage {
       this.endReached = false;
       this.error = '';
       this.searched = true;
+      this.resetContentScroll();
       await AppState.get().addSearchHistory(this.query.trim());
       this.history = AppState.get().searchHistory.slice();
     }
@@ -679,7 +693,7 @@ export struct SearchPage {
       .border({ width: 1.5, color: Theme.accent })
       .shadow({ radius: 12, color: Theme.accent, offsetX: 0, offsetY: 0 })
       .opacity(this.fieldFocus ? 0.3 : 0)
-      .animation({ duration: 220, curve: Curve.EaseOut })
+      .animation({ duration: SEARCH_TRANSITION_MS, curve: Curve.EaseOut })
       .hitTestBehavior(HitTestMode.None)
   }
 
@@ -762,7 +776,7 @@ export struct SearchPage {
     .width('100%')
     .padding({ top: 6 })
     .transition(TransitionEffect.asymmetric(
-      TransitionEffect.translate({ y: 8 }).animation({ duration: 180, curve: Curve.EaseOut }),
+      TransitionEffect.translate({ y: 8 }).animation({ duration: SEARCH_TRANSITION_MS, curve: Curve.EaseOut }),
       TransitionEffect.IDENTITY,
     ))
   }
@@ -877,7 +891,7 @@ export struct SearchPage {
     .width('100%')
     .padding({ top: 6 })
     .transition(TransitionEffect.asymmetric(
-      TransitionEffect.translate({ y: 8 }).animation({ duration: 160, curve: Curve.EaseOut }),
+      TransitionEffect.translate({ y: 8 }).animation({ duration: SEARCH_TRANSITION_MS, curve: Curve.EaseOut }),
       TransitionEffect.IDENTITY,
     ))
   }
@@ -987,7 +1001,7 @@ export struct SearchPage {
       }
       .width('100%')
       .transition(TransitionEffect.asymmetric(
-        TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 12 })).animation({ duration: 200, curve: Curve.EaseOut }),
+        TransitionEffect.translate({ y: 8 }).animation({ duration: SEARCH_TRANSITION_MS, curve: Curve.EaseOut }),
         TransitionEffect.IDENTITY,
       ))
     }
@@ -1011,7 +1025,7 @@ export struct SearchPage {
           // 出场一律 IDENTITY 瞬时移除：防止退出编辑态时标题/历史/取消残留半透叠影；
           // 进场仅位移不叠透明度，避免恢复浏览态时整页被淡入「洗白」。
           .transition(TransitionEffect.asymmetric(
-            TransitionEffect.translate({ y: -8 }).animation({ duration: 150, curve: Curve.EaseOut }),
+            TransitionEffect.translate({ y: -8 }).animation({ duration: SEARCH_TRANSITION_MS, curve: Curve.EaseOut }),
             TransitionEffect.IDENTITY,
           ))
         }
@@ -1072,7 +1086,7 @@ export struct SearchPage {
                 }
               })
               .transition(TransitionEffect.asymmetric(
-                TransitionEffect.translate({ x: 12 }).animation({ duration: 150, curve: Curve.EaseOut }),
+                TransitionEffect.translate({ x: 12 }).animation({ duration: SEARCH_TRANSITION_MS, curve: Curve.EaseOut }),
                 TransitionEffect.IDENTITY,
               ))
               .onClick(() => {
@@ -1082,7 +1096,7 @@ export struct SearchPage {
         }
         .padding({ left: gridMargin(), right: gridMargin(), top: this.editing ? 14 : 0, bottom: 8 })
         .width('100%')
-        .animation({ duration: 200, curve: Curve.EaseOut })
+        .animation({ duration: SEARCH_TRANSITION_MS, curve: Curve.EaseOut })
 
         // Category switch (works / users / novels), sort only in browse/results mode.
         // 分类组与排序组为独立玻璃板块，内部使用官方 SegmentButton（系统胶囊分段控件，语义默认色）。
@@ -1211,7 +1225,7 @@ export struct SearchPage {
           .padding({ left: gridMargin(), right: gridMargin(), bottom: 8 })
         }
 
-        Scroll() {
+        Scroll(this.contentScroller) {
           Column() {
             this.resultArea()
           }

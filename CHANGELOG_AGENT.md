@@ -2,6 +2,25 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第五十轮）— 专项微调：HDS 悬浮 Dock 瘦身 + 搜索二级返回过渡统一 + 「我的」页对齐官方 ArkUI 列表
+
+- **背景**：按用户下发的专项微调任务（reference：`sample_in_harmonyos`）做三项最小改动，不扩 scope。
+- **1. 悬浮 Dock 瘦身（`components/DockHdsNative.ets`，仍走 HdsTabs IMMERSIVE 官方材质）**：
+  - `.barHeight(56 + 手势条)` → `.barHeight(58)`（实测胶囊由 ~89vp 压到 ~59vp，落在 56–60vp 区间）；底部避让仍由 `barFloatingStyle.barBottomMargin = bottomIndicatorHeight` 负责；
+  - `barFloatingStyle.barWidth: HdsBarWidthRangeOptions`（`smallWidth 296 / mediumWidth 360 / largeWidth 420`，API 6.1.0(23) 官方字段）→ 426vp 竖屏胶囊实测 ~289vp 宽（原默认 ~322vp），左右各 ~65vp 留白，居中悬浮；横屏 `.vertical+barPosition(Start)` 侧栏不传 floatingStyle，互斥不变；
+  - 4 槽位 `BottomTabBarStyle.labelStyle(font: 10vp Medium)` + `padding(0)` + `verticalAlign(Center)`，紧凑态垂直居中、槽位等分热区不变；未改材质/语义色/双轨开关。
+- **2. 搜索二级返回过渡（`pages/SearchPage.ets`）**：
+  - 新增 `SEARCH_TRANSITION_MS = 200`（官方 180–220ms easeOut），`idleArea / editingArea / results / 标题行 / 取消 / 焦点环 / 顶栏 padding` 的 7 处时长（原 150/160/180/200/220 各写各的）统一取该常量；
+  - 结果区入场去掉 `OPACITY`（改纯 `translate({y:8})`，与第 49 轮 idle/editing 一致，杜绝返回瞬间半透叠影）；出场一律 `TransitionEffect.IDENTITY` 不变（第 43 轮约束）；
+  - 新增 `Scroller contentScroller` + `resetContentScroll()`：`setEditing` / 退出结果态 / `doSearch(reset)` 时把滚动位置复位到顶部（返回上级不再停在半截内容上二次重排）。
+- **3. 「我的」页对齐官方 ArkUI 列表（`pages/ProfilePage.ets`，数据绑定与入口逻辑零改动）**：
+  - 顶部资料卡：头像 48→56vp、昵称 19vp、`space 16/14`、padding 18/16；统计栏拆「标签（secondary 12）+ 数值（primary 13 Medium）」并加 18vp 间距，层级与呼吸感更清楚；
+  - 列表行：图标 22vp、标题 16vp Medium、副标题 12vp muted、行 padding 14/16/12；角标改 `minWidth 22 + lineHeight 18 + fontSize 11 + Medium + textAlign Center`，与箭头 `VerticalAlign.Center` 对齐；`ListItemGroup.divider` 由 `startMargin 16` 改 `50`（与标题文字起点对齐，官方列表分割线规范）；
+  - 新增官方 `stateStyles` 按压反馈（normal 透明 / pressed `Theme.bgElevated`），`hitTestBehavior(Block)` + `onClick` 单点直达保持原样。
+  - 红线保持：`showMineFavorites` 条件入口、星标/浏览历史/设置/下载队列单次点击直达、`favoriteCount`/`historyCount` 数据绑定与「隐藏媒体」解锁入口均未动。
+- **真机验收（17:46–17:52，竖屏，LMR-AL00）**：Clean + `assembleHap` 0 error / 14 warn（全部既有 `DockGlassCustom` API26-vs-compat23 提示，`artifacts/build_r62_clean.log` + `artifacts/build_r62.log`）；新 HAP 16,940,518 B / sha256 `b9aac1c6…`（旧包回存 `…-1727-r49.hap`），已 `install -r` 并冷启。证据：`r50a_dock.jpeg`（瘦身后 59vp 悬浮胶囊 + 真实玻璃折射，左右 ~65vp）、`r50b_mine.jpeg`（新资料卡/角标/分割线）、`r50c_search_idle.jpeg`、`r50d_search_edit.jpeg`（编辑态 Dock 隐藏）、`r50e_back_t1.jpeg`（返回无叠影 + Dock 恢复）、`r50g_results.jpeg`/`r50m_results_back_t1.jpeg`（历史→结果→返回主页面，输入词保留、无残影）、`r50o_settings.jpeg`/`r50p_favorites.jpeg`（我的→设置 / 我的→星标 单点直达）。横竖屏旋转仍无 hdc 指令，待人工复测。
+- **红线守卫**：`COLOR_MODE_NOT_SET`、语义资源、双轨隔离（`DockSwitch`/`DockGlassCustom` 未动）、`>=600vp` 侧栏互斥、看图红圈、`NavPathStack` 路由、排行光标拖拽、搜索三板块与业务请求均未触碰。
+
 ## 2026-12-22（第四十九轮）— 算力档位排查 + 官方 HdsTabs IMMERSIVE 悬浮轨切为默认 + 搜索编辑态/返回过渡优化
 
 - **光感反馈排查（真机 probe：`EntryAbility.logMaterialProbe()` → hilog）**：
