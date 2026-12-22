@@ -2,6 +2,22 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第五十一轮）— 「我的」页 + 全部二级界面对齐官方 ArkUI（官方字号体系 / 分组卡片 / 按压反馈）+ 横屏 >=600vp 侧栏遮挡根因修复
+
+- **背景**：按用户下发的「我的 + 二级界面全面对齐官方 ArkUI」专项任务做最小增量；随后按用户 4 张横屏实拍追加侧栏遮挡根因修复。
+- **官方字号体系**（`$r('sys.float.ohos_id_text_size_*')` 替换硬编码数字字号；取值核对 SDK previewer `resources.txt`：headline6 30vp / headline7 24vp / headline8 20vp / headline9 18vp / sub_title3 14fp / body1 16fp / body2 14fp / body3 12fp / caption 10vp / caption1 10fp / button2 14fp / button3 12fp）：
+  - `pages/ProfilePage.ets`：页标题 headline6、昵称 headline9、UID body3、退出/登录按钮 button2、统计栏「标签 body3 + 数值 sub_title3」、行标题 body1 + 副标题 body3 + 角标 caption；结构（List / ListItemGroup / divider / stateStyles / 单点直达）沿用第 50 轮。
+  - `pages/SettingsPage.ets`：sectionTitle body3、switchRow/linkRow 标题 body1 + 副标题 body3、作品列数 ± headline8、Dock 模糊度 chips body3 且未选中底 `Theme.glass`→`Theme.bgElevated`（原来与卡片同色不可见）、屏蔽行/隐藏媒体/关于各行字号统一、按钮 button2/button3；`linkRow` 与「版本」行新增 `stateStyles` 按压反馈（pressed→`Theme.bgElevated`）。
+  - `pages/HistoryPage.ets`：行标题 body1 Medium、用户名 body3、行尾新增 `ICON_FORWARD` 箭头、`stateStyles` 按压反馈；空态改分组卡片（标题 + 说明）。
+  - `pages/DownloadsPage.ets`：逐条 `Theme.glass + glassBorder` 胶囊 → 官方 `List + ListItemGroup` 分组卡片（bgCard + Radius.group + clip + 0.5vp divider startMargin 16）；汇总行并到「暂停/继续」同行左对齐；两枚按钮统一 `Theme.bgElevated`；空态改分组卡片；`setPaused/retryAll/clearCompleted/retry/1.2s 刷新` 逻辑零改动。
+  - `pages/FavoritesPage.ets`：`asRoute`（实际唯一入口）不再叠 `GlassHeader`（原先与原生 NavDestination 标题栏重复/割裂）→ 原生文档流注记行（左「共 N 条 · 长按卡片可移除」+ 右「同步公开收藏」）；非 route 分支保持原 GlassHeader；网格 / 长按移除确认 / 公开收藏同步逻辑零改动。
+- **横屏 `>=600vp` 侧栏遮挡根因（`components/DockHdsNative.ets`）**：`HdsTabs` 的 `.barOverlap(true)` 之前横竖屏无条件开启 → 横屏官方侧栏叠在 TabContent 上、内容仍按整屏宽排版，推荐/排行/搜索/我的 4 页左缘被侧栏吃掉。改 `.barOverlap(!this.isLandscape())`（竖屏悬浮胶囊才叠内容；横屏交回 Tabs 布局把侧栏宽计入内容区）。⚠ 同轮曾加 `.barWidth(isLandscape ? 88 : '100%')`，真机发现竖屏悬浮胶囊宽度被覆盖成半屏，已回退（横屏用 HdsTabs 侧栏默认宽）。
+- **真机验收（18:20–18:45，LMR-AL00）**：Clean 0 error / 13 warn（全为 DockGlassCustom API26-vs-compat23 既有提示；`build_r65*/r66*/r67*`）。r51 包 16,952,893 B `63694d76…`（旧 r50 包回存 `…-1820-r50.hap`）；r66 包（含已回退的 barWidth）作废；最终 r67 包 16,952,852 B `33dbdbb3…`（r51 包回存 `…-1820-r51.hap`）。
+  - 竖屏（最终包）：`r68a_portrait`（悬浮胶囊正常）、`r65e_mine_portrait`（我的页新字号）、`r65f_favorites`（星标，原生导航栏无重复标题）、`r67a_downloads`（下载队列空态分组卡）、`r67b_settings`（设置，chips 可见、字号统一）、`r67c_history`（历史，标题 Medium + 用户名 + 箭头）。
+  - 横屏（`barOverlap` 修复后的 r66 包，另带 88vp barWidth）：`r66c_land`（排行）、`r66d_land_rec`（推荐）、`r66e_land_search`（搜索）、`r66f_land_mine`（我的）——4 页左缘零裁切；`r66g_land_to_portrait` 横→竖 Dock 恢复。撤 barWidth 后的 r67 包横屏待人工复测（侧栏为 HdsTabs 默认宽，与 88vp 同级）。
+  - 底部「浅色条」= 系统手势指示条（横屏居中约 27% 屏宽，非 Dock 占位）；横屏 `barPosition(Start)+vertical`，底部无 Dock 组件。
+- **红线守卫**：`COLOR_MODE_NOT_SET`、语义资源、`DockHdsNative/DockGlassCustom` 双轨隔离（只改 HdsTabs 轨 barOverlap 一个属性，未删轨）、看图红圈、`showMineFavorites`、星标/下载队列/设置/浏览历史单点直达、`NavPathStack` 与业务请求、本地计数逻辑均未触碰。
+
 ## 2026-12-22（第五十轮）— 专项微调：HDS 悬浮 Dock 瘦身 + 搜索二级返回过渡统一 + 「我的」页对齐官方 ArkUI 列表
 
 - **背景**：按用户下发的专项微调任务（reference：`sample_in_harmonyos`）做三项最小改动，不扩 scope。

@@ -246,7 +246,7 @@ export struct SettingsPage {
   @Builder
   sectionTitle(title: string) {
     Text(title)
-      .fontSize(13)
+      .fontSize($r('sys.float.ohos_id_text_size_body3'))
       .fontColor(Theme.textSecondary)
       .width('100%')
       .padding({ left: 4, top: 16, bottom: 8 })
@@ -256,9 +256,9 @@ export struct SettingsPage {
   switchRow(title: string, subtitle: string, value: boolean, enabled: boolean, onChange: (v: boolean) => void) {
     Row() {
       Column({ space: 2 }) {
-        Text(title).fontSize(15).fontColor(Theme.textPrimary)
+        Text(title).fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor(Theme.textPrimary)
         if (subtitle.length > 0) {
-          Text(subtitle).fontSize(12).fontColor(Theme.textMuted)
+          Text(subtitle).fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textMuted)
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -278,9 +278,9 @@ export struct SettingsPage {
   linkRow(title: string, subtitle: string, onTap: () => void) {
     Row({ space: 8 }) {
       Column({ space: 2 }) {
-        Text(title).fontSize(15).fontColor(Theme.textPrimary)
+        Text(title).fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor(Theme.textPrimary)
         if (subtitle.length > 0) {
-          Text(subtitle).fontSize(12).fontColor(Theme.textMuted)
+          Text(subtitle).fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textMuted)
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -289,6 +289,15 @@ export struct SettingsPage {
     }
     .width('100%')
     .padding({ left: 16, right: 14, top: 13, bottom: 13 })
+    // 官方 List 触控反馈：可点行按压态铺语义底色（stateStyles）。
+    .stateStyles({
+      normal: {
+        .backgroundColor(Color.Transparent)
+      },
+      pressed: {
+        .backgroundColor(Theme.bgElevated)
+      },
+    })
     .onClick(() => {
       onTap();
     })
@@ -299,7 +308,7 @@ export struct SettingsPage {
     TextInput({ placeholder: placeholder, text: value })
       .type(password ? InputType.Password : InputType.Normal)
       .height(44)
-      .fontSize(14)
+      .fontSize($r('sys.float.ohos_id_text_size_body2'))
       .fontColor(Theme.textPrimary)
       .placeholderColor(Theme.textMuted)
       .backgroundColor(Theme.bgElevated)
@@ -347,18 +356,18 @@ export struct SettingsPage {
       ListItemGroup() {
         ListItem() {
           Row() {
-            Text('作品列数').fontSize(15).fontColor(Theme.textPrimary)
+            Text('作品列数').fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor(Theme.textPrimary)
             Blank()
             Text('−')
-              .fontSize(20)
+              .fontSize($r('sys.float.ohos_id_text_size_headline8'))
               .fontColor(Theme.accent)
               .padding({ left: 14, right: 14, top: 4, bottom: 4 })
               .onClick(() => {
                 this.applyColumns(-1);
               })
-            Text('' + this.columns).fontSize(15).fontColor(Theme.textPrimary)
+            Text('' + this.columns).fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor(Theme.textPrimary)
             Text('+')
-              .fontSize(20)
+              .fontSize($r('sys.float.ohos_id_text_size_headline8'))
               .fontColor(Theme.accent)
               .padding({ left: 14, right: 14, top: 4, bottom: 4 })
               .onClick(() => {
@@ -376,17 +385,17 @@ export struct SettingsPage {
         ListItem() {
           Row() {
             Column({ space: 4 }) {
-              Text('Dock 模糊度').fontSize(15).fontColor(Theme.textPrimary)
-              Text('官方 backgroundBlurStyle 档位：关闭 / 均衡(默认) / 磨砂').fontSize(12).fontColor(Theme.textMuted)
+              Text('Dock 模糊度').fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor(Theme.textPrimary)
+              Text('官方 backgroundBlurStyle 档位：关闭 / 均衡(默认) / 磨砂').fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textMuted)
             }
             .alignItems(HorizontalAlign.Start)
             .layoutWeight(1)
             Row({ space: 6 }) {
               ForEach(DOCK_BLUR_OPTIONS, (opt: DockBlurOption) => {
                 Text(opt.label)
-                  .fontSize(12)
+                  .fontSize($r('sys.float.ohos_id_text_size_body3'))
                   .fontColor(this.dockBlurMode === opt.value ? Theme.textContrary : Theme.textSecondary)
-                  .backgroundColor(this.dockBlurMode === opt.value ? Theme.accent : Theme.glass)
+                  .backgroundColor(this.dockBlurMode === opt.value ? Theme.accent : Theme.bgElevated)
                   .padding({ left: 10, right: 10, top: 5, bottom: 5 })
                   .borderRadius(Radius.capsule)
                   .scale({ x: this.dockBlurMode === opt.value ? 1 : SEGMENT_SCALE_IDLE, y: this.dockBlurMode === opt.value ? 1 : SEGMENT_SCALE_IDLE })
@@ -425,7 +434,7 @@ export struct SettingsPage {
       if (this.muteList.length === 0) {
         ListItem() {
           Text('暂无屏蔽条目。在作品详情长按标签、点击「屏蔽画师」或在画师主页屏蔽后会出现在这里。')
-            .fontSize(13)
+            .fontSize($r('sys.float.ohos_id_text_size_body2'))
             .fontColor(Theme.textMuted)
             .width('100%')
             .padding({ left: 16, right: 16, top: 14, bottom: 14 })
@@ -439,20 +448,20 @@ export struct SettingsPage {
               Row({ space: 8 }) {
                 Column({ space: 2 }) {
                   Text(this.muteKindLabel(entry.kind) + '：' + entry.label)
-                    .fontSize(15)
+                    .fontSize($r('sys.float.ohos_id_text_size_body1'))
                     .fontColor(Theme.textPrimary)
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                     .width('100%')
                   Text(entry.kind + ':' + entry.value)
-                    .fontSize(11)
+                    .fontSize($r('sys.float.ohos_id_text_size_caption1'))
                     .fontColor(Theme.textMuted)
                     .width('100%')
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
                 Text('解除')
-                  .fontSize(13)
+                  .fontSize($r('sys.float.ohos_id_text_size_body2'))
                   .fontColor(Theme.accent)
                   .padding({ left: 10, right: 4, top: 6, bottom: 6 })
                   .onClick(() => {
@@ -466,7 +475,7 @@ export struct SettingsPage {
           ListItem() {
             Row() {
               Text('全部解除')
-                .fontSize(14)
+                .fontSize($r('sys.float.ohos_id_text_size_body1'))
                 .fontColor(Theme.danger)
                 .width('100%')
                 .textAlign(TextAlign.Center)
@@ -540,7 +549,7 @@ export struct SettingsPage {
             })
             TextArea({ placeholder: '翻译规则（prompt-inject / override 纯文本）', text: this.aiRules })
               .height(84)
-              .fontSize(14)
+              .fontSize($r('sys.float.ohos_id_text_size_body2'))
               .fontColor(Theme.textPrimary)
               .placeholderColor(Theme.textMuted)
               .backgroundColor(Theme.bgElevated)
@@ -567,7 +576,7 @@ export struct SettingsPage {
           Column({ space: 8 }) {
             Row({ space: 10 }) {
               Button('保存', { type: ButtonType.Capsule })
-                .fontSize(14)
+                .fontSize($r('sys.float.ohos_id_text_size_button2'))
                 .height(40)
                 .layoutWeight(1)
                 .backgroundColor(Theme.accent)
@@ -576,7 +585,7 @@ export struct SettingsPage {
                   this.saveAi();
                 })
               Button(this.aiTesting ? '测试中…' : '测试翻译', { type: ButtonType.Capsule })
-                .fontSize(14)
+                .fontSize($r('sys.float.ohos_id_text_size_button2'))
                 .height(40)
                 .layoutWeight(1)
                 .backgroundColor(Theme.bgElevated)
@@ -589,7 +598,7 @@ export struct SettingsPage {
             .width('100%')
             if (this.aiTestResult.length > 0) {
               Text(this.aiTestResult)
-                .fontSize(12)
+                .fontSize($r('sys.float.ohos_id_text_size_body3'))
                 .fontColor(this.aiTestResult.startsWith('成功') ? Theme.success : Theme.danger)
                 .width('100%')
             }
@@ -623,7 +632,7 @@ export struct SettingsPage {
           ListItem() {
             Row() {
               Text('关闭并保留数据')
-                .fontSize(14)
+                .fontSize($r('sys.float.ohos_id_text_size_body1'))
                 .fontColor(Theme.danger)
                 .width('100%')
                 .textAlign(TextAlign.Center)
@@ -639,7 +648,7 @@ export struct SettingsPage {
         } else {
           ListItem() {
             Text('隐藏入口：在下方「关于 → 版本」连续点击 ' + VERSION_TAPS_TO_UNLOCK + ' 次解锁（已点击 ' + this.versionTaps + ' 次）')
-              .fontSize(13)
+              .fontSize($r('sys.float.ohos_id_text_size_body2'))
               .fontColor(Theme.textMuted)
               .width('100%')
               .padding({ left: 16, right: 16, top: 14, bottom: 14 })
@@ -659,28 +668,36 @@ export struct SettingsPage {
       ListItemGroup() {
         ListItem() {
           Row() {
-            Text('版本').fontSize(15).fontColor(Theme.textPrimary)
+            Text('版本').fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor(Theme.textPrimary)
             Blank()
-            Text('1.6.119（跟随上游 v1.6.119）').fontSize(13).fontColor(Theme.textSecondary)
+            Text('1.6.119（跟随上游 v1.6.119）').fontSize($r('sys.float.ohos_id_text_size_body2')).fontColor(Theme.textSecondary)
           }
           .width('100%')
           .padding({ left: 16, right: 16, top: 13, bottom: 13 })
+          .stateStyles({
+            normal: {
+              .backgroundColor(Color.Transparent)
+            },
+            pressed: {
+              .backgroundColor(Theme.bgElevated)
+            },
+          })
           .onClick(() => {
             this.onVersionTap();
           })
         }
         ListItem() {
           Row() {
-            Text('共享核心').fontSize(15).fontColor(Theme.textPrimary)
+            Text('共享核心').fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor(Theme.textPrimary)
             Blank()
-            Text(this.coreVersion).fontSize(13).fontColor(Theme.textSecondary)
+            Text(this.coreVersion).fontSize($r('sys.float.ohos_id_text_size_body2')).fontColor(Theme.textSecondary)
           }
           .width('100%')
           .padding({ left: 16, right: 16, top: 13, bottom: 13 })
         }
         ListItem() {
           Text('Pexiov HarmonyOS 客户端：ArkTS + ArkUI 原生界面，业务逻辑由 Kotlin Multiplatform 共享层提供。非官方客户端，与 pixiv 官方无关。')
-            .fontSize(12)
+            .fontSize($r('sys.float.ohos_id_text_size_body3'))
             .fontColor(Theme.textMuted)
             .width('100%')
             .padding({ left: 16, right: 16, top: 12, bottom: 14 })

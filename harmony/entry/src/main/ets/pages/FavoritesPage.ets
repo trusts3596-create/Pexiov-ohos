@@ -38,15 +38,20 @@ export struct FavoritesPage {
       Row() {
         if (!this.asRoute) {
           Text('星标')
-            .fontSize(24)
+            .fontSize($r('sys.float.ohos_id_text_size_headline7'))
             .fontWeight(FontWeight.Bold)
             .fontColor(Theme.textPrimary)
+        } else {
+          Text(this.favorites.length > 0 ? '共 ' + this.favorites.length + ' 条 · 长按卡片可移除' : '共 ' + this.favorites.length + ' 条')
+            .fontSize($r('sys.float.ohos_id_text_size_body3'))
+            .fontColor(Theme.textSecondary)
         }
         Blank()
         if (this.loggedIn) {
           Text(this.syncing ? '同步中…' : '同步公开收藏')
-            .fontSize(13)
+            .fontSize($r('sys.float.ohos_id_text_size_body3'))
             .fontColor(Theme.accent)
+            .padding({ left: 12, top: 4, bottom: 4 })
             .onClick(() => {
               if (!this.syncing) {
                 this.syncPublicBookmarks();
@@ -55,13 +60,16 @@ export struct FavoritesPage {
         }
       }
       .width('100%')
-      .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 4 })
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: gridMargin(), right: gridMargin(), top: this.asRoute ? 8 : 14, bottom: this.asRoute ? 6 : 4 })
 
-      Text('本地星标（长按卡片可移除）· 共 ' + this.favorites.length + ' 条')
-        .fontSize(12)
-        .fontColor(Theme.textMuted)
-        .width('100%')
-        .padding({ left: gridMargin(), right: gridMargin(), bottom: 8 })
+      if (!this.asRoute) {
+        Text('本地星标（长按卡片可移除）· 共 ' + this.favorites.length + ' 条')
+          .fontSize($r('sys.float.ohos_id_text_size_body3'))
+          .fontColor(Theme.textMuted)
+          .width('100%')
+          .padding({ left: gridMargin(), right: gridMargin(), bottom: 8 })
+      }
     }
     .width('100%')
   }
@@ -127,6 +135,10 @@ export struct FavoritesPage {
     Stack({ alignContent: Alignment.TopStart }) {
       GlassBackground()
       Column() {
+        if (this.asRoute) {
+          // 独立 NavDestination 页：标题/返回由系统导航栏提供，此处只保留「同步公开收藏」与计数注记（原生文档流）。
+          this.headerBar()
+        }
         if (this.favorites.length === 0) {
           StatusHint({ text: '还没有星标作品。\n在作品详情点「收藏」即可加入本地星标。', loading: false })
         } else {
@@ -147,7 +159,7 @@ export struct FavoritesPage {
             .padding({
               left: gridMargin(),
               right: gridMargin(),
-              top: this.headerH + 10,
+              top: this.asRoute ? 6 : this.headerH + 10,
               bottom: this.asRoute ? Math.max(this.bottomIndicatorHeight, 16) + 24 : dockContentInset(this.bottomIndicatorHeight),
             })
             .width('100%')
@@ -167,17 +179,19 @@ export struct FavoritesPage {
       }
       .width('100%')
       .height('100%')
-    GlassHeader({
-      onHeight: (h: number) => {
-        this.headerH = h;
-      },
-    }) {
-      this.headerBar()
+      if (!this.asRoute) {
+        GlassHeader({
+          onHeight: (h: number) => {
+            this.headerH = h;
+          },
+        }) {
+          this.headerBar()
+        }
+      }
     }
-  }
-  .width('100%')
-  .height('100%')
-  .onAppear(() => {
+    .width('100%')
+    .height('100%')
+    .onAppear(() => {
       this.reload();
     })
   }

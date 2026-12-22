@@ -231,7 +231,10 @@ export struct DockHdsNative {
     .vertical(this.isLandscape())
     .barPosition(this.isLandscape() ? BarPosition.Start : BarPosition.End)
     .barHeight(this.isLandscape() ? '100%' : HDS_BAR_HEIGHT)
-    .barOverlap(true)
+    // 官方互斥：竖屏悬浮胶囊才 barOverlap（叠在内容之上）；>=600vp 侧栏不叠内容，
+    // 交回 HdsTabs 布局把侧栏宽度计入内容区（TabContent 宽 = 窗宽 - 侧栏宽，治左溢裁切）；
+    // 不改 barWidth：横屏用 HdsTabs 侧栏默认宽（~90vp），竖屏保持悬浮胶囊档位宽不被覆盖。
+    .barOverlap(!this.isLandscape())
     .barFloatingStyle(this.isLandscape() ? undefined : this.floatingStyle())
     .barBackgroundBlurStyle(this.isLandscape() ? dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)) : BlurStyle.NONE, {
       adaptiveColor: AdaptiveColor.DEFAULT,

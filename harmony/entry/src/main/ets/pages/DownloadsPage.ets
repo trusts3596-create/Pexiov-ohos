@@ -40,32 +40,35 @@ export struct DownloadsPage {
     return '等待下载';
   }
 
+  private groupDivider(): ListDividerOptions {
+    const opt: ListDividerOptions = { strokeWidth: 0.5, color: Theme.divider, startMargin: 16, endMargin: 0 };
+    return opt;
+  }
+
   build() {
     Column() {
       Row() {
+        Text('等待 ' + this.view.waiting + ' · 完成 ' + this.view.savedCount + ' · 失败 ' + this.view.failedCount)
+          .fontSize($r('sys.float.ohos_id_text_size_body3'))
+          .fontColor(Theme.textSecondary)
         Blank()
         Text(this.view.paused ? '继续' : '暂停')
-          .fontSize(13)
+          .fontSize($r('sys.float.ohos_id_text_size_body2'))
           .fontColor(Theme.accent)
+          .padding({ left: 12, right: 2, top: 6, bottom: 6 })
           .onClick(async () => {
             await DownloadManager.setPaused(!this.view.paused);
             this.refresh();
           })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 6, bottom: 4 })
-
-      Text('等待 ' + this.view.waiting + ' · 完成 ' + this.view.savedCount + ' · 失败 ' + this.view.failedCount)
-        .fontSize(12)
-        .fontColor(Theme.textSecondary)
-        .width('100%')
-        .padding({ left: 16, right: 16, bottom: 6 })
+      .padding({ left: 16, right: 14, top: 10, bottom: 6 })
 
       Row({ space: 8 }) {
         Button('重试全部失败')
-          .fontSize(12)
+          .fontSize($r('sys.float.ohos_id_text_size_button3'))
           .height(32)
-          .backgroundColor(Theme.glassStrong)
+          .backgroundColor(Theme.bgElevated)
           .fontColor(Theme.textPrimary)
           .onClick(async () => {
             await DownloadManager.retryAll();
@@ -73,9 +76,9 @@ export struct DownloadsPage {
             safeToast(this.getUIContext(), '已重试全部失败任务');
           })
         Button('清理已完成记录')
-          .fontSize(12)
+          .fontSize($r('sys.float.ohos_id_text_size_button3'))
           .height(32)
-          .backgroundColor(Theme.glass)
+          .backgroundColor(Theme.bgElevated)
           .fontColor(Theme.textPrimary)
           .onClick(async () => {
             await DownloadManager.clearCompleted();
@@ -86,58 +89,68 @@ export struct DownloadsPage {
       .padding({ left: 16, right: 16, bottom: 8 })
 
       if (this.view.pages.length === 0) {
-        Column({ space: 8 }) {
-          Text('队列为空')
-            .fontSize(14)
-            .fontColor(Theme.textSecondary)
-          Text('在作品详情或看图页点「下载」即可加入队列。文件保存在应用沙箱 Downloads/Pexiov 并尝试写入系统相册。')
-            .fontSize(12)
-            .fontColor(Theme.textMuted)
-            .textAlign(TextAlign.Center)
+        Column() {
+          Column({ space: 4 }) {
+            Text('队列为空')
+              .fontSize($r('sys.float.ohos_id_text_size_body1'))
+              .fontColor(Theme.textPrimary)
+            Text('在作品详情或看图页点「下载」即可加入队列。文件保存在应用沙箱 Downloads/Pexiov 并尝试写入系统相册。')
+              .fontSize($r('sys.float.ohos_id_text_size_body3'))
+              .fontColor(Theme.textMuted)
+              .textAlign(TextAlign.Center)
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 28, bottom: 28 })
+          .borderRadius(Radius.group)
+          .backgroundColor(Theme.bgCard)
         }
-        .padding(24)
-        .layoutWeight(1)
-        .justifyContent(FlexAlign.Center)
+        .width('100%')
+        .padding({ left: 16, right: 16 })
       } else {
-        List({ space: 8 }) {
-          ForEach(this.view.pages, (row: DownloadPageRow) => {
-            ListItem() {
-              Column({ space: 4 }) {
-                Row() {
-                  Text(row.base)
-                    .fontSize(13)
-                    .fontColor(Theme.textPrimary)
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .layoutWeight(1)
-                  if (row.failure !== null && row.failure !== undefined && row.failure.length > 0 && !row.saved) {
-                    Text('重试')
-                      .fontSize(12)
-                      .fontColor(Theme.accent)
-                      .padding({ left: 8 })
-                      .onClick(async () => {
-                        await DownloadManager.retry(row.key);
-                        this.refresh();
-                      })
+        List() {
+          ListItemGroup() {
+            ForEach(this.view.pages, (row: DownloadPageRow) => {
+              ListItem() {
+                Column({ space: 4 }) {
+                  Row() {
+                    Text(row.base)
+                      .fontSize($r('sys.float.ohos_id_text_size_body1'))
+                      .fontColor(Theme.textPrimary)
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .layoutWeight(1)
+                    if (row.failure !== null && row.failure !== undefined && row.failure.length > 0 && !row.saved) {
+                      Text('重试')
+                        .fontSize($r('sys.float.ohos_id_text_size_body2'))
+                        .fontColor(Theme.accent)
+                        .padding({ left: 12, top: 2, bottom: 2 })
+                        .onClick(async () => {
+                          await DownloadManager.retry(row.key);
+                          this.refresh();
+                        })
+                    }
                   }
+                  .width('100%')
+
+                  Text(this.statusText(row))
+                    .fontSize($r('sys.float.ohos_id_text_size_body3'))
+                    .fontColor(row.saved ? Theme.success : ((row.failure !== null && row.failure !== undefined && row.failure.length > 0) ? Theme.danger : Theme.textMuted))
+                    .width('100%')
                 }
                 .width('100%')
-
-                Text(this.statusText(row))
-                  .fontSize(11)
-                  .fontColor(row.saved ? Theme.success : ((row.failure !== null && row.failure !== undefined && row.failure.length > 0) ? Theme.danger : Theme.textMuted))
-                  .width('100%')
+                .padding({ left: 16, right: 16, top: 12, bottom: 12 })
               }
-              .padding(12)
-              .borderRadius(Radius.medium)
-              .backgroundColor(Theme.glass)
-              .border({ width: 1, color: Theme.glassBorder })
-            }
-          }, (row: DownloadPageRow) => row.key + '_' + (row.saved ? 's' : (row.failure !== null && row.failure !== undefined ? 'f' + row.failure : 'w')))
+            }, (row: DownloadPageRow) => row.key + '_' + (row.saved ? 's' : (row.failure !== null && row.failure !== undefined ? 'f' + row.failure : 'w')))
+          }
+          .width('100%')
+          .borderRadius(Radius.group)
+          .backgroundColor(Theme.bgCard)
+          .clip(true)
+          .divider(this.groupDivider())
         }
         .layoutWeight(1)
         .width('100%')
-        .padding({ left: 16, right: 16, bottom: 12 })
+        .padding({ left: 16, right: 16 })
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
         .contentEndOffset(this.bottomIndicatorHeight + 24)

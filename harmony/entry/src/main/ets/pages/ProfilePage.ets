@@ -142,18 +142,18 @@ export struct ProfilePage {
       Icon({ name: item.icon, iconSize: 22, color: Theme.textSecondary })
       Column({ space: 3 }) {
         Text(item.title)
-          .fontSize(16)
+          .fontSize($r('sys.float.ohos_id_text_size_body1'))
           .fontWeight(FontWeight.Medium)
           .fontColor(Theme.textPrimary)
         if (item.subtitle.length > 0) {
-          Text(item.subtitle).fontSize(12).fontColor(Theme.textMuted)
+          Text(item.subtitle).fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textMuted)
         }
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       if (item.badge.length > 0) {
         Text(item.badge)
-          .fontSize(11)
+          .fontSize($r('sys.float.ohos_id_text_size_caption'))
           .fontWeight(FontWeight.Medium)
           .fontColor(Theme.textContrary)
           .textAlign(TextAlign.Center)
@@ -189,7 +189,7 @@ export struct ProfilePage {
       GlassBackground()
       Column() {
         Text('我的')
-          .fontSize(30)
+          .fontSize($r('sys.float.ohos_id_text_size_headline6'))
           .fontWeight(FontWeight.Bold)
           .fontColor(Theme.textPrimary)
           .width('100%')
@@ -215,11 +215,11 @@ export struct ProfilePage {
 
                 Column({ space: 3 }) {
                   Text(this.loggedIn ? (this.userName.length > 0 ? this.userName : '已登录') : '未登录')
-                    .fontSize(19)
+                    .fontSize($r('sys.float.ohos_id_text_size_headline9'))
                     .fontWeight(FontWeight.Medium)
                     .fontColor(Theme.textPrimary)
                   Text(this.loggedIn ? 'UID ' + this.userId + (this.premium ? ' · 会员' : '') : '登录后可推荐、关注、收藏同步')
-                    .fontSize(12)
+                    .fontSize($r('sys.float.ohos_id_text_size_body3'))
                     .fontColor(Theme.textSecondary)
                 }
                 .alignItems(HorizontalAlign.Start)
@@ -227,7 +227,7 @@ export struct ProfilePage {
 
                 if (this.loggedIn) {
                   Button('退出', { type: ButtonType.Capsule })
-                    .fontSize(13)
+                    .fontSize($r('sys.float.ohos_id_text_size_button2'))
                     .height(32)
                     .padding({ left: 14, right: 14 })
                     .backgroundColor(Theme.bgElevated)
@@ -235,7 +235,7 @@ export struct ProfilePage {
                     .onClick(() => this.confirmLogout())
                 } else {
                   Button('登录', { type: ButtonType.Capsule })
-                    .fontSize(13)
+                    .fontSize($r('sys.float.ohos_id_text_size_button2'))
                     .height(32)
                     .padding({ left: 16, right: 16 })
                     .backgroundColor(Theme.accent)
@@ -249,17 +249,17 @@ export struct ProfilePage {
 
               Row() {
                 Row({ space: 4 }) {
-                  Text('本地星标').fontSize(12).fontColor(Theme.textSecondary)
-                  Text('' + this.favoriteCount).fontSize(13).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
+                  Text('本地星标').fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textSecondary)
+                  Text('' + this.favoriteCount).fontSize($r('sys.float.ohos_id_text_size_sub_title3')).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
                 }
                 Row({ space: 4 }) {
-                  Text('浏览历史').fontSize(12).fontColor(Theme.textSecondary)
-                  Text('' + this.historyCount).fontSize(13).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
+                  Text('浏览历史').fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textSecondary)
+                  Text('' + this.historyCount).fontSize($r('sys.float.ohos_id_text_size_sub_title3')).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
                 }
                 .margin({ left: 18 })
                 Row({ space: 4 }) {
-                  Text('版本').fontSize(12).fontColor(Theme.textSecondary)
-                  Text(this.version).fontSize(13).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
+                  Text('版本').fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textSecondary)
+                  Text(this.version).fontSize($r('sys.float.ohos_id_text_size_sub_title3')).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
                 }
                 .margin({ left: 18 })
               }

@@ -2,6 +2,7 @@ import { AppState } from '../common/AppState';
 import { Illust } from '../common/Types';
 import { Route } from '../common/Router';
 import { GlassBackground, gridMargin, Theme } from '../components/Glass';
+import { Icon, ICON_FORWARD } from '../components/Icon';
 import { Radius } from '../common/Radius';
 import { safeAlert } from '../common/Toast';
 
@@ -52,12 +53,12 @@ export struct HistoryPage {
       Column() {
         Row() {
           Text('浏览历史（共 ' + this.items.length + ' 条）')
-            .fontSize(13)
+            .fontSize($r('sys.float.ohos_id_text_size_body3'))
             .fontColor(Theme.textMuted)
           Blank()
           if (this.items.length > 0) {
             Text('清空')
-              .fontSize(13)
+              .fontSize($r('sys.float.ohos_id_text_size_body2'))
               .fontColor(Theme.danger)
               .padding({ left: 10, right: 4, top: 6, bottom: 6 })
               .onClick(() => {
@@ -69,14 +70,23 @@ export struct HistoryPage {
         .padding({ left: gridMargin(), right: gridMargin(), top: 10, bottom: 8 })
 
         if (this.items.length === 0) {
-          Text('暂无浏览历史')
-            .fontSize(13)
-            .fontColor(Theme.textMuted)
+          Column() {
+            Column({ space: 4 }) {
+              Text('暂无浏览历史')
+                .fontSize($r('sys.float.ohos_id_text_size_body1'))
+                .fontColor(Theme.textPrimary)
+              Text('浏览过的作品会出现在这里，点击可直接回到详情。')
+                .fontSize($r('sys.float.ohos_id_text_size_body3'))
+                .fontColor(Theme.textMuted)
+                .textAlign(TextAlign.Center)
+            }
             .width('100%')
-            .padding({ left: gridMargin() + 8, right: gridMargin() + 8, top: 16, bottom: 16 })
-            .margin({ left: gridMargin(), right: gridMargin() })
+            .padding({ left: 16, right: 16, top: 28, bottom: 28 })
             .borderRadius(Radius.group)
             .backgroundColor(Theme.bgCard)
+          }
+          .width('100%')
+          .padding({ left: gridMargin(), right: gridMargin() })
         } else {
           List() {
             ListItemGroup() {
@@ -84,18 +94,29 @@ export struct HistoryPage {
                 ListItem() {
                   Row({ space: 10 }) {
                     Text(item.title.length > 0 ? item.title : '未命名作品')
-                      .fontSize(14)
+                      .fontSize($r('sys.float.ohos_id_text_size_body1'))
+                      .fontWeight(FontWeight.Medium)
                       .fontColor(Theme.textPrimary)
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
                       .layoutWeight(1)
                     Text(item.userName)
-                      .fontSize(12)
+                      .fontSize($r('sys.float.ohos_id_text_size_body3'))
                       .fontColor(Theme.textMuted)
                       .maxLines(1)
+                    Icon({ name: ICON_FORWARD, iconSize: 16, color: Theme.textMuted })
                   }
                   .width('100%')
-                  .padding({ left: 16, right: 16, top: 13, bottom: 13 })
+                  .padding({ left: 16, right: 12, top: 13, bottom: 13 })
+                  // 官方 List 触控反馈：按压态铺语义底色（stateStyles），整行热区由本 Row 接收。
+                  .stateStyles({
+                    normal: {
+                      .backgroundColor(Color.Transparent)
+                    },
+                    pressed: {
+                      .backgroundColor(Theme.bgElevated)
+                    },
+                  })
                   .hitTestBehavior(HitTestMode.Block)
                   .onClick(() => {
                     this.onOpen(new Route('detail', item));
