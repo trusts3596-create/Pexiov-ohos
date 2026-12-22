@@ -8,7 +8,7 @@ import { NavManager } from '../common/NavManager';
 import { PixivService } from '../services/PixivService';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
 import { core } from '../common/Bridge';
-import { GRID_MAX_WIDTH, GlassBackground, gridMargin, IllustGrid, StatusHint, Theme, gridColumns } from '../components/Glass';
+import { GRID_MAX_WIDTH, GlassBackground, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import {
@@ -825,7 +825,7 @@ export struct SearchPage {
         Column({ space: 10 }) {
           IllustGrid({
             items: this.items,
-            columns: gridColumns(AppState.get().columns),
+            columns: AppState.get().columns,
             heroTab: 'search',
             onTap: (illust: Illust) => {
               this.onOpen(new Route('detail', illust, undefined, undefined, undefined, heroIdFor('search', illust.id)));

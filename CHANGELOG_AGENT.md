@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第三十一轮）— 修复横屏转竖屏星标/收藏页布局错位
+
+- **根因**：`IllustGrid.columns` 为普通成员，各页传入的是已按横屏宽度展开过的 `gridColumns(AppState.get().columns)`（横屏 4–6 列）；`IllustGrid` 断点变化后自身重渲染但 `this.columns` 不会随父级更新，`effectiveColumns()` 在竖屏宽度下直接返回这个被污染的旧 `columns` → 竖屏仍按 4+ 列排 2 张收藏卡，卡片被压扁/偏移；另 `GlassHeader` 的 `headerH` 实测值在横屏（24vp 边距）与竖屏（16vp 边距）之间可能残留旧高度导致首屏留白错位。
+- **修复**：`Glass.ets IllustGrid.columns` 改为 `@Prop columns` 且语义固定为用户设置基准列数；`FavoritesPage/RecommendPage/RankingPage/SearchPage/ActorPage` 全部改为传 `AppState.get().columns`（不再预展开），断点展开统一由 `effectiveColumns()=gridColumns(this.columns)` 在每次重渲染按当前 `windowWidthVp` 实时计算。`FavoritesPage/RecommendPage/RankingPage` 的 `windowWidthVp` 增加 `@Watch('onWindowWidthChanged')`，断点切换时把 `headerH` 重置为默认值，待 `GlassHeader` 新宽度 `onAreaChange` 重新测量，清除横屏残留顶部留白。`Index` 常驻侧栏槽位（横屏 72+leftInset ↔ 竖屏 0）与 `DockGlassCustom` 挂载条件不变，不触发 `reload()/aboutToAppear`，收藏列表与滚动状态不被重拉。
+- 回归守卫：顶栏 `COMPONENT_REGULAR` + 同色 scrim 去色差、Dock 模糊三档与 Prefs 持久化、`@Prop activeTab` 同步+速度吸附、搜索页 `searchToken`/`loadTags` 超时解锁、详情/看图无 `geometryTransition`、设置整行热区+导航锁均未改；双轨 `USE_HDS_DOCK=false` 隔离保持。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r41.log`）；新签名 HAP 16,838,736 B / sha256 `5058e40f7fb38a1d52e5edcdc9bd2d61cd51828538733ec92a913640c4a0f873`，旧包归档 `…-20261222-1425.hap`，已装真机。
+- 真机竖向自检：星标页 2 张收藏卡 bounds `[48,406][613,1262]` / `[663,406][1228,1262]`（标准 2 列，无横屏列数残留/无左侧偏移，`round41_fav_portrait.json`）。横转竖 3 次连续实测仍受真机无 hdc 旋转指令限制，需人工旋转确认。
+
 ## 2026-12-22（第三十轮）— Dock 模糊度可控开关（off / balanced / frosted）
 
 - **档位与配置**（新增 `common/DockBlur.ets`）：`'off' | 'balanced' | 'frosted'`（默认 `balanced`），`normalizeDockBlurMode` 兜底非法值；`dockBlurStyle` 映射 `NONE / COMPONENT_REGULAR / COMPONENT_THICK`，`dockBlurScale`（0 / 0.75 / 1.0，写入官方 `BackgroundBlurStyleOptions.scale`），`dockBlurFactor`（DockMotion 附加 backdropBlur 系数 0 / 0.6 / 1），`dockScrimBaseAlpha`（217 / 166 / 128，模糊越弱兜底越实防透字）+ 光感亮度微调 `dockScrimFor`；兜底色与页面同色系（浅白 / 暗黑），无实色纯白。

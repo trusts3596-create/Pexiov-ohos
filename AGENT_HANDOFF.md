@@ -18,6 +18,7 @@
 - 第二十八轮（2026-12-22 14:08）：修复横竖屏互切整页刷新——根因 `Index` 主壳 `Row` 首个 `if(useRail)` 兄弟导致内容 Column 重建；改为常驻侧栏槽位（宽 0↔72+leftInset）+ 恒定位置内容 Column，HDS 分支不再随断点切换。Clean 0/0，HAP 16,799,514 B / `2f2f0a53…` 已装真机；真机无旋转指令，3 连旋转与请求日志需人工/后续验证。
 - 第二十九轮（2026-12-22 14:15）：Dock `@Prop activeTab` 同步+速度预测吸附+取消复位；搜索页 `searchToken` 并发防护 + `loadTags` try/finally+8s 超时解锁 + 同项连击忽略；Side Rail 纵向 PanGesture 跟手拖拽+spring 吸附；`navHighlight/dockSlider` 改官方 `Theme.bgElevated`、Dock scrim 改白/黑同色 + `COMPONENT_REGULAR`。Clean 0/0，HAP 16,815,024 B / `6fa0c354…`（旧包 `…-20261222-1410.hap`）已装真机；竖屏切页/顶栏白色实测通过，快拖与搜索连击因设备旋转/触屏干扰待人工复测。
 - 第三十轮（2026-12-22 14:20）：新增 `DockBlur.ets` 三档（off/balanced/frosted，默认 balanced）+ SettingsPage「Dock 模糊度」芯片与 Prefs 持久化；DockGlassCustom 用 `BackgroundBlurStyleOptions.scale`+动态层系数+同色系兜底，DockHdsNative 仅透传 `barBackgroundBlurStyle` 不叠手绘遮罩。Clean 0/0，HAP 16,832,208 B / `223e859b…`（旧包 `…-20261222-1418.hap`）已装真机；三档点选与冷启动持久化实测通过（已恢复均衡）。
+- 第三十一轮（2026-12-22 14:28）：修横屏→竖屏星标错位——`IllustGrid.columns` 改 `@Prop` 且五页改传基准 `AppState.columns`（不再传预展开列数），`effectiveColumns()` 实时按 `windowWidthVp` 重算；三列表页 `windowWidthVp` watch 重置 `headerH` 清除横屏留白缓存。Clean 0/0，HAP 16,838,736 B / `5058e40f…`（旧包 `…-20261222-1425.hap`）；竖屏星标 2 列 bounds 实测正常，3 连旋转需人工复测。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 

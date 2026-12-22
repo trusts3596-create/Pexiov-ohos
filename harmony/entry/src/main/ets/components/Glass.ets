@@ -544,7 +544,8 @@ export function dockContentInset(bottomIndicatorHeight: number): number {
 @Component
 export struct IllustGrid {
   items: Illust[] = [];
-  columns: number = 2;
+  /** 用户设置的基准列数（未按断点展开）；断点展开统一由 effectiveColumns() 按当前窗口宽实时计算。 */
+  @Prop columns: number = 2;
   /** 来源板块标识（recommend/ranking/favorites/search），用于生成带前缀的共享元素 ID。 */
   heroTab: string = '';
   @StorageProp('windowWidthVp') windowWidthVp: number = 0;

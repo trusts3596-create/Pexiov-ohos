@@ -5,7 +5,7 @@ import { heroIdFor } from '../common/Hero';
 import { Haptics } from '../common/Haptics';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
-import { GRID_MAX_WIDTH, GlassBackground, GlassHeader, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GRID_MAX_WIDTH, GlassBackground, GlassHeader, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
@@ -16,7 +16,7 @@ import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 @Component
 export struct FavoritesPage {
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
-  @StorageProp('windowWidthVp') windowWidthVp: number = 0;
+  @StorageProp('windowWidthVp') @Watch('onWindowWidthChanged') windowWidthVp: number = 0;
   onOpen: (route: Route) => void = () => {
   };
   @State favorites: Illust[] = [];
@@ -24,6 +24,11 @@ export struct FavoritesPage {
   @State loggedIn: boolean = false;
   @State headerH: number = 78;
   @Prop @Watch('onActiveTick') activeTick: number = 0;
+
+  /** 断点切换后重置顶栏实测高度，等待新宽度下 GlassHeader 重新测量，清除横屏残留留白。 */
+  onWindowWidthChanged(): void {
+    this.headerH = 78;
+  }
 
   @Builder
   headerBar() {
@@ -125,7 +130,7 @@ export struct FavoritesPage {
             Column() {
               IllustGrid({
                 items: this.favorites,
-                columns: gridColumns(AppState.get().columns),
+                columns: AppState.get().columns,
                 heroTab: 'favorites',
                 onTap: (illust: Illust) => {
                   this.onOpen(new Route('detail', illust, undefined, undefined, undefined, heroIdFor('favorites', illust.id)));

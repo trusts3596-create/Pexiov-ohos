@@ -6,7 +6,7 @@ import { heroIdFor } from '../common/Hero';
 import { Haptics } from '../common/Haptics';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
-import { GRID_MAX_WIDTH, GlassBackground, GlassHeader, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GRID_MAX_WIDTH, GlassBackground, GlassHeader, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { Icon, ICON_REFRESH } from '../components/Icon';
@@ -15,7 +15,7 @@ import { Icon, ICON_REFRESH } from '../components/Icon';
 @Component
 export struct RecommendPage {
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
-  @StorageProp('windowWidthVp') windowWidthVp: number = 0;
+  @StorageProp('windowWidthVp') @Watch('onWindowWidthChanged') windowWidthVp: number = 0;
   onOpen: (route: Route) => void = () => {
   };
   @State items: Illust[] = [];
@@ -27,6 +27,11 @@ export struct RecommendPage {
   @State headerH: number = 56;
   @Prop @Watch('onActiveTick') activeTick: number = 0;
   private loadedOnce: boolean = false;
+
+  /** 断点切换后重置顶栏实测高度，等待新宽度下 GlassHeader 重新测量，清除横屏残留留白。 */
+  onWindowWidthChanged(): void {
+    this.headerH = 56;
+  }
 
   @Builder
   headerBar() {
@@ -161,7 +166,7 @@ export struct RecommendPage {
             Column({ space: 10 }) {
               IllustGrid({
                 items: this.items,
-                columns: gridColumns(AppState.get().columns),
+                columns: AppState.get().columns,
                 heroTab: 'recommend',
                 onTap: (illust: Illust) => {
                   this.onOpen(new Route('detail', illust, undefined, undefined, undefined, heroIdFor('recommend', illust.id)));

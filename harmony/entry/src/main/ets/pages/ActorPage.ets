@@ -6,7 +6,7 @@ import { Route } from '../common/Router';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
 import { ImageLoader } from '../common/ImageLoader';
-import { GRID_MAX_WIDTH, GlassBackground, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GRID_MAX_WIDTH, GlassBackground, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 
 /** 画师主页：资料、关注/取关（需登录）、公开作品列表。 */
@@ -153,7 +153,7 @@ export struct ActorPage {
               } else {
                 IllustGrid({
                   items: this.works,
-                  columns: gridColumns(AppState.get().columns),
+                  columns: AppState.get().columns,
                   onTap: (illust: Illust) => {
                     this.onOpen(new Route('detail', illust));
                   },
