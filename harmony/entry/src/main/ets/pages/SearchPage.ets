@@ -6,6 +6,7 @@ import { Route } from '../common/Router';
 import { heroIdFor } from '../common/Hero';
 import { NavManager } from '../common/NavManager';
 import { SEGMENT_SCALE_IDLE, SEGMENT_SWITCH_CURVE, SEGMENT_SWITCH_MS } from '../common/SegmentMotion';
+import { dockBlurScale, dockBlurStyle, dockScrimFor, dockSurfaceFor, normalizeDockBlurMode } from '../common/DockBlur';
 import { PixivService } from '../services/PixivService';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
 import { core } from '../common/Bridge';
@@ -243,6 +244,27 @@ export struct SearchPage {
   @State tagsExpanded: boolean = false;
   @State tagsLoading: boolean = false;
   @State realSuggestions: string[] = [];
+  @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
+  @StorageProp('ambientDock') ambientDock: number = 1;
+  @StorageProp('ambientLevel') ambientLevel: number = 1;
+  @StorageProp('ambientBlend') ambientBlend: number = 0.5;
+
+  /** 搜索红圈区与 Dock 共用模糊档位 + 低频光感映射。 */
+  private headerBlurStyle(): BlurStyle {
+    return dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode));
+  }
+
+  private headerBlurScale(): number {
+    return dockBlurScale(normalizeDockBlurMode(this.dockBlurMode));
+  }
+
+  private headerScrim(): string {
+    return dockScrimFor(normalizeDockBlurMode(this.dockBlurMode), Theme.isLight(), this.ambientDock !== 0, this.ambientLevel, this.ambientBlend);
+  }
+
+  private fieldScrim(): string {
+    return dockSurfaceFor(normalizeDockBlurMode(this.dockBlurMode), Theme.isLight(), this.ambientDock !== 0, this.ambientLevel, this.ambientBlend);
+  }
   private searchController: SearchController = new SearchController();
   private backHandler: () => boolean = () => this.handleBackKey();
   private suggestTimer: number = -1;
@@ -933,6 +955,8 @@ export struct SearchPage {
     Stack() {
       GlassBackground()
       Column() {
+        // 红圈区共享材质壳层：官方 backgroundBlurStyle + 同色系光感 scrim + 短程羽化。
+        Column() {
         if (!this.editing) {
           Row() {
             Text('搜索')
@@ -951,7 +975,8 @@ export struct SearchPage {
           Search({ value: $$this.query, placeholder: '搜索作品、画师或小说', controller: this.searchController })
             .layoutWeight(1)
             .height(44)
-            .backgroundColor(Theme.bgCard)
+            .backgroundColor(this.fieldScrim())
+            .animation({ duration: 620, curve: Curve.EaseOut })
             .borderRadius(Radius.capsule)
             .placeholderColor(Theme.textMuted)
             .placeholderFont({ size: 15 })
@@ -1006,7 +1031,7 @@ export struct SearchPage {
             Text(m === 'works' ? '作品' : (m === 'users' ? '画师' : '小说'))
               .fontSize(12)
               .fontColor(this.mode === m ? Theme.textContrary : Theme.textSecondary)
-              .backgroundColor(this.mode === m ? Theme.accent : Theme.bgCard)
+              .backgroundColor(this.mode === m ? Theme.accent : this.fieldScrim())
               .padding({ left: 12, right: 12, top: 6, bottom: 6 })
               .borderRadius(Radius.capsule)
               .scale({ x: this.mode === m ? 1 : SEGMENT_SCALE_IDLE, y: this.mode === m ? 1 : SEGMENT_SCALE_IDLE })
@@ -1025,7 +1050,7 @@ export struct SearchPage {
                 .fontColor(this.sort === s.value ? Theme.accent : Theme.textSecondary)
                 .padding({ left: 8, right: 8, top: 6, bottom: 6 })
                 .borderRadius(Radius.capsule)
-                .backgroundColor(this.sort === s.value ? Theme.glass : Color.Transparent)
+                .backgroundColor(this.sort === s.value ? this.fieldScrim() : Color.Transparent)
                 .scale({ x: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE, y: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE })
                 .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
                 .onClick(() => {
@@ -1042,6 +1067,17 @@ export struct SearchPage {
         }
         .padding({ left: gridMargin(), right: gridMargin(), bottom: 8 })
         .width('100%')
+        }
+        .width('100%')
+        .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
+        .backgroundColor(this.headerScrim())
+        .animation({ duration: 620, curve: Curve.EaseOut })
+        .hitTestBehavior(HitTestMode.Transparent)
+        Row()
+          .width('100%')
+          .height(10)
+          .linearGradient({ angle: 180, colors: [[this.headerScrim(), 0], [Theme.headerFade, 1]] })
+          .hitTestBehavior(HitTestMode.None)
 
         if (this.mode === 'works' && this.searched && !this.editing) {
           Column() {

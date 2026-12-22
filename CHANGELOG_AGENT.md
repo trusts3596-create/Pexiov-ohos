@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第三十八轮）— 搜索页红圈区接入 Dock 光感与模糊档位共享材质
+
+- **SDK 能力核对（沿用第三十七轮实查，API 26 本地 SDK）**：`@hms.hds.hdsMaterial` 公开 `MaterialType { NONE, ADAPTIVE, IMMERSIVE }`、`MaterialLevel { EXQUISITE, GENTLE, SMOOTH, ADAPTIVE }`、`getSystemMaterialTypes()`；`HdsTabsFloatingStyle` 提供 `lightColor/systemMaterialEffect/thermoCtrl/barOpacity`，`BlurStrategy { ENABLE, DISABLE, ADAPTIVE }`；**SDK 无公开「环境光 lux → HDS 材质档位」直通接口**，且 LMR-AL00 缺 `ohos_hmos_hds_tab_pattern` 使 `barFloatingStyle` 降级 → `DockHdsNative` 保持备用（`USE_HDS_DOCK=false`、仅透传系统材质参数，不叠手绘遮罩）；光感融合在自绘轨 `DockGlassCustom` 与共享 `DockBlur` 中实现。
+- **搜索红圈区共享材质**（`DockBlur.ets` + `SearchPage.ets`）：`DockBlur` 新增 `dockSurfaceFor(mode, light, ambientOn, ambientLevel, ambientBlend)`（基础不透明度 ×0.62、浅色 −6、光感 ±range×0.6、clamp 56–200，同色系白/黑基色）；`SearchPage` 新增 `@StorageProp('dockBlurMode'/'ambientDock'/'ambientLevel'/'ambientBlend')`，标题「搜索」+ 搜索框/搜索按钮 + 分类（作品/画师/小说）/排序（热门/最新/最早）胶囊统一包进材质壳层：`backgroundBlurStyle(dockBlurStyle(mode), { adaptiveColor: AdaptiveColor.DEFAULT, scale: dockBlurScale(mode) })` + `backgroundColor(dockScrimFor(...))` + `.animation({ duration: 620, curve: Curve.EaseOut })`，下缘 10vp `linearGradient(headerScrim → headerFade)` 羽化，`hitTestBehavior(Transparent)` 放行输入框焦点与点击。
+- **清理实色底**：`Search` 输入框背景 `Theme.bgCard` → `this.fieldScrim()`（`dockSurfaceFor`）+ 620ms 缓动；分类未选中胶囊 `Theme.bgCard` → `fieldScrim()`；排序选中胶囊 `Theme.glass` → `fieldScrim()`；选中类别仍用 `Theme.accent`/`textContrary` 官方语义色。分段切换继续复用 `SegmentMotion`（200ms EaseOut、0.97 刻度），结构不重建、不触碰输入焦点。
+- 回归守卫：`DockGlassCustom`/`DockHdsNative`、`showMineFavorites` 与「我的」页契约、横竖屏常驻槽位、收藏列数、详情/看图原生退场均未改。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r48.log`）；新签名 HAP 16,885,756 B / sha256 `d5e821a172d73c623661bdacf6e2016f5ddafc2f01d18b96fa3f2c9207732e55`，旧包归档 `…-20261222-1525.hap`，已装真机；搜索页红圈区控件布局/渲染正常（`round48_search.json`）。后续分类/排序连点测试被设备切到「我的」Tab 打断，已按共享设备红线停手；明暗切换与旋转实测待空隙补测。
+
 ## 2026-12-22（第三十七轮）— Dock 原生光感适配实验（低频采样 + EMA 平滑 + 模糊档位融合）
 
 - **SDK 能力核对（API 26 本地 SDK）**：

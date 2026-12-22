@@ -25,6 +25,7 @@
 - 第三十五轮（2026-12-22 14:38）：新增 `common/SegmentMotion.ets`（200ms EaseOut/0.97 刻度/可覆盖执行）；Ranking 11 胶囊 + loadToken + reset 不清空旧列表；Search 分类/排序胶囊同款动画 + 结果保留挂载 + hasVisibleResults 占位条件；Settings 模糊度芯片同款动画 + Prefs 异常兜底。Clean 0/0，HAP 已打包但**未装真机**（QQ 前台用户在用），连点/旋转实测待空闲补。
 - 第三十六轮（2026-12-22 14:42）：我的页浏览历史收口——`ProfilePage` 移除长列表，新增单行入口（角标+箭头，排在设置下方）；新增 `HistoryPage.ets` + `ROUTE_HISTORY`（复用 AppState.history，清空动作移入历史页）。Clean 0/0，HAP 16,868,542 B / `9ee4fbc7…`（旧包 `…-20261222-1515.hap`）已装真机；入口顺序、历史/星标/设置单次点击、历史行→详情→返回实测通过；3 连旋转需人工。
 - 第三十七轮（2026-12-22 14:45）：AmbientLight 改 2s 低频 + 1s 节流 + EMA 0.25 连续 ambientBlend（迟滞 ambientLevel）；DockBlur 按档 ±range 插值与浅色 −8；DockGlassCustom 620ms 缓动；DockHdsNative 透传 MaterialType/BlurStrategy 并记录无公开 lux→HDS 接口；Clean 0/0，HAP 已打包但未装真机（QQ 前台用户在用），自检待补。
+- 第三十八轮（2026-12-22 14:50）：`DockBlur.dockSurfaceFor` 新增；SearchPage 红圈区（标题/Search/分类/排序）接入 `dockBlurStyle`+`dockScrimFor`+`dockSurfaceFor`+620ms 缓动+10vp 羽化，替换 bgCard 实色底；分段动画保持 200ms。Clean 0/0，HAP 16,885,756 B / `d5e821a1…`（旧包 `…-20261222-1525.hap`）已装真机；搜索页布局正常，连点/明暗/旋转因设备被切走待补测。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 

@@ -101,3 +101,26 @@ export function dockScrimFor(mode: string, light: boolean, ambientOn: boolean, a
   const hex = light ? 'FFFFFF' : '000000';
   return '#' + alpha.toString(16).padStart(2, '0').toUpperCase() + hex;
 }
+
+/** 轻量内层表面（搜索框/未选中胶囊）：沿用档位+光感，但基础不透明度按比例降低以保留玻璃层次。 */
+export function dockSurfaceFor(mode: string, light: boolean, ambientOn: boolean, ambientLevel: number, ambientBlend: number = -1): string {
+  const normalized = normalizeDockBlurMode(mode);
+  let alpha = Math.round(dockScrimBaseAlpha(normalized) * 0.62);
+  if (light) {
+    alpha -= 6;
+  }
+  if (ambientOn) {
+    const range = dockAmbientRange(normalized) * 0.6;
+    if (ambientBlend >= 0) {
+      const blend = Math.max(0, Math.min(1, ambientBlend));
+      alpha += (blend - 0.5) * 2 * range;
+    } else if (ambientLevel === 2) {
+      alpha += range;
+    } else if (ambientLevel === 0) {
+      alpha -= range;
+    }
+  }
+  alpha = Math.max(56, Math.min(200, Math.round(alpha)));
+  const hex = light ? 'FFFFFF' : '000000';
+  return '#' + alpha.toString(16).padStart(2, '0').toUpperCase() + hex;
+}
