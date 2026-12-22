@@ -751,7 +751,10 @@ export struct SearchPage {
     }
     .width('100%')
     .padding({ top: 6 })
-    .transition(TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut }))
+    .transition(TransitionEffect.asymmetric(
+      TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut }),
+      TransitionEffect.IDENTITY,
+    ))
   }
 
   /** Dedicated editing state: search history first (single delete + clear), then real suggestions. */
@@ -856,8 +859,10 @@ export struct SearchPage {
     }
     .width('100%')
     .padding({ top: 6 })
-    .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 8 }))
-      .animation({ duration: 160, curve: Curve.EaseOut }))
+    .transition(TransitionEffect.asymmetric(
+      TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 8 })).animation({ duration: 160, curve: Curve.EaseOut }),
+      TransitionEffect.IDENTITY,
+    ))
   }
 
   private hasVisibleResults(): boolean {
@@ -964,8 +969,10 @@ export struct SearchPage {
         this.resultsArea()
       }
       .width('100%')
-      .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 12 }))
-        .animation({ duration: 200, curve: Curve.EaseOut }))
+      .transition(TransitionEffect.asymmetric(
+        TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 12 })).animation({ duration: 200, curve: Curve.EaseOut }),
+        TransitionEffect.IDENTITY,
+      ))
     }
   }
 
@@ -984,8 +991,11 @@ export struct SearchPage {
           }
           .width('100%')
           .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 8 })
-          .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 }))
-            .animation({ duration: 150, curve: Curve.EaseOut }))
+          // 出场一律 IDENTITY 瞬时移除：防止退出编辑态时标题/历史/取消残留半透叠影。
+          .transition(TransitionEffect.asymmetric(
+            TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 })).animation({ duration: 150, curve: Curve.EaseOut }),
+            TransitionEffect.IDENTITY,
+          ))
         }
 
         // HarmonyOS native Search bar
@@ -1034,6 +1044,7 @@ export struct SearchPage {
               .padding({ left: 12, right: 12, top: 9, bottom: 9 })
               .borderRadius(Radius.capsule)
               .backgroundColor(Theme.bgElevated)
+              .flexShrink(0)
               .opacity(this.cancelPressed ? 0.55 : 1)
               .onTouch((event: TouchEvent) => {
                 if (event.type === TouchType.Down) {
@@ -1042,8 +1053,10 @@ export struct SearchPage {
                   this.cancelPressed = false;
                 }
               })
-              .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ x: 12 }))
-                .animation({ duration: 150, curve: Curve.EaseOut }))
+              .transition(TransitionEffect.asymmetric(
+                TransitionEffect.OPACITY.combine(TransitionEffect.translate({ x: 12 })).animation({ duration: 150, curve: Curve.EaseOut }),
+                TransitionEffect.IDENTITY,
+              ))
               .onClick(() => {
                 this.cancelEditing();
               })

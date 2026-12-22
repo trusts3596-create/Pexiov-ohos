@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第四十三轮）— 搜索退出残留叠影 + 右侧「消」截断修复（IDENTITY 出场）
+
+- **根因定位**（横屏截图）：`resultArea` 四处条件分支（标题行/`idleArea`/`editingArea`/结果列）与「取消」按钮都用 `TransitionEffect.OPACITY(+位移).animation()` 单向过渡——退出编辑态时**出场动画**（160–200ms 淡出+滑出）一旦被输入法收起/联想刷新等状态churn打断，退场节点就滞留半透明（「搜索历史/清空」叠在热门标签卡上、「清空」与「展开」同坐标重叠）；「取消」出场沿 +x 滑出 12vp 又被屏幕右缘裁切，留下半截「消」。根因是**出场过渡**这一类，非布局或状态互斥缺失（if/else 本就互斥）。
+- **修复**（仅 `SearchPage.ets`，5 处过渡统一改 `TransitionEffect.asymmetric(入场动画, TransitionEffect.IDENTITY)`）：入场保留淡入/滑入动效；出场一律 `IDENTITY` 瞬时移除，残留叠影与「消」截断两类问题同源消除。另给「取消」补 `.flexShrink(0)` 收缩保护（Search `layoutWeight(1)` 先行收缩，「取消」永不被挤压）。「展开」与「清空」分属 `idleArea`/`editingArea` 互斥容器，出场瞬时移除后不再可能同坐标共存。
+- **clip(true) 取舍说明**：未在搜索框行加 `.clip(true)`——该行裁切会剪掉焦点环 `radius 12` 外溢辉光（第 42 轮官方焦点环的组成部分）；`IDENTITY` 出场已使滑出截断不可能发生，属等效更优解，如实记录。
+- 回归守卫：搜索提交/联想/历史逻辑、路由、`COLOR_MODE_NOT_SET`、语义资源、看图红圈、Dock 双轨、「我的」页契约均未触碰；横屏 Side Rail 互斥未动。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r53.log`）；签名 HAP sha256 `12a9d6d56d8e4dbb…`，旧包 `…-20261222-1540-r42.hap`（git 导出），Downloads 已刷新；**未装真机**（15:40 前台 `com.aira.browser`+输入法，用户在用，按共享设备红线停手），复测步骤（横竖屏各一次：点搜索框→退出→检查历史区与右侧按钮）待设备空闲执行。
+
 ## 2026-12-22（第四十二轮）— 官方材质收口 + 排行光标拖拽跟手 + 手绘清理
 
 - **手绘清理清单**（「彻底舍弃手绘」落地）：
