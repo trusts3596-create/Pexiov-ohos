@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第二十四轮）— 横屏顶栏实时模糊/羽化过渡 + 网格列数自适应 + 竖屏 Dock 安全区
+
+- **竖屏 Dock 安全区**（`Index.ets hdsBar`）：HdsTabs 根部补 `.padding({ bottom: Math.max(bottomIndicatorHeight, 0) })`，原生页签栏上移至 y 2607–2750（底部留 98px 手势条避让），竖屏 `<600vp` 稳定挂载、`>=600vp` 条件卸载保留 Side Rail。
+- **横屏顶栏材质与羽化**（`Glass.ets` + `RecommendPage/RankingPage/FavoritesPage`）：新增 `Theme.headerScrim`（浅 `#8CF7F8FA` / 暗 `#80000000` 低不透明兜底）与 `Theme.headerFade`（同 RGB 全透明）；`windowWidthVp >= 600` 时顶栏改为悬浮覆盖层：`backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })` + `linearGradient` 14vp 下缘羽化渐隐；顶栏非按钮区域 `hitTestBehavior(HitTestMode.Transparent)` 放行下方列表滚动/点击，羽化层 `None`；列表首屏加 `top: headerH + 10`（`onAreaChange` 实测顶栏高度）避免遮挡第一排卡片；排行筛选项保持横向 Scroll + `layoutWeight(1)`，右侧 margin 14 不挤压「刷新」。
+- **少条目巨图修复**（`Glass.ets IllustGrid`）：根因是 `columns` 为普通成员，旋转跨断点后父页未重算旧列数（星标 2 条按 2 列撑满横向）；`IllustGrid` 改为 `effectiveColumns() = gridColumns(this.columns)` 始终按当前 `windowWidthVp` 重解析，旋转后星标自动按 4+ 列布局、单卡不再被撑宽。
+- **保留既有止血**：详情/看图无 `geometryTransition`（原生 pop），`IllustCard` 缩略图缓存键隔离 + 同步 `peek` + pin，详情历史退场后单次合并；设置入口整行热区 + 导航锁一次即进。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r34.log`）；新签名 HAP 16,725,613 B / sha256 `270cc50b16fac75703affb705d0b02b4600425d04c3a3fbef5c1abdbbfc54f35`，已装真机；竖屏 Dock 槽位 bounds `y 2607–2750`、切「我的」「星标」正常、「设置」一次即进（`round34_*.json`）。横屏顶栏模糊/羽化与列数自适应为编译 + 代码级验证（真机无 hdc 旋转指令）。
+
 ## 2026-12-22（第二十三轮）— 底部导航改用官方 UIDesignKit HdsTabs（删除自绘 Dock）
 
 - **SDK 实查更正**：本机 API 26 SDK 的 `hms/ets/kits/@kit.UIDesignKit.d.ts` 实际导出 `HdsTabs/HdsTabsAttribute/HdsTabsController/HdsTabsFloatingStyle/HdsTabsBackgroundStyle/HdsBarWidthRangeOptions/HdsAnimationMode/HdsBarMode/ExtendBarMode/hdsMaterial` 等（此前 NATIVE_CAPABILITY_AUDIT 的「无 UIDesignKit」结论过时，已更正）；`hds/ets/api/@hms.hds.hdsBaseComponent.d.ets` 声明 `HdsTabs(options?: HdsTabsOptions)`、`barFloatingStyle(style?: Optional<HdsTabsFloatingStyle>)`、`barBackgroundBlurStyle(style, options?)`、`barMode(HdsBarMode)`、`onTabBarClick/onChange`、`HdsTabsController.applyHideAnimation/applyShowAnimation/changeIndex`；`@hms.hds.hdsMaterial.d.ets` 声明 `MaterialType.ADAPTIVE/IMMERSIVE`、`MaterialLevel.ADAPTIVE`；`tab_content.d.ts:850` 声明 `BottomTabBarStyle.of(icon, text)`。HdsTabs since 6.0.0(20)、barFloatingStyle/hdsMaterial since 6.1.0(23)，`build-profile.json5` compatibleSdkVersion 由 5.0.5(17) 提升至 6.1.0(23)。

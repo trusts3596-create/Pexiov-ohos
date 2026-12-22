@@ -112,28 +112,9 @@ export class Theme {
     return Theme.light ? '#66000000' : '#99000000';
   }
 
-  /** Dock 轻量中性着色层：配合 backgroundBlurStyle 实时模糊，低不透明度避免实底硬切背后文字。 */
-  static get dockScrim(): string {
-    return Theme.light ? '#66F7F8FA' : '#4D000000';
-  }
-
-  /** Dock 边缘边界：高光渐变之外的极细轮廓线（浅色半透明深边，暗色半透明亮边）。 */
-  static get dockBorder(): string {
-    return Theme.light ? '#29000000' : '#33FFFFFF';
-  }
-
-  static get dockBorderWidth(): number {
-    return Theme.light ? 0.75 : 0.5;
-  }
-
-  /** Dock 选中滑块：低饱和品牌色轻量高亮胶囊（替代实心蓝块）。 */
-  static get dockSlider(): string {
+  /** 导航高亮底：Side Rail 选中项与官方 HdsTabs 选中层级一致的轻量品牌色胶囊底。 */
+  static get navHighlight(): string {
     return Theme.light ? '#240A59F7' : '#330A59F7';
-  }
-
-  /** Dock 阴影：低不透明度漫反射，解决浅色背景下胶囊与底板粘连。 */
-  static get dockShadow(): string {
-    return Theme.light ? '#1F000000' : '#59000000';
   }
 
   /** 浅色卡片底板极淡描边（强化在浅色背景上的分层；暗色透明不生效）。 */
@@ -148,6 +129,16 @@ export class Theme {
 
   static get mediaBorderWidth(): number {
     return Theme.light ? 1 : 0;
+  }
+
+  /** 横屏顶栏材质轻兜底色（低不透明度，配合 backgroundBlurStyle；禁止高不透明纯白盖死内容）。 */
+  static get headerScrim(): string {
+    return Theme.light ? '#8CF7F8FA' : '#80000000';
+  }
+
+  /** 顶栏下缘羽化渐变终点（同 RGB 全透明，实现自然渐隐过渡）。 */
+  static get headerFade(): string {
+    return Theme.light ? '#00F7F8FA' : '#00000000';
   }
 
   static get panel(): Resource {
@@ -500,8 +491,13 @@ export struct IllustGrid {
   onLongPress: (illust: Illust) => void = () => {
   };
 
+  /** 列数：始终按当前窗口宽重新解析（旋转/跨断点后不会沿用旧列数导致少条目被撑成巨图）。 */
+  private effectiveColumns(): number {
+    return gridColumns(Math.max(1, this.columns));
+  }
+
   private rows(): Illust[][] {
-    const cols = Math.max(1, this.columns);
+    const cols = Math.max(1, this.effectiveColumns());
     const out: Illust[][] = [];
     let i = 0;
     while (i < this.items.length) {
@@ -551,7 +547,7 @@ export struct IllustGrid {
             }
             .layoutWeight(1)
           }, (item: Illust) => '' + item.id + '_' + item.rank)
-          ForEach(this.placeholders(Math.max(1, this.columns) - row.length), (idx: number) => {
+          ForEach(this.placeholders(Math.max(1, this.effectiveColumns()) - row.length), (idx: number) => {
             Column().layoutWeight(1)
           }, (idx: number) => 'placeholder_' + rowIndex + '_' + idx)
         }

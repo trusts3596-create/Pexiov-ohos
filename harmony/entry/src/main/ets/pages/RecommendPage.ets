@@ -24,8 +24,65 @@ export struct RecommendPage {
   @State loadingMore: boolean = false;
   @State error: string = '';
   @State loggedIn: boolean = false;
+  @State headerH: number = 56;
   @Prop @Watch('onActiveTick') activeTick: number = 0;
   private loadedOnce: boolean = false;
+
+  /** 横屏/宽屏（≥600vp，与 Side Rail 同断点）：顶栏悬浮 + 材质模糊，列表首屏加顶部留白。 */
+  private wideHeader(): boolean {
+    return this.windowWidthVp >= 600;
+  }
+
+  @Builder
+  headerBar() {
+    Row() {
+      Text('推荐')
+        .fontSize(24)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(Theme.textPrimary)
+      Blank()
+      if (this.loggedIn) {
+        Row({ space: 4 }) {
+          Icon({ name: ICON_REFRESH, iconSize: 14, color: Theme.accent })
+          Text('刷新')
+            .fontSize(13)
+            .fontColor(Theme.accent)
+        }
+        .padding({ left: 6, top: 4, bottom: 4 })
+        .onClick(() => {
+          Haptics.light();
+          this.reload();
+        })
+      }
+    }
+    .width('100%')
+    .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 8 })
+  }
+
+  /** 横屏顶栏：官方 backgroundBlurStyle 实时模糊 + 轻量兜底 + 下缘羽化渐隐。 */
+  @Builder
+  glassHeader() {
+    Column() {
+      Column() {
+        this.headerBar()
+      }
+      .width('100%')
+      .backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })
+      .backgroundColor(Theme.headerScrim)
+      .onAreaChange((oldValue: Area, newValue: Area) => {
+        this.headerH = Number(newValue.height);
+      })
+      .hitTestBehavior(HitTestMode.Transparent)
+      Row()
+        .width('100%')
+        .height(14)
+        .linearGradient({ angle: 180, colors: [[Theme.headerScrim, 0], [Theme.headerFade, 1]] })
+        .hitTestBehavior(HitTestMode.None)
+    }
+    .width('100%')
+    .position({ x: 0, y: 0 })
+    .hitTestBehavior(HitTestMode.Transparent)
+  }
 
   aboutToAppear(): void {
     this.refreshIfNeeded();
@@ -86,31 +143,12 @@ export struct RecommendPage {
   }
 
   build() {
-    Stack() {
+    Stack({ alignContent: Alignment.TopStart }) {
       GlassBackground()
       Column() {
-        Row() {
-          Text('推荐')
-            .fontSize(24)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Theme.textPrimary)
-          Blank()
-          if (this.loggedIn) {
-            Row({ space: 4 }) {
-              Icon({ name: ICON_REFRESH, iconSize: 14, color: Theme.accent })
-              Text('刷新')
-                .fontSize(13)
-                .fontColor(Theme.accent)
-            }
-            .padding({ left: 6, top: 4, bottom: 4 })
-            .onClick(() => {
-              Haptics.light();
-              this.reload();
-            })
-          }
+        if (!this.wideHeader()) {
+          this.headerBar()
         }
-        .width('100%')
-        .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 8 })
 
         if (!this.loggedIn) {
           Column({ space: 12 }) {
@@ -179,7 +217,7 @@ export struct RecommendPage {
                   .margin({ top: 4, bottom: 8 })
               }
             }
-            .padding({ left: gridMargin(), right: gridMargin(), bottom: dockContentInset(this.bottomIndicatorHeight) })
+            .padding({ left: gridMargin(), right: gridMargin(), top: this.wideHeader() ? this.headerH + 10 : 0, bottom: dockContentInset(this.bottomIndicatorHeight) })
             .width('100%')
             .constraintSize({ maxWidth: GRID_MAX_WIDTH })
           }
@@ -194,10 +232,13 @@ export struct RecommendPage {
       }
       .width('100%')
       .height('100%')
+    if (this.wideHeader()) {
+      this.glassHeader()
     }
-    .width('100%')
-    .height('100%')
-    .onAppear(() => {
+  }
+  .width('100%')
+  .height('100%')
+  .onAppear(() => {
       this.refreshIfNeeded();
     })
   }

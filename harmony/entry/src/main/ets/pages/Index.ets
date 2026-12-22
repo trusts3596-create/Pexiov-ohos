@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { SymbolGlyphModifier, display, KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { vibrator } from '@kit.SensorServiceKit';
-import { HdsTabs, HdsTabsController, HdsAnimationMode, HdsTabsFloatingStyle, hdsMaterial } from '@kit.UIDesignKit';
+import { HdsTabs, HdsTabsController, HdsTabsFloatingStyle, hdsMaterial } from '@kit.UIDesignKit';
 import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { NavManager, routeIdentity } from '../common/NavManager';
@@ -262,7 +262,7 @@ struct Index {
           const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_KEYBOARD);
           const shown = area.bottomRect.height > 0;
           NavManager.setKeyboardVisible(shown);
-          this.setKeyboardShown(shown);
+          this.keyboardShown = shown;
         } catch (e) {
         }
         try {
@@ -270,7 +270,7 @@ struct Index {
             if (options.type === window.AvoidAreaType.TYPE_KEYBOARD) {
               const shown = options.area.bottomRect.height > 0;
               NavManager.setKeyboardVisible(shown);
-              this.setKeyboardShown(shown);
+              this.keyboardShown = shown;
             } else if (options.type === window.AvoidAreaType.TYPE_SYSTEM) {
               this.topInsetPx = options.area.topRect.height;
               this.topInset = this.getUIContext().px2vp(this.topInsetPx);
@@ -332,28 +332,6 @@ struct Index {
 
   private onHdsChange(index: number): void {
     this.switchTab(index);
-  }
-
-  private setSearchEditing(editing: boolean): void {
-    this.searchEditing = editing;
-    this.syncHdsBarVisibility();
-  }
-
-  private setKeyboardShown(shown: boolean): void {
-    this.keyboardShown = shown;
-    this.syncHdsBarVisibility();
-  }
-
-  /** 搜索编辑/软键盘弹出时隐藏官方页签栏，退出后恢复显示。 */
-  private syncHdsBarVisibility(): void {
-    try {
-      if (this.searchEditing || this.keyboardShown) {
-        this.hdsController.applyHideAnimation(HdsAnimationMode.CLICK_ANIMATION);
-      } else {
-        this.hdsController.applyShowAnimation(HdsAnimationMode.CLICK_ANIMATION);
-      }
-    } catch (e) {
-    }
   }
 
   /** 官方 BottomTabBarStyle + TabBarSymbol：图标用 sys.symbol.*，选中/未选中用 sys.color.* 语义色。 */
@@ -820,7 +798,7 @@ struct Index {
               this.open(r);
             },
             onEditingChange: (editing: boolean) => {
-              this.setSearchEditing(editing);
+              this.searchEditing = editing;
             },
           })
         }
@@ -869,19 +847,19 @@ struct Index {
           Icon({
             name: this.tab === item.id ? item.iconSelected : item.icon,
             iconSize: 22,
-            color: this.tab === item.id ? Theme.textContrary : Theme.textSecondary,
+            color: this.tab === item.id ? Theme.accent : Theme.textSecondary,
           })
           Text(item.label)
             .fontSize(10)
             .fontWeight(this.tab === item.id ? FontWeight.Medium : FontWeight.Regular)
-            .fontColor(this.tab === item.id ? Theme.textContrary : Theme.textSecondary)
+            .fontColor(this.tab === item.id ? Theme.accent : Theme.textSecondary)
         }
         .width(56)
         .height(56)
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
-        .borderRadius(Radius.group)
-        .backgroundColor(this.tab === item.id ? Theme.accent : Color.Transparent)
+        .borderRadius(Radius.capsule)
+        .backgroundColor(this.tab === item.id ? Theme.navHighlight : Color.Transparent)
         .onClick(() => {
           if (this.tab !== item.id) {
             this.hapticLight();
@@ -942,7 +920,7 @@ struct Index {
                 this.open(r);
               },
               onEditingChange: (editing: boolean) => {
-                this.setSearchEditing(editing);
+                this.searchEditing = editing;
               },
             })
           }
@@ -985,7 +963,8 @@ struct Index {
       .tabBar(this.tabBarOf(TABS[4]))
     }
     .width('100%')
-    .height('100%')
+    .layoutWeight(1)
+    .padding({ bottom: Math.max(this.bottomIndicatorHeight, 0) })
     .barMode(BarMode.Fixed)
     .barFloatingStyle(this.floatingStyle())
     .barBackgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })
