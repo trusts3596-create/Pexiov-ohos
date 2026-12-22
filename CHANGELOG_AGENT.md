@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第二十二轮）— 移除详情主图共享元素飞回（止血主图飞脱叠压按钮）
+
+- **出错定位**：`DetailPage.ets` 主图圆角 Stack 上 `.geometryTransition(this.geoId(), { follow: true })` + `.opacity(this.heroDim)` + `.scale({x:heroScale,y:heroScale})` 与 `onAppear` 兜底动画；`ViewerPage.ets` 图片同样绑定 `geometryTransition`；`IllustCard.ets` 源卡片 `.geometryTransition(this.geoId())`；`Index.ets` `isHeroNav` 驱动 `systemTransition(NONE)`/`fallbackPop` 延迟 pop。复测截图显示 pop 过程中当前详情主图脱离原容器尺寸（缩成小条）叠压在「收藏/下载」按钮与简介上、原位留白，属 ArkUI 跨 NavDestination `geometryTransition` 退场未复位/层级脱离布局流。
+- **止血补丁**：彻底移除 `IllustCard`/`DetailPage`/`ViewerPage` 三处 `geometryTransition` 及其 `heroDim/heroScale/heroFallback/heroExitDim` 透明度缩放状态与 onAppear 兜底动画；`Index.isHeroNav` 恒为 false，`NavDestination.systemTransition` 统一 `DEFAULT`（原生平滑进退场），`open()` 去掉 heroActive/heroExitDim 注入。详情主图保留固定 `coverWidth()/coverHeight()` 占位 + `borderRadius(Radius.medium)` + `clip(true)` + 顶层描边覆盖层；看图页仅保留 `imgAlpha` 淡入与 `zoom` 缩放；`onRoutePopped` 对带 `heroId` 路由（详情/看图）继续延后 `HERO_EXIT_MS + 20ms` 更新 `routes/visibleTick`，避免退场帧主列表重建。
+- 保留：`COLOR_MODE_NOT_SET`、既有 API 26 语义资源、相关推荐已加圆角边框、Dock/Side Rail、看图页顶栏红圈区域均未改。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r32.log`）；新签名 HAP 16,730,087 B / sha256 `085be899f0c18eb73a57821455a3ae72db2372d73d72be67014c2d3bee511396`，已安装真机并启动。
+- 真机复测（13:21–13:24，`artifacts/screenshots/round32_cycle*`）：第 1/3/4 组成功采样显示详情主图为单一封面图 `[48,323][1229,1117]`（无小图叠压按钮/无白块），返回推荐正常；第 2/5 组采样与转场/用户触屏重叠出现错位，期间检测到 QQ 聊天前台（用户在用），已按共享设备红线停止自动化，完整 5 连测待空闲时复测。
+
 ## 2026-12-22（第二十一轮）— 作品详情返回退场单路径收口
 
 - **卡点定位**：① `fallbackPop` 只改 `heroExitDim` 淡出，但源卡片/目标封面的 `geometryTransition` 绑定仍在 → 淡出与共享元素两套退场叠加；② `onRoutePopped` 在 pop 回调帧同步改 `@State routes`/`visibleTick` → `activeTick` 变化驱动推荐/我的页整项重绘落在退场帧；③ `popRoute` 退场仍触发 `flashHeroActive` → 所有卡片退场帧同步重绘；④ `NavDestination.systemTransition(NONE)` 与页面无 `pageTransition`，原生转场未双触发，异常来自①②③叠加。

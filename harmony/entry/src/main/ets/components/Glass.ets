@@ -223,7 +223,6 @@ export struct IllustCard {
   /** 共享元素锚点 ID（由网格按 tab 前缀生成）；空串表示不参与转场。 */
   heroId: string = '';
   @StorageProp('heroActive') heroActive: number = 0;
-  @StorageProp('heroFallback') heroFallback: number = 0;
   @StorageProp('windowHeightVp') windowHeightVp: number = 800;
   @State pixelMap: image.PixelMap | undefined = undefined;
   private pinnedUrl: string = '';
@@ -384,7 +383,6 @@ export struct IllustCard {
       .aspectRatio(this.coverRatio())
       .borderRadius(Radius.medium)
       .clip(true)
-      .geometryTransition(this.heroFallback > 0 ? '' : this.geoId())
 
       Column({ space: 2 }) {
         Text(this.illust.title)

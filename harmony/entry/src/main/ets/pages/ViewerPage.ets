@@ -7,7 +7,6 @@ import { Illust } from '../common/Types';
 import { ImageLoader } from '../common/ImageLoader';
 import { DownloadManager } from '../services/DownloadManager';
 import { Radius } from '../common/Radius';
-import { HeroAnchor } from '../common/Hero';
 import { Prefs } from '../common/Prefs';
 import { Haptics } from '../common/Haptics';
 import { Motion } from '../common/Motion';
@@ -23,8 +22,6 @@ export struct ViewerPage {
   heroId: string = '';
   onBack: () => void = () => {
   };
-  @StorageProp('heroExitDim') @Watch('onHeroExit') heroExitDim: number = 1;
-  @StorageProp('heroFallback') heroFallback: number = 0;
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @State index: number = 0;
   @State pixel: image.PixelMap | undefined = undefined;
@@ -34,8 +31,6 @@ export struct ViewerPage {
   @State saving: boolean = false;
   @State dragY: number = 0;
   @State dragDim: number = 1;
-  @State heroDim: number = 1;
-  @State heroScale: number = 1;
   @State imgRatio: number = 0;
   @State imgAlpha: number = 1;
   @State stageW: number = 0;
@@ -48,11 +43,6 @@ export struct ViewerPage {
 
   aboutToAppear(): void {
     this.disposed = false;
-    if (this.heroId.length > 0 && !HeroAnchor.coverAlive(this.heroId)) {
-      AppStorage.setOrCreate('heroFallback', 1);
-      this.heroDim = 0;
-      this.heroScale = 0.92;
-    }
     this.restoreAndLoad();
   }
 
@@ -83,15 +73,6 @@ export struct ViewerPage {
     if (!this.disposed && restoreToken === this.errorToken) {
       this.loadPage(start);
     }
-  }
-
-  onHeroExit(): void {
-    this.heroDim = this.heroExitDim;
-    this.heroScale = 0.92 + 0.08 * this.heroExitDim;
-  }
-
-  private geoId(): string {
-    return this.heroId.length > 0 ? this.heroId : 'viewer_solo_' + this.illust.id;
   }
 
   private pageUrl(index: number): string {
@@ -335,22 +316,8 @@ export struct ViewerPage {
             .objectFit(ImageFit.Contain)
             .borderRadius(Radius.medium)
             .clip(true)
-            .geometryTransition(this.heroFallback > 0 ? '' : this.geoId(), { follow: true })
-            .opacity(this.heroDim * this.imgAlpha)
-            .scale({ x: this.zoom * this.heroScale, y: this.zoom * this.heroScale })
-            .onAppear(() => {
-              if (this.heroDim < 1) {
-                this.getUIContext().animateTo({ duration: Motion.FALLBACK_IN_MS, curve: Curve.EaseOut }, () => {
-                  this.heroDim = 1;
-                  this.heroScale = 1;
-                });
-                setTimeout(() => {
-                  if (this.heroDim >= 0.999) {
-                    AppStorage.setOrCreate('heroFallback', 0);
-                  }
-                }, Motion.FALLBACK_IN_MS + 20);
-              }
-            })
+            .opacity(this.imgAlpha)
+            .scale({ x: this.zoom, y: this.zoom })
             .gesture(
               PinchGesture({ fingers: 2, distance: 1 })
                 .onActionStart(() => {

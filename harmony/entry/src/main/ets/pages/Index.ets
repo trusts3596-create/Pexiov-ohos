@@ -558,10 +558,6 @@ struct Index {
       return;
     }
     this.beginNavLock();
-    if (route.heroId.length > 0) {
-      AppStorage.setOrCreate('heroExitDim', 1);
-      this.flashHeroActive(Motion.HERO_ENTER_MS + 30);
-    }
     this.routes = this.routes.concat([route]);
     try {
       this.navStack.pushPathByName(route.name, route, (info: PopInfo) => {
@@ -580,8 +576,8 @@ struct Index {
       return;
     }
     const popped = this.routes[this.routes.length - 1];
-    if (this.isHeroNav(popped)) {
-      // hero 退场由 geometryTransition/fallback 单独完成，镜像与 visibleTick 延后到退场结束再更新，
+    if (popped.heroId.length > 0) {
+      // 详情/看图走原生 pop 动画：镜像与 visibleTick 延后到退场结束再更新，
       // 防止退场帧里 activeTick 变化触发推荐/我的页整项重绘。
       if (this.popFinalizeTimer >= 0) {
         return;
@@ -627,7 +623,7 @@ struct Index {
       this.fallbackPop();
       return true;
     }
-    // 退场不再全局触发 heroActive：避免所有卡片在退场帧同步重绘。
+    // 统一原生退场，不再触发全局 heroActive/几何飞回。
     this.beginNavLock();
     if (this.navStack.size() > 0) {
       this.navStack.pop();
@@ -647,8 +643,9 @@ struct Index {
     }, ms);
   }
 
+  /** 共享元素飞回动画已移除（主图会飞脱叠压按钮）；详情/看图统一走原生 NavDestination 转场。 */
   private isHeroNav(route: Route): boolean {
-    return (route.name === ROUTE_DETAIL || route.name === ROUTE_VIEWER) && route.heroId.length > 0;
+    return false;
   }
 
   /** 返回时锚点可用性：详情看来源卡片（在树且在视口），看图看详情封面。 */
@@ -790,8 +787,8 @@ struct Index {
     .hideTitleBar(false)
     .title(this.titleFor(name))
     .backgroundColor(Theme.bgPrimary)
-    // hero 路由禁用系统默认转场（避免与几何转场抢跑/半屏重叠残影）；设置页无共享元素，保留原生平滑进退场。
-    .systemTransition(this.isHeroNav(this.routeOf(param)) ? NavigationSystemTransitionType.NONE : NavigationSystemTransitionType.DEFAULT)
+    // 所有二级页统一使用原生 NavDestination 进退场，不再绑定 geometryTransition 共享元素。
+    .systemTransition(NavigationSystemTransitionType.DEFAULT)
     .onShown(() => {
       // 进场完成：统一复位导航锁并执行排队点击（含被系统打断的转场）。
       this.endNavLock();
@@ -828,10 +825,6 @@ struct Index {
       }
       if (NavManager.runInterceptor('route:' + routeIdentity(this.routeOf(param)))) {
         return true;
-      }
-      if (this.isHeroNav(backRoute)) {
-        // 锚点可用：交原生 pop 单次几何退场；不让 pageTransition 再叠加一套动画。
-        this.beginNavLock();
       }
       return false;
     })

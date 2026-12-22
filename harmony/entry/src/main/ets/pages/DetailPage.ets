@@ -23,7 +23,7 @@ export struct DetailPage {
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @StorageProp('windowWidthVp') windowWidthVp: number = 0;
   @StorageProp('windowHeightVp') windowHeightVp: number = 800;
-  @StorageProp('heroExitDim') @Watch('onHeroExitDim') heroExitDim: number = 1;
+  @StorageProp('heroExitDim') heroExitDim: number = 1;
   @StorageProp('heroFallback') heroFallback: number = 0;
   seed: Illust = emptyIllust();
   heroId: string = '';
@@ -85,16 +85,8 @@ export struct DetailPage {
     this.historyPending = this.seed;
     this.initCoverRatio(this.seed);
     this.favorite = AppState.get().isFavorite(this.seed.id);
-    // 源封面已被回收时，进入改用淡入 + 轻微放大兜底。
     if (this.heroId.length > 0) {
-      const anchored = HeroAnchor.sourceUsable(this.heroId);
       HeroAnchor.enterCover(this.geoId());
-      if (!anchored) {
-        // 源锚点不可用：断开共享元素绑定，仅原地淡入+微缩放。
-        AppStorage.setOrCreate('heroFallback', 1);
-        this.heroDim = 0;
-        this.heroScale = 0.92;
-      }
     }
     this.loadCover(this.seed);
     this.load();
@@ -116,11 +108,6 @@ export struct DetailPage {
       HeroAnchor.leaveCover(this.geoId());
     }
     NavManager.unregisterOverlayIf('bookmark-editor', this.overlayCloser);
-  }
-
-  onHeroExitDim(): void {
-    this.heroDim = this.heroExitDim;
-    this.heroScale = 0.92 + 0.08 * this.heroExitDim;
   }
 
   private geoId(): string {
@@ -669,23 +656,6 @@ export struct DetailPage {
           .height(this.coverHeight() > 0 ? this.coverHeight() : 260)
           .borderRadius(Radius.medium)
           .clip(true)
-          .geometryTransition(this.heroFallback > 0 ? '' : this.geoId(), { follow: true })
-          .opacity(this.heroDim)
-          .scale({ x: this.heroScale, y: this.heroScale })
-          .onAppear(() => {
-            if (this.heroDim < 1) {
-              this.getUIContext().animateTo({ duration: Motion.FALLBACK_IN_MS, curve: Curve.EaseOut }, () => {
-                this.heroDim = 1;
-                this.heroScale = 1;
-              });
-              // 入场降级动画结束后恢复几何绑定，供后续正常返回使用。
-              setTimeout(() => {
-                if (this.heroDim >= 0.999) {
-                  AppStorage.setOrCreate('heroFallback', 0);
-                }
-              }, Motion.FALLBACK_IN_MS + 20);
-            }
-          })
 
           Text(this.illust.title.length > 0 ? this.illust.title : '未命名作品')
             .fontSize(19)
