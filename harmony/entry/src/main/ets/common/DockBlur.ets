@@ -43,17 +43,6 @@ export function dockBlurScale(mode: string): number {
   return 0.75;
 }
 
-/** DockMotion 动态附加 backdropBlur 的相对系数（关闭档为 0）。 */
-export function dockBlurFactor(mode: string): number {
-  if (mode === DOCK_BLUR_OFF) {
-    return 0;
-  }
-  if (mode === DOCK_BLUR_FROSTED) {
-    return 1;
-  }
-  return 0.6;
-}
-
 /** 各档位同色系兜底的基础不透明度（0–255）：模糊越弱，兜底越实以防透字。 */
 export function dockScrimBaseAlpha(mode: string): number {
   if (mode === DOCK_BLUR_OFF) {

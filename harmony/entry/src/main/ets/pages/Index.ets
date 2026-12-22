@@ -1,7 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { curves, display, KeyboardAvoidMode, window } from '@kit.ArkUI';
-import { vibrator } from '@kit.SensorServiceKit';
-import { Radius } from '../common/Radius';
+import { display, KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { AppState } from '../common/AppState';
 import { NavManager, routeIdentity } from '../common/NavManager';
 import { DockMotion } from '../common/DockMotion';
@@ -26,27 +24,9 @@ import { normalizeDockBlurMode } from '../common/DockBlur';
 import { DownloadManager } from '../services/DownloadManager';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
-import { DockGlassCustom } from '../components/DockGlassCustom';
 import { DockHdsNative } from '../components/DockHdsNative';
-import { USE_HDS_DOCK } from '../common/DockSwitch';
-import {
-  Icon,
-  ICON_FAVORITES,
-  ICON_FAVORITES_FILL,
-  ICON_PROFILE,
-  ICON_PROFILE_FILL,
-  ICON_RANKING,
-  ICON_RANKING_FILL,
-  ICON_RECOMMEND,
-  ICON_RECOMMEND_FILL,
-  ICON_SEARCH,
-} from '../components/Icon';
-import { RecommendPage } from './RecommendPage';
-import { RankingPage } from './RankingPage';
-import { SearchPage } from './SearchPage';
 import { FavoritesPage } from './FavoritesPage';
 import { HistoryPage } from './HistoryPage';
-import { ProfilePage } from './ProfilePage';
 import { DetailPage } from './DetailPage';
 import { ViewerPage } from './ViewerPage';
 import { ActorPage } from './ActorPage';
@@ -56,20 +36,8 @@ import { SettingsPage } from './SettingsPage';
 import { LoginPage } from './LoginPage';
 import { HiddenMediaHome, HiddenMediaStore } from 'hidden_media';
 
-interface TabItem {
-  id: number;
-  icon: string;
-  iconSelected: string;
-  label: string;
-}
-
-// 主导航 4 槽位（星标已迁出至「我的」页独立入口，由 showMineFavorites 控制显隐）。
-const TABS: TabItem[] = [
-  { id: 0, icon: ICON_RECOMMEND, iconSelected: ICON_RECOMMEND_FILL, label: '推荐' },
-  { id: 1, icon: ICON_RANKING, iconSelected: ICON_RANKING_FILL, label: '排行' },
-  { id: 2, icon: ICON_SEARCH, iconSelected: ICON_SEARCH, label: '搜索' },
-  { id: 3, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
-];
+// 主导航 4 槽位（星标已迁出至「我的」页独立入口）；图标/文案由 DockHdsNative 官方 HDS_TABS 托管。
+const TAB_COUNT: number = 4;
 
 const TAB_SEARCH: number = 2;
 
@@ -95,23 +63,15 @@ struct Index {
   @State initError: string = '';
   @State tab: number = 0;
   @State routes: Route[] = [];
-  @State visitedTabs: number[] = [0];
   @State visibleTick: number = 0;
   @State keyboardShown: boolean = false;
   @State searchEditing: boolean = false;
   // Status-bar inset (vp) while in immersive full-screen layout.
   @State topInset: number = 0;
-  // 横屏/宽屏侧栏形态：窗口尺寸与左侧挖孔/安全区避让（vp）。
+  // 窗口尺寸与左侧挖孔/安全区避让（vp）；>=600vp 由 DockHdsNative 官方切侧栏。
   @State windowWidthVp: number = 0;
   @State windowHeightVp: number = 0;
   @State leftInset: number = 0;
-  // Side Rail / Dock 形态跟踪：跨断点翻转时复位 Dock 瞬态，防滑块/模糊残留。
-  // Side Rail 滑动指示块纵向偏移（52 项高 + 6 间距逐项步进，动画与 Dock 滑块同档 Motion.TAB_SLIDER_MS）。
-  @State railY: number = 0;
-  @State railHover: number = -1;
-  private railDragging: boolean = false;
-  private railStartY: number = 0;
-  private railLastVelocityY: number = 0;
   // 环境光档位（AmbientLight 发布）：0 弱光 / 1 正常 / 2 强光；NORMAL 档 scrim 与旧值一致。
   @StorageProp('ambientDock') @Watch('onAmbientDock') ambientDock: number = 1;
   private topInsetPx: number = 0;
@@ -174,11 +134,6 @@ struct Index {
       display.off('foldStatusChange');
     } catch (e) {
     }
-  }
-
-  /** 横屏 / 宽屏 / 折叠展开断点（600vp）：隐藏底部 Dock，切换左侧窄边 Side Rail。 */
-  private useRail(): boolean {
-    return this.windowWidthVp >= 600;
   }
 
   /** 横竖屏 / 折叠切换后重读系统避让区：顶栏安全区、手势条高度与左侧挖孔同步，避免白条回流。 */
@@ -313,104 +268,15 @@ struct Index {
     if (id === this.tab) {
       return;
     }
-    if (id < 0 || id >= TABS.length) {
+    if (id < 0 || id >= TAB_COUNT) {
       return;
     }
     const hist = this.tabHistory.filter((t: number) => t !== id);
     hist.push(this.tab);
     this.tabHistory = hist.slice(-8);
-    if (this.visitedTabs.indexOf(id) < 0) {
-      this.visitedTabs = this.visitedTabs.concat([id]);
-    }
     this.tab = id;
     this.visibleTick++;
     DockMotion.revealDock();
-    this.animateRailTo(id);
-  }
-
-  private hapticLight(): void {
-    try {
-      vibrator.startVibration({ type: 'preset', effectId: 'ohos.vibrator.preset.impact', count: 1 }, { id: 0, usage: 'touch' }).catch((err: Error) => {
-      });
-    } catch (e) {
-    }
-  }
-
-  private animateRailTo(id: number): void {
-    const targetY = this.clampRailY(id * 58);
-    if (this.useRail()) {
-      this.getUIContext().animateTo({
-        duration: Motion.TAB_SLIDER_MS,
-        curve: curves.springMotion(0.32, 0.9),
-      }, () => {
-        this.railY = targetY;
-      });
-    } else {
-      this.railY = targetY;
-    }
-  }
-
-  private clampRailY(y: number): number {
-    const maxY = (TABS.length - 1) * 58;
-    if (y < 0) {
-      return 0;
-    }
-    if (y > maxY) {
-      return maxY;
-    }
-    return y;
-  }
-
-  private railActiveId(): number {
-    return this.railHover >= 0 ? this.railHover : this.tab;
-  }
-
-  private onRailPanStart(): void {
-    this.railDragging = true;
-    this.railStartY = this.clampRailY(this.tab * 58);
-    this.railY = this.railStartY;
-    this.railHover = this.tab;
-    this.railLastVelocityY = 0;
-    this.hapticLight();
-  }
-
-  private onRailPanUpdate(offsetY: number, velocityY: number): void {
-    const y = this.clampRailY(this.railStartY + offsetY);
-    this.railY = y;
-    this.railLastVelocityY = velocityY;
-    const hover = Math.max(0, Math.min(TABS.length - 1, Math.round(y / 58)));
-    if (hover !== this.railHover) {
-      this.railHover = hover;
-      this.hapticLight();
-    }
-  }
-
-  private onRailPanEnd(velocityY: number): void {
-    if (!this.railDragging) {
-      return;
-    }
-    const v = Math.abs(velocityY) > 0 ? velocityY : this.railLastVelocityY;
-    const predicted = this.clampRailY(this.railY + v * 0.06);
-    const target = Math.max(0, Math.min(TABS.length - 1, Math.round(predicted / 58)));
-    this.railDragging = false;
-    this.railHover = -1;
-    this.railLastVelocityY = 0;
-    if (target !== this.tab) {
-      this.switchTab(target);
-      this.animateRailTo(target);
-    } else {
-      this.animateRailTo(target);
-    }
-    this.hapticLight();
-  }
-
-  private onRailPanCancel(): void {
-    if (this.railDragging) {
-      this.railDragging = false;
-      this.railHover = -1;
-      this.railLastVelocityY = 0;
-      this.animateRailTo(this.tab);
-    }
   }
 
   private onAmbientDock(): void {
@@ -682,7 +548,6 @@ struct Index {
       this.tab = prev;
       this.visibleTick++;
       DockMotion.revealDock();
-      this.animateRailTo(prev);
       return true;
     }
     // 6. Root page: let the system handle it (moves the task to background).
@@ -881,145 +746,6 @@ struct Index {
     }
   }
 
-  @Builder
-  tabContent() {
-    Stack() {
-      if (this.visitedTabs.indexOf(0) >= 0) {
-        Column() {
-          RecommendPage({
-            onOpen: (r: Route) => {
-              this.open(r);
-            },
-            activeTick: this.activeTickFor(0),
-          })
-        }
-        .width('100%')
-        .height('100%')
-        .visibility(this.tab === 0 ? Visibility.Visible : Visibility.Hidden)
-      }
-      if (this.visitedTabs.indexOf(1) >= 0) {
-        Column() {
-          RankingPage({
-            onOpen: (r: Route) => {
-              this.open(r);
-            },
-          })
-        }
-        .width('100%')
-        .height('100%')
-        .visibility(this.tab === 1 ? Visibility.Visible : Visibility.Hidden)
-      }
-      if (this.visitedTabs.indexOf(2) >= 0) {
-        Column() {
-          SearchPage({
-            onOpen: (r: Route) => {
-              this.open(r);
-            },
-            onEditingChange: (editing: boolean) => {
-              this.searchEditing = editing;
-            },
-          })
-        }
-        .width('100%')
-        .height('100%')
-        .visibility(this.tab === 2 ? Visibility.Visible : Visibility.Hidden)
-      }
-      if (this.visitedTabs.indexOf(3) >= 0) {
-        Column() {
-          ProfilePage({
-            onOpen: (r: Route) => {
-              this.open(r);
-            },
-            activeTick: this.activeTickFor(3),
-          })
-        }
-        .width('100%')
-        .height('100%')
-        .visibility(this.tab === 3 ? Visibility.Visible : Visibility.Hidden)
-      }
-    }
-    .width('100%')
-    .height('100%')
-  }
-
-  /** 横屏 / 宽屏左侧 Side Rail：独立跟随滑动块层（spring 动效）+ 玻璃胶囊容器，语义色对齐顶栏/Dock。 */
-  @Builder
-  sideRail() {
-    Stack({ alignContent: Alignment.TopStart }) {
-      // 独立滑动指示块层：随当前 Tab 纵向平移，纯装饰不拦截点击。
-      Row()
-        .width(52)
-        .height(52)
-        .borderRadius(Radius.group)
-        .backgroundColor(Theme.navHighlight)
-        .border({ width: Theme.dockBorderWidth, color: Theme.dockBorder })
-        .translate({ x: 6, y: 6 + this.railY })
-        .hitTestBehavior(HitTestMode.None)
-      Column({ space: 6 }) {
-        ForEach(TABS, (item: TabItem) => {
-          Column({ space: 3 }) {
-            Icon({
-              name: this.railActiveId() === item.id ? item.iconSelected : item.icon,
-              iconSize: 21,
-              color: this.railActiveId() === item.id ? Theme.accent : Theme.textSecondary,
-            })
-            Text(item.label)
-              .fontSize(10)
-              .fontWeight(this.railActiveId() === item.id ? FontWeight.Medium : FontWeight.Regular)
-              .fontColor(this.railActiveId() === item.id ? Theme.accent : Theme.textSecondary)
-          }
-          .width(52)
-          .height(52)
-          .justifyContent(FlexAlign.Center)
-          .alignItems(HorizontalAlign.Center)
-          .borderRadius(Radius.group)
-          .onClick(() => {
-            if (this.tab !== item.id) {
-              this.hapticLight();
-              this.switchTab(item.id);
-            }
-          })
-        }, (item: TabItem) => 'rail_' + item.id)
-      }
-      .padding(6)
-      .alignItems(HorizontalAlign.Center)
-      .gesture(
-        PanGesture({ direction: PanDirection.Vertical, distance: 4 })
-          .onActionStart(() => {
-            this.onRailPanStart();
-          })
-          .onActionUpdate((event: GestureEvent) => {
-            this.onRailPanUpdate(event.offsetY, event.velocityY);
-          })
-          .onActionEnd((event: GestureEvent) => {
-            this.onRailPanEnd(event.velocityY);
-          })
-          .onActionCancel(() => {
-            this.onRailPanCancel();
-          }),
-      )
-    }
-    .borderRadius(Radius.large)
-    .backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })
-    .backgroundColor(Theme.headerScrim)
-    .border({ width: Theme.dockBorderWidth, color: Theme.dockBorder })
-    .shadow({ radius: 18, color: Theme.dockShadow, offsetX: 0, offsetY: 4 })
-    .clip(true)
-  }
-
-  @Builder
-  railWrap() {
-    Column() {
-      this.sideRail()
-    }
-    .width(72 + this.leftInset)
-    .height('100%')
-    .padding({ left: this.leftInset, top: 12, bottom: Math.max(this.bottomIndicatorHeight, 12) })
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Center)
-    .backgroundColor(Color.Transparent)
-  }
-
   build() {
     Stack() {
       ForEach([this.themeTick], (tick: number) => {
@@ -1036,60 +762,22 @@ struct Index {
           } else {
             Navigation(this.navStack) {
               Stack({ alignContent: Alignment.Bottom }) {
-                if (USE_HDS_DOCK) {
-                  // 备用原生轨道：DockHdsNative.ets（HdsTabs，开关默认 false）。
-                  DockHdsNative({
-                    activeTab: this.tab,
-                    onSelect: (id: number) => {
-                      this.switchTab(id);
-                    },
-                    onOpen: (r: Route) => {
-                      this.open(r);
-                    },
-                    onEditingChange: (editing: boolean) => {
-                      this.searchEditing = editing;
-                    },
-                    activeTickFor: (tab: number) => {
-                      return this.activeTickFor(tab);
-                    },
-                  })
-                } else {
-                  Row() {
-                    // 侧栏槽位常驻（仅宽度随断点 0 ↔ 72+leftInset 变化），禁止插入/移除首个兄弟节点，
-                    // 否则内容 Column 子节点位置漂移会导致 tabContent 整棵页面卸载重建/重新请求。
-                    Column() {
-                      if (this.useRail()) {
-                        this.railWrap()
-                      }
-                    }
-                    .width(this.useRail() ? 72 + this.leftInset : 0)
-                    .height('100%')
-                    .clip(true)
-                    Column() {
-                      if (this.initError.length > 0) {
-                        Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
-                      }
-                      Column() {
-                        this.tabContent()
-                      }
-                      .layoutWeight(1)
-                      .width('100%')
-                    }
-                    .layoutWeight(1)
-                    .height('100%')
-                  }
-                  .width('100%')
-                  .height('100%')
-                }
-
-                if (!this.useRail() && !this.searchEditing && !this.keyboardShown) {
-                  DockGlassCustom({
-                    activeTab: this.tab,
-                    onSelect: (id: number) => {
-                      this.switchTab(id);
-                    },
-                  })
-                }
+                // 官方原生轨道：DockHdsNative.ets（API 26 HdsTabs；竖屏底栏 / >=600vp 官方侧栏）。
+                DockHdsNative({
+                  activeTab: this.tab,
+                  onSelect: (id: number) => {
+                    this.switchTab(id);
+                  },
+                  onOpen: (r: Route) => {
+                    this.open(r);
+                  },
+                  onEditingChange: (editing: boolean) => {
+                    this.searchEditing = editing;
+                  },
+                  activeTickFor: (tab: number) => {
+                    return this.activeTickFor(tab);
+                  },
+                })
               }
               .width('100%')
               .height('100%')

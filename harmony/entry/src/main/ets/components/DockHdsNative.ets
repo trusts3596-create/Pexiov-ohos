@@ -34,7 +34,9 @@ const HDS_TABS: HdsTabItem[] = [
 ];
 
 /**
- * 官方 @kit.UIDesignKit HdsTabs 竖屏导航壳层（备用轨道，由 common/DockSwitch.ets 控制）。
+ * 官方 @kit.UIDesignKit HdsTabs 导航壳层（唯一轨道）。
+ * 竖屏（<600vp）：官方底部页签栏（barPosition End），API 26 悬浮材质由系统托管；
+ * 横屏（>=600vp）：官方侧栏（barPosition Start + vertical），底部底栏随官方属性整体卸载。
  * 依赖 API 26 hms SDK；兼容基线需 >= 6.1.0(23)（barFloatingStyle/hdsMaterial）。
  * 运行时注意：LMR-AL00 缺少 ohos_hmos_hds_tab_pattern，barFloatingStyle 会降级为原生整宽底栏。
  */
@@ -44,6 +46,7 @@ export struct DockHdsNative {
   onSelect: (id: number) => void = () => {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
+  @StorageProp('windowWidthVp') windowWidthVp: number = 0;
   @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
   @StorageProp('dockHidden') @Watch('onDockHiddenChanged') dockHidden: number = 0;
   onOpen: (route: Route) => void = () => {
@@ -52,6 +55,10 @@ export struct DockHdsNative {
   };
   activeTickFor: (tab: number) => number = () => 0;
   @State visited: number[] = [0];
+
+  private isLandscape(): boolean {
+    return this.windowWidthVp >= 600;
+  }
   private controller: HdsTabsController = new HdsTabsController();
 
   aboutToAppear(): void {
@@ -189,7 +196,10 @@ export struct DockHdsNative {
     }
     .width('100%')
     .height('100%')
-    .padding({ bottom: Math.max(this.bottomIndicatorHeight, 0) })
+    // 官方横竖屏互斥：>=600vp 属性切官方侧栏（Start+vertical），底部底栏由官方组件整体卸载。
+    .barPosition(this.isLandscape() ? BarPosition.Start : BarPosition.End)
+    .vertical(this.isLandscape())
+    .padding({ bottom: this.isLandscape() ? 0 : Math.max(this.bottomIndicatorHeight, 0) })
     .barMode(BarMode.Fixed)
     .barFloatingStyle(this.floatingStyle())
     .blurStrategy(normalizeDockBlurMode(this.dockBlurMode) === 'off' ? BlurStrategy.DISABLE :

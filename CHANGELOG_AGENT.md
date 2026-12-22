@@ -2,6 +2,26 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第四十四轮）— 彻底放弃手绘 Dock，全面切换 API 26 官方原生实现
+
+- **已删除的手绘代码/文件清单**：
+  1. `components/DockGlassCustom.ets` **整文件删除**（自绘悬浮毛玻璃 Dock：手绘底板/折射高光渐变层/滑块/动态 backdropBlur/速度吸附拖拽，约 345 行）；
+  2. `common/DockSwitch.ets` **整文件删除**（双轨开关 `USE_HDS_DOCK`，官方轨自此为唯一轨道）；
+  3. `pages/Index.ets` 删除自绘 Side Rail 全部代码：`sideRail()`/`railWrap()`/`tabContent()` 三个 Builder（约 136 行）、`railY/railHover/railDragging/railStartY/railLastVelocityY` 瞬态、`useRail()/hapticLight()/animateRailTo()/clampRailY()/railActiveId()/onRailPanStart/Update/End/Cancel` 方法（约 86 行）、`visitedTabs` 状态、`TabItem/TABS`（换 `TAB_COUNT` 常量）、`Icon/Recommend/Ranking/Search/Profile` 页与 `vibrator/curves/Radius` 导入；
+  4. `common/DockBlur.ets` 删除 `dockBlurFactor()`（仅自绘轨动态模糊消费）。
+- **实际调用的官方 API 与 SDK 核对**：
+  - `HdsTabs`（`@kit.UIDesignKit`）+ `HdsTabsController.changeIndex/applyHideAnimation/applyShowAnimation`（官方滚动收纳与搜索编辑隐藏，已有 try/catch）；
+  - **`HdsTabsAttribute.barPosition(BarPosition)`(:5511) 与 `.vertical(boolean)`(:5501) 实查存在**——横屏 `barPosition(Start)+vertical(true)` 即官方侧栏，底部底栏由官方组件整体卸载（非 visibility 隐藏），属性由 `windowWidthVp>=600` 驱动，横竖屏互斥为官方行为；
+  - `barFloatingStyle(systemMaterialEffect: MaterialType.NONE/ADAPTIVE + MaterialLevel.ADAPTIVE, thermoCtrl)` + `blurStrategy(ENABLE/DISABLE/ADAPTIVE)` + `barBackgroundBlurStyle`——Dock 模糊度三档设置继续按官方参数透传；
+  - `BottomTabBarStyle + TabBarSymbol(对象字面量) + SymbolGlyphModifier`（`sys.symbol` 语义图标）。
+- **官方降级声明（无官方 API，按指令报出待确认）**：
+  1. LMR-AL00 缺 `ohos_hmos_hds_tab_pattern` → 悬浮胶囊材质运行时降级为**系统标准整宽底栏**（第 23 轮已实测记录，本轮作为官方形态接受，不再以自绘悬浮 Dock 硬顶）；
+  2. **无官方「lux→材质」接口**（第 37 轮实查）→ 设置页「Dock 光感材质」开关在官方轨由系统 `ADAPTIVE` 材质托管，开关对该轨无实际效果——是否在官方轨隐藏该开关待确认；
+  3. **无官方「滑块拖拽切 Tab」**→ 官方替代 = 点按页签 + TabContent 内容横滑切换；自绘拖拽/速度吸附/触感随文件删除。
+- **行级最小 diff**：`DockHdsNative.ets` 新增 `@StorageProp('windowWidthVp')` + `isLandscape()`，build 追加 `.barPosition(isLandscape ? Start : End)` / `.vertical(isLandscape)` / 底部避让 padding 仅竖屏生效；`Index.ets` build 的 `if (USE_HDS_DOCK)…else 自绘…+DockGlassCustom 覆盖层` 收敛为仅 `DockHdsNative({...})`（回调不变：onSelect→switchTab、onOpen→open、onEditingChange、activeTickFor）；`switchTab` 移除 `visitedTabs/animatorRailTo` 依赖；其余为纯删除。
+- **真机自测（LMR-AL00，15:48–15:52，竖屏）**：安装启动正常；推荐→排行→搜索→我的 四 Tab 官方底栏点切全通（`s20–s27` dump）；搜索框聚焦/「取消」退出无残留（第 43 轮修复保留）；「我的」→「设置」单点直达→返回正常（`r54_top.png`）；降级整宽底栏渲染正常（4 槽 y≈2699）。横竖屏互切 3 次：真机无 hdc 旋转指令，`barPosition/vertical` 属性切换为代码级确认，待人工复测；Dock 滚动收纳在降级 bar 上依赖 `applyHideAnimation` 兼容性（try/catch 包裹，无效时为官方形态不隐藏），待人工确认。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r54.log`，中间三次编译错均为删除残留引用：ICON_*/animateRailTo/TabItem，已随删除清单清理）；签名 HAP 16,820,667 B / sha256 `ef78db8e50d97c47b76c…`（完整哈希见提交），旧包 `…-20261222-1550-r43.hap`（git 导出），Downloads 已刷新，已装真机。
+
 ## 2026-12-22（第四十三轮）— 搜索退出残留叠影 + 右侧「消」截断修复（IDENTITY 出场）
 
 - **根因定位**（横屏截图）：`resultArea` 四处条件分支（标题行/`idleArea`/`editingArea`/结果列）与「取消」按钮都用 `TransitionEffect.OPACITY(+位移).animation()` 单向过渡——退出编辑态时**出场动画**（160–200ms 淡出+滑出）一旦被输入法收起/联想刷新等状态churn打断，退场节点就滞留半透明（「搜索历史/清空」叠在热门标签卡上、「清空」与「展开」同坐标重叠）；「取消」出场沿 +x 滑出 12vp 又被屏幕右缘裁切，留下半截「消」。根因是**出场过渡**这一类，非布局或状态互斥缺失（if/else 本就互斥）。
