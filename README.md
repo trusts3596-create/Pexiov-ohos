@@ -12,6 +12,7 @@
 ## 下载安装包（HAP）
 
 > **Release 页**：https://github.com/trusts3596-create/Pexiov-ohos/releases/tag/ohos-v1.6.119 （下表直链即 Release 资产；仓库内 `artifacts/` 也保留归档副本）
+> **在线主页（GitHub Pages）**：https://trusts3596-create.github.io/Pexiov-ohos/ —— 单页落地页：ArkUI 重构后截图、特性速览与 HAP 下载引导。
 
 | 产物 | 大小 | SHA-256 |
 | --- | --- | --- |

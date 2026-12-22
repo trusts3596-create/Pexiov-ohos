@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第五十四轮）— GitHub Pages 落地页（docs/index.html）
+
+- 新增 `docs/index.html`（单文件自包含；玻璃拟态 + 底部悬浮胶囊 Dock 导航，呼应应用 UI）：Hero（版本 / 体积 / 架构 / API 26）、6 张特性卡、7 竖屏 + 2 横屏真机截图、下载卡（HAP 文件名 / 大小 / sha256 / 复制 `hdc install` 命令 / 安装步骤）、页脚（AGPL-3.0、上游与两仓库链接）。
+- 新增 `docs/.nojekyll`、`docs/assets/site/icon-512.png`（由 AppScope `foreground.png` 的 P 字形合成 512px 圆角渐变图标）。
+- GitHub Pages 源设为 `main` 的 `/docs`，站点 https://trusts3596-create.github.io/Pexiov-ohos/ ；仓库 Homepage 指向该地址；`README.md` 下载段补一行在线主页入口。
+- 新建 Release `ohos-v1.6.119-debug-1222` 并上传 `Pexiov-1.6.119-debug-1222-harmony-arm64-debug-signed.hap`（16,965,027 B / `cd6728e4…`），站点下载按钮直链该资产。
+- 仅文档 / 站点资源，无 ArkTS 代码与 HAP 改动。
+
 ## 2026-12-22（第五十三轮）— README 截图更新：ArkUI 原生重构后界面
 
 - `docs/assets/ohos/arkui_*.jpg` 新增 9 张真机截图（竖屏 推荐 / 排行 / 搜索 / 搜索输入 / 我的 / 设置 / 浏览历史；横屏 推荐 / 我的 胶囊 Side Rail），取自 debug-1222 包（`CD6728E4…`）。
