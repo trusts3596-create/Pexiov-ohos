@@ -2,6 +2,11 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第五十三轮）— README 截图更新：ArkUI 原生重构后界面
+
+- `docs/assets/ohos/arkui_*.jpg` 新增 9 张真机截图（竖屏 推荐 / 排行 / 搜索 / 搜索输入 / 我的 / 设置 / 浏览历史；横屏 推荐 / 我的 胶囊 Side Rail），取自 debug-1222 包（`CD6728E4…`）。
+- `README.md` 截图章节新增「ArkUI 原生重构后界面」小节，旧截图标注为「早期迭代」；特性列表补记整体 UI 已按官方 ArkUI 重构（`List`/`ListItemGroup`、`SymbolGlyph`、语义色/字号、`stateStyles`/`clickEffect`、悬浮胶囊 Dock / Side Rail）。无代码与 HAP 改动。
+
 ## 2026-12-22（第五十二轮）— 小收尾：竖屏悬浮胶囊收窄外边距 + 横屏纵向悬浮胶囊侧栏 + 设置页副标题防挤压/对比度
 
 - **竖屏悬浮 Dock（<600vp，`components/DockHdsNative.ets`）**：`barFloatingStyle.barWidth` 竖屏档 `smallWidth 296→360`、`mediumWidth 360→384`（426vp 竖屏左右外边距 ~65→~33vp，4 槽位 ≈90vp 等分、居中；`barHeight(58)` 保持 56–60vp，IMMERSIVE 材质/语义色/官方光效不变；未加 `.barWidth()` 属性，避免再触第 51 轮「覆写竖屏胶囊宽度」坑）。
