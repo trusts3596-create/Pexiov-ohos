@@ -165,16 +165,6 @@ export class Theme {
     return Theme.light ? '#00FFFFFF' : '#00000000';
   }
 
-  /** 交互光圈：极轻品牌色描边（仅边缘 1vp，不盖字/图标）。 */
-  static get haloRing(): string {
-    return Theme.light ? '#4D007DFF' : '#59007DFF';
-  }
-
-  /** 交互光圈外缘辉光（0 偏移 shadow 用色，低透明度避免与 Dock 兜底色断层）。 */
-  static get haloGlow(): string {
-    return Theme.light ? '#26007DFF' : '#33007DFF';
-  }
-
   static get panel(): Resource {
     return Theme.bgCard;
   }

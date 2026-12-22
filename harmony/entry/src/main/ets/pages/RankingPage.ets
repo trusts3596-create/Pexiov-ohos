@@ -51,12 +51,16 @@ export struct RankingPage {
   @State headerH: number = 44;
   @State ballX: number = 0;
   @State ballW: number = 40;
+  @State ballPulse: boolean = false;
   @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
   @StorageProp('ambientDock') ambientDock: number = 1;
   @StorageProp('ambientLevel') ambientLevel: number = 1;
   @StorageProp('ambientBlend') ambientBlend: number = 0.5;
   private loadToken: number = 0;
   private chipCenters: Map<string, Array<number>> = new Map<string, Array<number>>();
+  private ballDragging: boolean = false;
+  private ballDragStartX: number = 0;
+  private ballLastV: number = 0;
 
   private boardBlurStyle(): BlurStyle {
     return dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode));
@@ -75,8 +79,125 @@ export struct RankingPage {
     if (measure === undefined) {
       return;
     }
-    this.ballX = measure[0];
-    this.ballW = Math.max(measure[1] + 6, 40);
+    this.getUIContext().animateTo({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE }, () => {
+      this.ballX = measure[0];
+      this.ballW = Math.max(measure[1] + 6, 40);
+    });
+  }
+
+  /** 光球可覆盖测得区间的边界（未测得的胶囊在滚动后补测）。 */
+  private ballMinCenter(): number {
+    let min = Number.MAX_VALUE;
+    this.chipCenters.forEach((measure: Array<number>) => {
+      if (measure[0] < min) {
+        min = measure[0];
+      }
+    });
+    return min === Number.MAX_VALUE ? this.ballX : min;
+  }
+
+  private ballMaxCenter(): number {
+    let max = -1;
+    this.chipCenters.forEach((measure: Array<number>) => {
+      if (measure[0] > max) {
+        max = measure[0];
+      }
+    });
+    return max < 0 ? this.ballX : max;
+  }
+
+  private nearestChipValueFor(center: number): string {
+    let best = this.mode;
+    let dist = Number.MAX_VALUE;
+    this.chipCenters.forEach((measure: Array<number>, key: string) => {
+      const d = Math.abs(measure[0] - center);
+      if (d < dist) {
+        dist = d;
+        best = key;
+      }
+    });
+    return best;
+  }
+
+  private ballDragStart(): void {
+    if (this.chipCenters.size === 0) {
+      return;
+    }
+    this.ballDragging = true;
+    this.ballDragStartX = this.ballX;
+    this.ballLastV = 0;
+  }
+
+  private ballDragUpdate(offsetX: number, velocityX: number): void {
+    if (!this.ballDragging) {
+      return;
+    }
+    const min = this.ballMinCenter();
+    const max = this.ballMaxCenter();
+    let x = this.ballDragStartX + offsetX;
+    if (x < min) {
+      x = min;
+    }
+    if (x > max) {
+      x = max;
+    }
+    this.ballX = x;
+    this.ballLastV = velocityX;
+  }
+
+  private ballDragEnd(velocityX: number): void {
+    if (!this.ballDragging) {
+      return;
+    }
+    this.ballDragging = false;
+    const v = Math.abs(velocityX) > 0 ? velocityX : this.ballLastV;
+    let predicted = this.ballX + v * 0.06;
+    const min = this.ballMinCenter();
+    const max = this.ballMaxCenter();
+    if (predicted < min) {
+      predicted = min;
+    }
+    if (predicted > max) {
+      predicted = max;
+    }
+    const target = this.nearestChipValueFor(predicted);
+    const chip = CHIPS.find((c: RankingChip) => c.value === target);
+    const gated = chip !== undefined && chip.r18 && (!this.loggedIn || !this.r18Allowed);
+    if (!gated && target !== this.mode) {
+      this.selectMode(target, chip !== undefined ? chip.r18 : false);
+    }
+    if (this.mode !== target) {
+      const anchor = this.chipCenters.get(this.mode);
+      if (anchor !== undefined) {
+        this.getUIContext().animateTo({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE }, () => {
+          this.ballX = anchor[0];
+          this.ballW = Math.max(anchor[1] + 6, 40);
+        });
+      }
+    }
+    this.ballLastV = 0;
+  }
+
+  private ballDragCancel(): void {
+    if (!this.ballDragging) {
+      return;
+    }
+    this.ballDragging = false;
+    this.ballLastV = 0;
+    this.syncBallFor(this.mode);
+  }
+
+  /** 刷新触发：光球一次克制的高亮脉冲（仅透明度，无贴图）。 */
+  private pulseBall(): void {
+    try {
+      this.getUIContext().animateTo({ duration: 120, curve: Curve.EaseOut }, () => {
+        this.ballPulse = true;
+      });
+      this.getUIContext().animateTo({ duration: 180, curve: Curve.EaseOut, delay: 150 }, () => {
+        this.ballPulse = false;
+      });
+    } catch (e) {
+    }
   }
 
   /** 断点切换后重置顶栏实测高度，等待新宽度下 GlassHeader 重新测量，清除横屏残留留白。 */
@@ -94,17 +215,6 @@ export struct RankingPage {
         .fontColor(Theme.textPrimary)
       Scroll() {
         Stack({ alignContent: Alignment.Start }) {
-          // 小光球微高光跟随层：随胶囊宽度的发光底垫，外溢辉光形成跟随高光；纯装饰禁命中。
-          Column()
-            .width(this.ballW)
-            .height(24)
-            .borderRadius(12)
-            .backgroundColor(Theme.haloRing)
-            .shadow({ radius: 12, color: Theme.haloGlow, offsetX: 0, offsetY: 0 })
-            .translate({ x: this.ballX - this.ballW / 2, y: 0 })
-            .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
-            .hitTestBehavior(HitTestMode.None)
-
           Row({ space: 6 }) {
             ForEach(CHIPS, (chip: RankingChip) => {
               Text(chip.label)
@@ -121,8 +231,7 @@ export struct RankingPage {
                   const center = ox + Number(newValue.width) / 2;
                   this.chipCenters.set(chip.value, [center, Number(newValue.width)]);
                   if (chip.value === this.mode) {
-                    this.ballX = center;
-                    this.ballW = Math.max(Number(newValue.width) + 6, 40);
+                    this.syncBallFor(chip.value);
                   }
                 })
                 .onClick(() => {
@@ -131,6 +240,31 @@ export struct RankingPage {
             }, (chip: RankingChip) => chip.value)
           }
           .padding({ left: 2, right: 2 })
+
+          // 小光球：官方 Theme.accent 低透明度光标垫（克制高光，无贴图/辉光）。
+          // 置顶承接横向拖拽：跟手 + clamp，松手 0.06s 速度预测吸附并选中目标胶囊。
+          Column()
+            .width(this.ballW)
+            .height(24)
+            .borderRadius(12)
+            .backgroundColor(Theme.accent)
+            .border({ width: 0.75, color: Theme.cardBorder })
+            .opacity(this.ballPulse ? 0.32 : 0.18)
+            .translate({ x: this.ballX - this.ballW / 2, y: 0 })
+            .hitTestBehavior(HitTestMode.Block)
+            .gesture(PanGesture({ direction: PanDirection.Horizontal, distance: 3 })
+              .onActionStart(() => {
+                this.ballDragStart();
+              })
+              .onActionUpdate((event: GestureEvent) => {
+                this.ballDragUpdate(event.offsetX, event.velocityX);
+              })
+              .onActionEnd((event: GestureEvent) => {
+                this.ballDragEnd(event.velocityX);
+              })
+              .onActionCancel(() => {
+                this.ballDragCancel();
+              }))
         }
       }
       .scrollable(ScrollDirection.Horizontal)
@@ -154,6 +288,7 @@ export struct RankingPage {
       .padding({ left: 6, right: 4, top: 4, bottom: 4 })
       .onClick(() => {
         Haptics.light();
+        this.pulseBall();
         this.load(true);
       })
     }

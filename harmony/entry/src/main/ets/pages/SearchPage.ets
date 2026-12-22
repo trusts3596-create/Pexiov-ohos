@@ -659,16 +659,16 @@ export struct SearchPage {
 
   // ---------- builders ----------
 
-  /** 搜索框外缘光圈：仅 1vp 描边 + 0 偏移辉光层，随焦点 220ms 收放，不遮盖文字与图标。 */
+  /** 搜索框官方焦点环：仅 Theme.accent 语义资源 + 层透明度收放，无常量色值/手绘贴图。 */
   @Builder
   fieldHalo() {
     Column()
       .width('100%')
       .height('100%')
       .borderRadius(Radius.capsule)
-      .border({ width: 1.3, color: Theme.haloRing })
-      .shadow({ radius: 12, color: Theme.haloGlow, offsetX: 0, offsetY: 0 })
-      .opacity(this.fieldFocus ? 1 : 0)
+      .border({ width: 1.5, color: Theme.accent })
+      .shadow({ radius: 12, color: Theme.accent, offsetX: 0, offsetY: 0 })
+      .opacity(this.fieldFocus ? 0.3 : 0)
       .animation({ duration: 220, curve: Curve.EaseOut })
       .hitTestBehavior(HitTestMode.None)
   }
@@ -1063,8 +1063,6 @@ export struct SearchPage {
                 .backgroundColor(this.mode === m ? Theme.accent : this.fieldScrim())
                 .padding({ left: 12, right: 12, top: 6, bottom: 6 })
                 .borderRadius(Radius.capsule)
-                .border({ width: this.mode === m ? 1.2 : 0, color: Theme.haloRing })
-                .shadow({ radius: this.mode === m ? 10 : 0, color: Theme.haloGlow, offsetX: 0, offsetY: 0 })
                 .scale({ x: this.mode === m ? 1 : SEGMENT_SCALE_IDLE, y: this.mode === m ? 1 : SEGMENT_SCALE_IDLE })
                 .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
                 .onClick(() => {
@@ -1078,6 +1076,7 @@ export struct SearchPage {
           .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
           .backgroundColor(this.headerScrim())
           .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
+          .flexShrink(0)
 
           if (this.mode === 'works' && !this.editing) {
             Blank()
@@ -1089,8 +1088,6 @@ export struct SearchPage {
                   .fontColor(this.sort === s.value ? Theme.accent : Theme.textSecondary)
                   .padding({ left: 8, right: 8, top: 6, bottom: 6 })
                   .borderRadius(Radius.capsule)
-                  .border({ width: this.sort === s.value ? 1.2 : 0, color: Theme.haloRing })
-                  .shadow({ radius: this.sort === s.value ? 10 : 0, color: Theme.haloGlow, offsetX: 0, offsetY: 0 })
                   .backgroundColor(this.sort === s.value ? this.fieldScrim() : Color.Transparent)
                   .scale({ x: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE, y: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE })
                   .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
@@ -1111,6 +1108,7 @@ export struct SearchPage {
             .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
             .backgroundColor(this.headerScrim())
             .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
+            .flexShrink(0)
           }
         }
         .padding({ left: gridMargin(), right: gridMargin(), bottom: 10 })

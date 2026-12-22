@@ -2,6 +2,19 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第四十二轮）— 官方材质收口 + 排行光标拖拽跟手 + 手绘清理
+
+- **手绘清理清单**（「彻底舍弃手绘」落地）：
+  1. 删除 `Theme.haloRing/haloGlow` 两个手写 hex 色板（`#4D007DFF` 等）——搜索框焦点环改为纯官方语义资源实现：`Theme.accent` 描边 1.5vp + `Theme.accent` 0 偏移辉光，整层 `.opacity(focus ? 0.3 : 0)` 220ms 收放（颜色全部来自 `$r` 语义 accent，无常量色值）；
+  2. 删除分类/排序选中胶囊的 border+shadow 手绘光环（6 行）——选中态回归官方 accent 胶囊 + `textContrary` 文字（参考图二官方样式：选中页签无额外辉光）；
+  3. 排行小光球删除 `haloRing` 底 + `haloGlow` 辉光 shadow——改为官方 `Theme.accent` 低透明度光标垫（opacity 0.18 / 脉冲 0.32）+ `cardBorder` 发丝，即「克制官方高光」；
+  4. 第 41 轮已移除的壳层手绘羽化渐变未回退；无新增渐变/遮罩/贴图。
+- **排行光标拖拽跟手**（`RankingPage.ets`）：光球置顶层（Stack 末子节点）+ `hitTestBehavior(Block)` 承接横向 `PanGesture(distance 3)`——拖拽中 `ballX = startX + offsetX` 直接赋值跟手并 clamp 到已测胶囊区间（min/max center）；松手 `0.06s` 速度预测 + 最近胶囊吸附，`SEGMENT_SWITCH_MS(200ms)` `animateTo` 过渡（可覆盖追帧），命中胶囊走既有 `selectMode`（R-18 门控时光球回弹当前选中）；`syncBallFor` 改为 `animateTo` 驱动（移除 `.animation` 属性，避免拖拽期橡皮滞后）；点击与拖拽由 3vp 阈值区分互不干扰；光球仅覆盖选中胶囊，其余胶囊点击不受影响。新增「刷新触发」脉冲：点刷新时光球透明度 0.18→0.32→0.18（120ms+180ms delay，纯 opacity 无贴图）。
+- **色块统一**（两侧/顶底）：搜索分类板与排序板补 `.flexShrink(0)` 修复窄宽度下右侧选项被挤压裁切；三板块（搜索框/分类组/排序组）与排行玻璃顶栏、双轨 Dock 的材质档位（`dockBlurStyle/dockBlurScale`）、兜底 scrim（`dockScrimFor/dockSurfaceFor` 内外两档）与发丝描边（`Theme.cardBorder`）已同源映射，无断层。
+- **官方 API/降级核对**：`HitTestMode` 仅 `{Default, Block, Transparent, None}`（`enums.d.ts:3349` 实查，无 `Self`，首次编译报错后改 `Block`）；无官方「分段指示器跟随/拖拽」组件（HdsTabs 悬浮栏仅整条 tab bar、且 LMR-AL00 缺 pattern 资源）→ 光标垫为官方 token（accent/cardBorder/官方 PanGesture/animateTo）最小组合，属声明式降级而非手绘硬顶；`Area.position` 沿用。
+- **真机自测（LMR-AL00，15:31–15:33，前台为本应用）**：①排行光标拖拽：从日排行光标横拖至月排行位置松手 → 光标跟手、吸附月排行并完成选中切换（`r52_drag_chips.png`）；②连点 5 次交替（新人/原创/日/新人/月）全部受理、终态正确（`r52_taps_chips.png`）；③搜索框聚焦：官方 accent 焦点环+辉光呈现（`r52_focus_crop.png`），点「取消」回收无残留（`r52_blur_crop.png`），画师选中胶囊为纯官方 accent；④点「刷新」光球脉冲后页面存活（布局 dump 正常）。竖屏 Dock 快拖吸附第 40 轮已过未改动；横竖屏互切 3 次仍无 hdc 旋转指令，待人工。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r52.log`，中间 `HitTestMode.Self` 不存在已改 `Block`）；最终签名 HAP 16,917,136 B / sha256 `33230c2fcfa022865fb7629c7417032ca4c3ea691ff5939980d6e799be87e97a`，旧包 `…-20261222-1530-r41.hap`（git 导出防覆盖），Downloads 已刷新，已装真机。
+
 ## 2026-12-22（第四十一轮）— 搜索/排行独立胶囊板块 + 小光球跟随层
 
 - **搜索页顶栏拆分**（`SearchPage.ets`）：拆除整块大底壳层（原 `backgroundBlurStyle + headerScrim + 10vp 羽化 linearGradient` 一并移除，「放弃手绘渐变/大光圈遮罩」），改为三个独立玻璃板块：①搜索框本体 = `fieldScrim + borderRadius(capsule) + cardBorder 发丝 + backgroundBlurStyle(dockBlurStyle 档位)`；②分类组（作品/画师/小说）独立板 `Row`：4vp 内衬 + 胶囊圆角 + 发丝描边 + `headerScrim()`（dockScrimFor 同源）+ 官方 blur 档位 + 620ms 材质缓动；③排序组（热门/最新/最早）独立板同款，与分类组同行 `Blank()` 分隔、`bottom: 10` 与「展开」保持清晰间距；标题行不再带任何底板。板块底色继续走 `DockBlur` 共享档位 + 低频光感映射（深浅色同源无断层）。
