@@ -133,6 +133,8 @@ struct Index {
   private pendingRoute: Route | undefined = undefined;
   private fallbackTimer: number = -1;
   private heroActiveTimer: number = -1;
+  /** hero 退场动画结束前延迟收尾 routes/visibleTick，避免退场帧触发主列表重建。 */
+  private popFinalizeTimer: number = -1;
 
   async aboutToAppear(): Promise<void> {
     try {
@@ -539,6 +541,8 @@ struct Index {
   }
 
   private open(route: Route): void {
+    // 上一次 hero 退场收尾尚未执行完就再次打开：先同步收尾，避免定时器误删新入栈路由。
+    this.flushPendingPop();
     const top = this.routes.length > 0 ? this.routes[this.routes.length - 1] : undefined;
     if (top !== undefined && routeIdentity(top) === routeIdentity(route)) {
       return;
@@ -572,6 +576,28 @@ struct Index {
 
   private onRoutePopped(): void {
     if (this.routes.length === 0) {
+      this.endNavLock();
+      return;
+    }
+    const popped = this.routes[this.routes.length - 1];
+    if (this.isHeroNav(popped)) {
+      // hero 退场由 geometryTransition/fallback 单独完成，镜像与 visibleTick 延后到退场结束再更新，
+      // 防止退场帧里 activeTick 变化触发推荐/我的页整项重绘。
+      if (this.popFinalizeTimer >= 0) {
+        return;
+      }
+      this.popFinalizeTimer = setTimeout(() => {
+        this.popFinalizeTimer = -1;
+        this.finalizeRoutePop();
+      }, Motion.HERO_EXIT_MS + 20);
+      this.endNavLock();
+      return;
+    }
+    this.finalizeRoutePop();
+  }
+
+  private finalizeRoutePop(): void {
+    if (this.routes.length === 0) {
       return;
     }
     this.routes = this.routes.slice(0, this.routes.length - 1);
@@ -581,7 +607,18 @@ struct Index {
     this.endNavLock();
   }
 
+  private flushPendingPop(): void {
+    if (this.popFinalizeTimer >= 0) {
+      clearTimeout(this.popFinalizeTimer);
+      this.popFinalizeTimer = -1;
+      this.finalizeRoutePop();
+    }
+  }
+
   private popRoute(): boolean {
+    if (this.popFinalizeTimer >= 0 || this.fallbackTimer >= 0) {
+      return true;
+    }
     if (this.routes.length === 0) {
       return false;
     }
@@ -590,9 +627,7 @@ struct Index {
       this.fallbackPop();
       return true;
     }
-    if (this.isHeroNav(top)) {
-      this.flashHeroActive(Motion.HERO_EXIT_MS + 30);
-    }
+    // 退场不再全局触发 heroActive：避免所有卡片在退场帧同步重绘。
     this.beginNavLock();
     if (this.navStack.size() > 0) {
       this.navStack.pop();
@@ -624,11 +659,13 @@ struct Index {
     return HeroAnchor.coverAlive(route.heroId);
   }
 
-  /** 锚点不可用时的原地淡出/微缩放退场，动画结束再真正 pop，禁止空坐标飞出。 */
+  /** 锚点不可用时的原地淡出/微缩放退场：先断开 geometryTransition 绑定再动画，避免两套退场叠加。 */
   private fallbackPop(): void {
     if (this.fallbackTimer >= 0) {
       return;
     }
+    // 空串 id 会清除 geometryTransition 绑定（SDK d.ts 明确语义），本次不再走共享元素飞出。
+    AppStorage.setOrCreate('heroFallback', 1);
     AppStorage.setOrCreate('heroExitDim', 0);
     this.fallbackTimer = setTimeout(() => {
       this.fallbackTimer = -1;
@@ -639,6 +676,10 @@ struct Index {
       }
       AppStorage.setOrCreate('heroExitDim', 1);
       AppStorage.setOrCreate('heroActive', 0);
+      // 等节点真正移除后再恢复绑定，确保退场全程无 geometryTransition。
+      setTimeout(() => {
+        AppStorage.setOrCreate('heroFallback', 0);
+      }, 80);
     }, Motion.FALLBACK_OUT_MS + 10);
   }
 
@@ -768,6 +809,9 @@ struct Index {
         return true;
       }
       const backRoute = this.routeOf(param);
+      if (this.fallbackTimer >= 0 || this.popFinalizeTimer >= 0) {
+        return true;
+      }
       if (this.isHeroNav(backRoute) && !this.heroAnchorUsable(backRoute)) {
         this.fallbackPop();
         return true;
@@ -786,7 +830,7 @@ struct Index {
         return true;
       }
       if (this.isHeroNav(backRoute)) {
-        // 原生 pop 本身启用几何退场，不再全局触发 heroActive（避免所有卡片同步重绘造成返回顿挫）。
+        // 锚点可用：交原生 pop 单次几何退场；不让 pageTransition 再叠加一套动画。
         this.beginNavLock();
       }
       return false;

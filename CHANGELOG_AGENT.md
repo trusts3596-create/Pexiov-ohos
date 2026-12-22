@@ -2,6 +2,13 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第二十一轮）— 作品详情返回退场单路径收口
+
+- **卡点定位**：① `fallbackPop` 只改 `heroExitDim` 淡出，但源卡片/目标封面的 `geometryTransition` 绑定仍在 → 淡出与共享元素两套退场叠加；② `onRoutePopped` 在 pop 回调帧同步改 `@State routes`/`visibleTick` → `activeTick` 变化驱动推荐/我的页整项重绘落在退场帧；③ `popRoute` 退场仍触发 `flashHeroActive` → 所有卡片退场帧同步重绘；④ `NavDestination.systemTransition(NONE)` 与页面无 `pageTransition`，原生转场未双触发，异常来自①②③叠加。
+- **最小修复**：`Index.fallbackPop` 先置 `AppStorage('heroFallback')=1`（IllustCard/DetailPage/ViewerPage 的 `geometryTransition` 改绑 `heroFallback > 0 ? '' : geoId()`，SDK 明确空串清绑定），pop 后 80ms 恢复；`IllustCard/DetailPage/ViewerPage` 入场锚点失效时同样走 `heroFallback` 原地淡入+微缩放；hero 路由 `onRoutePopped` 延迟 `HERO_EXIT_MS + 20ms` 再更新 `routes/visibleTick`（`open()` 前强制 `flushPendingPop()`），退场帧不再重绘主列表；`popRoute` 移除退场 `flashHeroActive`；`popRoute`/`onBackPressed` 增加 `fallbackTimer/popFinalizeTimer` 重复返回吞并，保证单次 pop 只执行一套退场。详情历史写入维持退场后 `HERO_EXIT_MS + 260ms` 单次合并。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r31.log`）；新签名 HAP 16,742,361 B / sha256 `6bbcaec5bbff16d1a9d54c198439c7c81e236a47e76f408405fabd4ae0530b48`，已安装真机 LMR-AL00 并启动成功。
+- 真机实测（13:15–13:17，`artifacts/screenshots/round31_*`）：① 首屏卡片→详情→返回推荐正常；② 推荐滑动后卡片→详情→返回推荐正常；③ 卡片→详情→看图（1/1，下载本页/分享）→下滑回详情→返回推荐正常。无崩溃/无白屏；动画连贯性为主观项，功能路径与状态均恢复正确。
+
 ## 2026-12-22（第二十轮）— 详情白底图顶层描边 / 原生光感悬浮 Dock / 返回顺畅度
 
 - **详情页白底图圆角与边界（锁定 `DetailPage.ets` 实际组件 + `IllustCard` 共用）**：根因是容器 `.border` 画在子节点之下，被 100% 满铺的 `Image` 盖住导致边界不可见。改为在圆角 Stack 内追加顶层描边覆盖层 `Column().width/height('100%').borderRadius(Radius.medium).border(mediaBorderWidth, mediaBorder).hitTestBehavior(None)`（详情主图与列表/相关推荐卡片同样），`Theme.mediaBorder` 浅色加强为 `#33000000` 1vp、暗色透明；主图外层 `borderRadius + clip(true) + geometryTransition(follow:true)` 同层，圆角不被未裁切外层破坏；相关推荐卡片（纯文字卡片）补同档圆角 + 描边。

@@ -24,6 +24,7 @@ export struct ViewerPage {
   onBack: () => void = () => {
   };
   @StorageProp('heroExitDim') @Watch('onHeroExit') heroExitDim: number = 1;
+  @StorageProp('heroFallback') heroFallback: number = 0;
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @State index: number = 0;
   @State pixel: image.PixelMap | undefined = undefined;
@@ -48,6 +49,7 @@ export struct ViewerPage {
   aboutToAppear(): void {
     this.disposed = false;
     if (this.heroId.length > 0 && !HeroAnchor.coverAlive(this.heroId)) {
+      AppStorage.setOrCreate('heroFallback', 1);
       this.heroDim = 0;
       this.heroScale = 0.92;
     }
@@ -333,7 +335,7 @@ export struct ViewerPage {
             .objectFit(ImageFit.Contain)
             .borderRadius(Radius.medium)
             .clip(true)
-            .geometryTransition(this.geoId(), { follow: true })
+            .geometryTransition(this.heroFallback > 0 ? '' : this.geoId(), { follow: true })
             .opacity(this.heroDim * this.imgAlpha)
             .scale({ x: this.zoom * this.heroScale, y: this.zoom * this.heroScale })
             .onAppear(() => {
@@ -342,6 +344,11 @@ export struct ViewerPage {
                   this.heroDim = 1;
                   this.heroScale = 1;
                 });
+                setTimeout(() => {
+                  if (this.heroDim >= 0.999) {
+                    AppStorage.setOrCreate('heroFallback', 0);
+                  }
+                }, Motion.FALLBACK_IN_MS + 20);
               }
             })
             .gesture(

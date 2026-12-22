@@ -8,6 +8,7 @@
 - 第十八轮（2026-12-22 12:58）：浅色收口——`Theme.mediaBorder/mediaBorderWidth`（浅 1vp `#24000000`、暗透明）补 `IllustCard` 封面与详情主图圆角容器；`Theme.dockScrim` 浅色 `#E6E4E7EC`(90%)、`Theme.dockBorder/dockBorderWidth`（浅 1vp `#40000000`、暗 0.5vp `#40FFFFFF`），光感浅色档位同步 `E4E7EC`，暗色与防透字/滑块/侧栏不变；相关推荐（纯文字卡片无缩略图）补描边、详情首屏列 `top: 8`；Clean 0/0，HAP 16,725,885 B / `5a795fb7…`（旧包归档 `…-20261222-1238.hap`）。已编译 + 代码级核对；真机浅/暗色复测待补（12:57 QQ 前台触屏未抢占）。
 - 第十九轮（2026-12-22 13:05）：Bug1 设置点击——`Index` 用 `navBusy` 导航锁（`onShown/onHidden/onPop` 复位 + 450ms 兜底 + `pendingRoute` 排队不丢点击）+ `getAllPathName()` 真实栈顶同名去重 + push 异常回滚，`ProfilePage.entryRow` 整行 `hitTestBehavior(Block)`；Bug2 卡片闪重载——`IllustCard` 封面 `ImageLoader.peek` 同步命中+`coverToken`+挂载 pin/卸载 unpin，缓存键固定 coverUrl/thumbUrl，详情 `historyPending` 单次合并延后 `HERO_EXIT_MS+40` 写入。Clean 0/0，HAP 16,729,355 B / `d81714c0…`（旧包 `…-20261222-1256.hap`）；真机回归待补。
 - 第二十轮（2026-12-22 13:10）：详情主图/卡片白底圆角——顶层描边覆盖层（容器 border 被满铺 Image 盖住的根因修复），`mediaBorder` 浅 `#33000000` 1vp，相关推荐卡片同步；返回顿挫——设置恢复原生 DEFAULT 转场、标题栏返回不再全局 `flashHeroActive`、历史写入延后至 `HERO_EXIT_MS+260`；Dock 原生光感材质——`COMPONENT_THICK` + 低透明中性 scrim + 高光/描边层 + 漫反射阴影 + 淡蓝胶囊滑块 + `Theme.accent` 选中层级，装饰层全部 `hitTestBehavior(None)`。Clean 0/0，HAP 16,739,148 B / `50f54c87…`（旧包 `…-20261222-1310.hap`）；真机视觉/回归待补。
+- 第二十一轮（2026-12-22 13:17）：详情返回退场单路径——`heroFallback` 清空 `geometryTransition` 绑定（fallback 淡出不再与共享元素叠加），hero pop 镜像/visibleTick 延后 `HERO_EXIT_MS+20`，移除退场 `flashHeroActive`，重复返回吞并；Clean 0/0，HAP 16,742,361 B / `6bbcaec5…` 已装真机并完成首屏/划走后/看图后三组返回实测（均正常回推荐）。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 

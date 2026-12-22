@@ -24,6 +24,7 @@ export struct DetailPage {
   @StorageProp('windowWidthVp') windowWidthVp: number = 0;
   @StorageProp('windowHeightVp') windowHeightVp: number = 800;
   @StorageProp('heroExitDim') @Watch('onHeroExitDim') heroExitDim: number = 1;
+  @StorageProp('heroFallback') heroFallback: number = 0;
   seed: Illust = emptyIllust();
   heroId: string = '';
   onOpen: (route: Route) => void = () => {
@@ -89,6 +90,8 @@ export struct DetailPage {
       const anchored = HeroAnchor.sourceUsable(this.heroId);
       HeroAnchor.enterCover(this.geoId());
       if (!anchored) {
+        // 源锚点不可用：断开共享元素绑定，仅原地淡入+微缩放。
+        AppStorage.setOrCreate('heroFallback', 1);
         this.heroDim = 0;
         this.heroScale = 0.92;
       }
@@ -666,7 +669,7 @@ export struct DetailPage {
           .height(this.coverHeight() > 0 ? this.coverHeight() : 260)
           .borderRadius(Radius.medium)
           .clip(true)
-          .geometryTransition(this.geoId(), { follow: true })
+          .geometryTransition(this.heroFallback > 0 ? '' : this.geoId(), { follow: true })
           .opacity(this.heroDim)
           .scale({ x: this.heroScale, y: this.heroScale })
           .onAppear(() => {
@@ -675,6 +678,12 @@ export struct DetailPage {
                 this.heroDim = 1;
                 this.heroScale = 1;
               });
+              // 入场降级动画结束后恢复几何绑定，供后续正常返回使用。
+              setTimeout(() => {
+                if (this.heroDim >= 0.999) {
+                  AppStorage.setOrCreate('heroFallback', 0);
+                }
+              }, Motion.FALLBACK_IN_MS + 20);
             }
           })
 
