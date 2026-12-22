@@ -2,6 +2,15 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第三十五轮）— 分段器/子选项切换统一短程动画与防卡死
+
+- **共享动画配置**（新增 `common/SegmentMotion.ets`）：`SEGMENT_SWITCH_MS = 200`、`SEGMENT_SWITCH_CURVE = Curve.EaseOut`、`SEGMENT_SCALE_IDLE = 0.97`，`segmentAnimate(ctx, action)` 可覆盖执行（新切换覆盖旧 animateTo，异常直接落状态不锁死）。
+- **排行分段器**（`RankingPage.ets`）：日/周/月/新人/原创等 11 枚胶囊加 `scale(1↔0.97)` + `.animation(200ms, EaseOut)`，选中态 `backgroundColor/fontColor` 平滑过渡；`selectMode` 同项连击直接忽略；新增 `loadToken` 请求令牌 + `modeAt/pageAt` 快照 + try/catch/finally，旧响应不覆盖新分段、仅当前令牌清 `loading`；`reset` 不再先清空 `items`，旧列表节点保留至新数据到达（错误时清空），禁止切换时销毁重建整页列表。
+- **搜索页**（`SearchPage.ets`）：作品/画师/小说与热门/最新/最早胶囊加同一 200ms 动画与刻度；排序选中态改为 `Theme.accent` + `Theme.glass` 胶囊底平滑过渡；`doSearch(reset)` 不再预先清空 `items/users/novels`、到达后整体替换（失败/异常清空当前模式），`resultsArea` 仅在当前模式无结果时显示加载/错误占位，已有列表在切换排序/重搜时保持挂载；沿用 `searchToken` 并发保护与 `loadTags` 8s 超时解锁。
+- **设置 Dock 模糊度胶囊**（`SettingsPage.ets`）：三档芯片同款 200ms 动画；`setDockBlurMode` try/catch 包裹 Prefs 写入，异常不阻断状态切换。
+- 回归守卫：Dock/侧栏/顶栏/双轨开关、「我的」页契约（`showMineFavorites`、星标/设置单点、routes 镜像校准）、滚动收纳 Dock、详情/看图无 `geometryTransition` 均未改动。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r45.log`）；新签名 HAP 尺寸/哈希见下条命令输出，旧包归档 `…-20261222-1505.hap`；**未安装真机**（14:37 检测到 QQ 聊天前台，用户在用，按共享设备红线停止自动化），排行/搜索连点与旋转自检待设备空闲补测。
+
 ## 2026-12-22（第三十四轮）— 修复「我的」入口偶发吞点击（routes 镜像残留）
 
 - **根因**：`Index.open()` 首先用 `this.routes` 镜像判断栈顶同名去重，而该镜像依赖 `pushPathByName` 的 onPop 回调；真机上通过系统返回/标题栏返回后 onPop 回调可能滞后或未触发，镜像残留 `favorites`/`settings`。之后单次点击「星标」或「设置」命中镜像去重被直接 `return`，表现即首次点击无反应（第 32 轮日志复现：InputKeyFlow `CLK RACC Row` 已接受但页面未入栈）。

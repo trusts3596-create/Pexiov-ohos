@@ -10,6 +10,7 @@ import { GRID_MAX_WIDTH, GlassBackground, GlassHeader, gridMargin, IllustGrid, S
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { Icon, ICON_REFRESH } from '../components/Icon';
+import { SEGMENT_SCALE_IDLE, SEGMENT_SWITCH_CURVE, SEGMENT_SWITCH_MS } from '../common/SegmentMotion';
 
 interface RankingChip {
   value: string;
@@ -46,6 +47,7 @@ export struct RankingPage {
   @State loggedIn: boolean = false;
   @State r18Allowed: boolean = false;
   @State headerH: number = 44;
+  private loadToken: number = 0;
 
   /** 断点切换后重置顶栏实测高度，等待新宽度下 GlassHeader 重新测量，清除横屏残留留白。 */
   onWindowWidthChanged(): void {
@@ -70,6 +72,8 @@ export struct RankingPage {
               .padding({ left: 10, right: 10, top: 4, bottom: 4 })
               .borderRadius(Radius.capsule)
               .border({ width: 1, color: Theme.glassBorder })
+              .scale({ x: this.mode === chip.value ? 1 : SEGMENT_SCALE_IDLE, y: this.mode === chip.value ? 1 : SEGMENT_SCALE_IDLE })
+              .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
               .onClick(() => {
                 this.selectMode(chip.value, chip.r18);
               })
@@ -111,16 +115,27 @@ export struct RankingPage {
 
   async load(reset: boolean): Promise<void> {
     this.syncFlags();
+    const token = ++this.loadToken;
+    const modeAt = this.mode;
+    const pageAt = reset ? 1 : this.page;
     this.loading = true;
     this.error = '';
     if (reset) {
       this.page = 1;
-      this.items = [];
     }
     try {
-      const list = await PixivService.ranking(this.mode, this.page, '');
+      const list = await PixivService.ranking(modeAt, pageAt, '');
+      if (token !== this.loadToken) {
+        return;
+      }
       if (list.length === 0 && PixivService.lastError.length > 0) {
         this.error = PixivService.lastError;
+        if (reset) {
+          this.items = [];
+        }
+      } else if (reset) {
+        // 切换分段时保留旧列表节点直到新数据到达，避免整页列表销毁重建。
+        this.items = list;
       } else {
         const known = new Set<number>(this.items.map((i: Illust) => i.id));
         const merged: Illust[] = this.items.slice();
@@ -132,12 +147,24 @@ export struct RankingPage {
         });
         this.items = merged;
       }
+    } catch (e) {
+      if (token === this.loadToken) {
+        this.error = '排行加载失败，请重试';
+        if (reset) {
+          this.items = [];
+        }
+      }
     } finally {
-      this.loading = false;
+      if (token === this.loadToken) {
+        this.loading = false;
+      }
     }
   }
 
   private selectMode(value: string, r18: boolean): void {
+    if (value === this.mode) {
+      return;
+    }
     this.syncFlags();
     if (r18 && (!this.loggedIn || !this.r18Allowed)) {
       this.error = '成人排行需要登录并在「设置 → 内容过滤」中手动开启 R-18 显示';

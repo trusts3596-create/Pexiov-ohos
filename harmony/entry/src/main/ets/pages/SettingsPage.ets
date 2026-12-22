@@ -10,6 +10,7 @@ import { HiddenMediaStore } from 'hidden_media';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 import { Prefs } from '../common/Prefs';
 import { DOCK_BLUR_OPTIONS, DockBlurOption, normalizeDockBlurMode } from '../common/DockBlur';
+import { SEGMENT_SCALE_IDLE, SEGMENT_SWITCH_CURVE, SEGMENT_SWITCH_MS } from '../common/SegmentMotion';
 
 const VERSION_TAPS_TO_UNLOCK: number = 7;
 
@@ -212,7 +213,10 @@ export struct SettingsPage {
       return;
     }
     AppStorage.setOrCreate('dockBlurMode', normalized);
-    await Prefs.putString('dock_blur_mode', normalized);
+    try {
+      await Prefs.putString('dock_blur_mode', normalized);
+    } catch (e) {
+    }
     safeToast(this.getUIContext(), 'Dock 模糊度：' + (normalized === 'off' ? '关闭' : (normalized === 'frosted' ? '磨砂' : '均衡')));
   }
 
@@ -385,6 +389,8 @@ export struct SettingsPage {
                   .backgroundColor(this.dockBlurMode === opt.value ? Theme.accent : Theme.glass)
                   .padding({ left: 10, right: 10, top: 5, bottom: 5 })
                   .borderRadius(Radius.capsule)
+                  .scale({ x: this.dockBlurMode === opt.value ? 1 : SEGMENT_SCALE_IDLE, y: this.dockBlurMode === opt.value ? 1 : SEGMENT_SCALE_IDLE })
+                  .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
                   .onClick(() => {
                     this.setDockBlurMode(opt.value);
                   })

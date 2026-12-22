@@ -5,6 +5,7 @@ import { Illust, Novel, PixivUser } from '../common/Types';
 import { Route } from '../common/Router';
 import { heroIdFor } from '../common/Hero';
 import { NavManager } from '../common/NavManager';
+import { SEGMENT_SCALE_IDLE, SEGMENT_SWITCH_CURVE, SEGMENT_SWITCH_MS } from '../common/SegmentMotion';
 import { PixivService } from '../services/PixivService';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
 import { core } from '../common/Bridge';
@@ -549,9 +550,6 @@ export struct SearchPage {
       this.page = 1;
       this.nextUrl = '';
       this.endReached = false;
-      this.items = [];
-      this.novels = [];
-      this.users = [];
       this.error = '';
       this.searched = true;
       await AppState.get().addSearchHistory(this.query.trim());
@@ -573,6 +571,15 @@ export struct SearchPage {
         }
         if (result.error.length > 0 && result.items.length === 0) {
           this.error = result.error;
+          if (reset) {
+            this.items = [];
+          }
+        } else if (reset) {
+          // 仅更新数据，不让整页列表在切换排序/重搜时销毁。
+          this.items = result.items;
+          this.page = result.nextPage;
+          this.nextUrl = result.nextUrl;
+          this.endReached = result.endReached;
         } else {
           const known = new Set<number>(this.items.map((i: Illust) => i.id));
           const merged: Illust[] = this.items.slice();
@@ -609,6 +616,13 @@ export struct SearchPage {
     } catch (e) {
       if (token === this.searchToken) {
         this.error = '搜索失败，请检查网络后重试';
+        if (modeAt === 'works') {
+          this.items = [];
+        } else if (modeAt === 'users') {
+          this.users = [];
+        } else {
+          this.novels = [];
+        }
       }
     } finally {
       if (token === this.searchToken) {
@@ -806,11 +820,21 @@ export struct SearchPage {
       .animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
+  private hasVisibleResults(): boolean {
+    if (this.mode === 'works') {
+      return this.items.length > 0;
+    }
+    if (this.mode === 'users') {
+      return this.users.length > 0;
+    }
+    return this.novels.length > 0;
+  }
+
   @Builder
   resultsArea() {
-    if (this.loading) {
+    if (this.loading && !this.hasVisibleResults()) {
       StatusHint({ text: '正在搜索…', loading: true })
-    } else if (this.error.length > 0) {
+    } else if (this.error.length > 0 && !this.hasVisibleResults()) {
       StatusHint({
         text: this.error,
         loading: false,
@@ -985,6 +1009,8 @@ export struct SearchPage {
               .backgroundColor(this.mode === m ? Theme.accent : Theme.bgCard)
               .padding({ left: 12, right: 12, top: 6, bottom: 6 })
               .borderRadius(Radius.capsule)
+              .scale({ x: this.mode === m ? 1 : SEGMENT_SCALE_IDLE, y: this.mode === m ? 1 : SEGMENT_SCALE_IDLE })
+              .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
               .onClick(() => {
                 this.selectMode(m);
               })
@@ -995,8 +1021,13 @@ export struct SearchPage {
             ForEach(SORTS, (s: SortChip) => {
               Text(s.label)
                 .fontSize(12)
+                .fontWeight(this.sort === s.value ? FontWeight.Medium : FontWeight.Regular)
                 .fontColor(this.sort === s.value ? Theme.accent : Theme.textSecondary)
                 .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+                .borderRadius(Radius.capsule)
+                .backgroundColor(this.sort === s.value ? Theme.glass : Color.Transparent)
+                .scale({ x: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE, y: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE })
+                .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
                 .onClick(() => {
                   if (this.sort === s.value) {
                     return;
