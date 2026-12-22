@@ -78,6 +78,7 @@ export struct DetailPage {
   }
 
   aboutToAppear(): void {
+    this.disposed = false;
     this.illust = this.seed;
     this.initCoverRatio(this.seed);
     this.favorite = AppState.get().isFavorite(this.seed.id);

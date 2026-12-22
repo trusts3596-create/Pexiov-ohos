@@ -46,6 +46,7 @@ export struct ViewerPage {
   private disposed: boolean = false;
 
   aboutToAppear(): void {
+    this.disposed = false;
     if (this.heroId.length > 0 && !HeroAnchor.coverAlive(this.heroId)) {
       this.heroDim = 0;
       this.heroScale = 0.92;

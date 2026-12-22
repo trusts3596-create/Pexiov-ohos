@@ -97,3 +97,9 @@
 3. 下拉刷新（ArkUI `Refresh`）、图片/视频 Picker、剪贴板、通知、后台下载、触觉反馈、图片磁盘缓存、页间转场动画——可用未接入，列为后续迭代。
 4. 真机验证：全部结论来自 Pura 90 模拟器（HarmonyOS 6.1.1）；未在真机验证。
 5. 测试性质区分：**已实现** = 代码已接入；**已编译** = `hvigorw assembleHap` 通过；**模拟器验证通过** = 见 `docs/radius-and-window-fix.md` / `docs/search-page-optimization.md` / `docs/navigation-and-search-rework.md` 的截图与记录；**真机验证通过** = 无。
+
+## 8. 2026-12-22 光感能力补充
+
+- 环境光传感器：本机 API 26 `@ohos.sensor.d.ts:317` `sensor.on(SensorId.AMBIENT_LIGHT, callback, options)`（API 9，无 `@permission` 标注）、`:1205` `sensor.off`、`:4826/:4833` `LightResponse.intensity`。已接入 `common/AmbientLight.ets`，订阅失败/无传感器 catch 降级 NORMAL，设置页可关闭并持久化；状态：**已编译，真机待补**。
+- 系统材质等级/环境光材质档位：本地 SDK `ets/api`、`ets/component` 未检索到 `materialLevel/material_level/blurLevel/blur_level/environmentLight/ambientLight` 公开符号；未硬写私有接口。Dock 继续使用公开 `COMPONENT_ULTRA_THICK` + 独立 `backdropBlur`，仅按环境光调整 scrim 透明度。
+- 真机说明：本轮检查时手机前台为 DeepSeek（用户在用），未抢占前台、未安装新包、无真机截图/hilog；`docs/round-readout.md` 已记录逐项待补。

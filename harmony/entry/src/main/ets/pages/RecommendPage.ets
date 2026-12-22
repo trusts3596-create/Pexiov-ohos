@@ -28,10 +28,7 @@ export struct RecommendPage {
   private loadedOnce: boolean = false;
 
   aboutToAppear(): void {
-    this.loggedIn = AuthService.loggedIn;
-    if (this.loggedIn) {
-      this.reload();
-    }
+    this.refreshIfNeeded();
   }
 
   /** Fired by the shell when this tab becomes visible again (kept mounted across routes/tabs). */
@@ -45,7 +42,7 @@ export struct RecommendPage {
   refreshIfNeeded(): void {
     const nowLogged = AuthService.loggedIn;
     this.loggedIn = nowLogged;
-    if (nowLogged && !this.loadedOnce) {
+    if (nowLogged && !this.loadedOnce && !this.loading) {
       this.reload();
     }
   }

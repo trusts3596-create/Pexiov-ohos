@@ -12,7 +12,8 @@
   - `interface LightResponse extends Response { intensity: number; colorTemperature?; infraredLuminance? }`（:4826-4849），`intensity` 单位 lux。
   - `interface Options { interval: number }` 单位 ns，默认 200,000,000 ns（:4161-4171）。
   - 错误码：401（参数错误）、14500101（传感器服务异常）→ 运行时 try-catch 静默降级。
-- 实现落点：`harmony/entry/src/main/ets/common/AmbientLight.ets`（1s 上报 + 500ms 节流，lux 三档发布 `AppStorage('ambientLevel')`）；`Index.aboutToAppear` 启动 / `aboutToDisappear` 停止；`AppStorage('ambientDock')===0` 代码级总开关。
+- 实现落点：`harmony/entry/src/main/ets/common/AmbientLight.ets`（1s 上报 + 500ms 节流，lux 三档发布 `AppStorage('ambientLevel')`）；`Index.aboutToAppear` 启动 / `aboutToDisappear` 停止；`SettingsPage` 提供「Dock 光感材质」开关，持久化到 `Prefs('ambient_dock')`，`Index.onAmbientDock()` 运行时启停订阅，关闭即恢复固定 `Theme.dockScrim`。
+- 状态：**已编译**（API 26 d.ts 符号存在、try-catch 降级）；真机光感回调、传感器缺失分支与视觉对比待补。
 - 待真机验证：LMR-AL00 光感上报实际区间、档位阈值手感（150/6000 lux 为常用经验值，可真机回调后调整）。
 
 ## 2. 系统亮度读取（未接入，不硬写）
@@ -28,4 +29,4 @@
 
 ## 4. 结论
 
-B5 的合规实现路径 = `sensor.on(AMBIENT_LIGHT)` lux 三档 → dockScrim 透明度插值；NORMAL 档与旧 `Theme.dockScrim` 逐字节一致（未订阅传感器即旧行为，满足「旧实现保留开关」红线）。无光感设备/订阅失败自动降级。
+B5 的合规实现路径 = `sensor.on(AMBIENT_LIGHT)` lux 三档 → dockScrim 透明度插值；NORMAL 档与旧 `Theme.dockScrim` 逐字节一致，设置页开关关闭后固定走旧值。无光感设备/订阅失败自动降级。当前结论为「已编译」，真机对比通过前不删除旧固定路径。
