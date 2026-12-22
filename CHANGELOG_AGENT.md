@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第三十六轮）— 「我的」页浏览历史收口为单行入口 + 独立历史页
+
+- **入口收敛与排序**（`ProfilePage.ets`）：删除下方平铺的浏览历史长列表与行内「清空」；`ProfileEntry` 复用 `badge` 机制，新增「浏览历史」入口排在「设置」下方（顺序：条件显示的星标 → 下载队列 → 设置 → 浏览历史 → 条件隐藏媒体），副标题「最近浏览的作品，点击查看详情」，角标显示 `AppState.history.length`（>0），整行 `hitTestBehavior(Block)` + `onClick` 单次直达。
+- **独立历史页**（新增 `pages/HistoryPage.ets` + `ROUTE_HISTORY='history'`）：复用 `AppState.history` 数据源；标题栏「浏览历史」+ 内容 `浏览历史（共 N 条）`、清空（确认弹窗 `clearHistory`，移入本页）、ListItemGroup 列表行单次点击直达作品详情；底部避让 `max(bottomIndicatorHeight,16)+16`；`Index.titleFor`/`routeView` 注册路由；`routes` 镜像校准（第 34 轮）保证系统/标题栏返回后再次单点不被误拦。
+- **防劣化契约**：`showMineFavorites` 仍只控制星标入口显隐；星标/设置/历史三入口均为整行单点直达、无二次确认/预热；未改 `NavPathStack` 退场动画（`systemTransition(DEFAULT)`）、双轨 Dock 互斥、`COLOR_MODE_NOT_SET`、列表基准列数/常驻槽位。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r46.log`）；新签名 HAP 16,868,542 B / sha256 `9ee4fbc77abca08019a73148d26121e1651e6b54b734069e7059433d1aae2e69`，旧包归档 `…-20261222-1515.hap`，已装真机。
+- 真机自检：我的页入口顺序为 星标(角标2) → 下载队列 → 设置 → 浏览历史(角标95)，下方不再平铺长列表（`round46_profile.json`）；单次点击「浏览历史」进入独立页（标题/共 95 条/清空/列表），单击首条进入作品详情，返回回到历史页，再返回到我的页；单次点击「星标」进入星标页、单次点击「设置」进入设置页均通过（`round46_*.json`）。横竖屏互切 3 次仍受真机无 hdc 旋转指令限制，需人工复测。
+
 ## 2026-12-22（第三十五轮）— 分段器/子选项切换统一短程动画与防卡死
 
 - **共享动画配置**（新增 `common/SegmentMotion.ets`）：`SEGMENT_SWITCH_MS = 200`、`SEGMENT_SWITCH_CURVE = Curve.EaseOut`、`SEGMENT_SCALE_IDLE = 0.97`，`segmentAnimate(ctx, action)` 可覆盖执行（新切换覆盖旧 animateTo，异常直接落状态不锁死）。

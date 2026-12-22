@@ -1,9 +1,8 @@
 import { AppState } from '../common/AppState';
-import { Illust } from '../common/Types';
-import { Route, ROUTE_DOWNLOADS, ROUTE_FAVORITES, ROUTE_HIDDEN, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
+import { Route, ROUTE_DOWNLOADS, ROUTE_FAVORITES, ROUTE_HIDDEN, ROUTE_HISTORY, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
-import { Icon, ICON_DOWNLOAD, ICON_FAVORITES_FILL, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_SETTINGS } from '../components/Icon';
+import { Icon, ICON_DOWNLOAD, ICON_FAVORITES_FILL, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_REFRESH, ICON_SETTINGS } from '../components/Icon';
 import { Radius } from '../common/Radius';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
@@ -33,7 +32,7 @@ export struct ProfilePage {
   @State userId: number = 0;
   @State premium: boolean = false;
   @State favoriteCount: number = 0;
-  @State history: Illust[] = [];
+  @State historyCount: number = 0;
   @State hiddenUnlocked: boolean = false;
   @State hiddenEnabled: boolean = false;
   @State version: string = '1.6.119';
@@ -55,7 +54,7 @@ export struct ProfilePage {
     this.userId = AuthService.userId;
     this.premium = AuthService.premiumKnown && AuthService.isPremium;
     this.favoriteCount = AppState.get().favorites.length;
-    this.history = AppState.get().history.slice(0, 20);
+    this.historyCount = AppState.get().history.length;
     this.hiddenUnlocked = HiddenMediaStore.get().isUnlocked();
     this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
   }
@@ -74,8 +73,16 @@ export struct ProfilePage {
     }
     const download: ProfileEntry = { icon: ICON_DOWNLOAD, title: '下载队列', subtitle: '批量保存原图、暂停与重试', action: ROUTE_DOWNLOADS, badge: '' };
     const settings: ProfileEntry = { icon: ICON_SETTINGS, title: '设置', subtitle: '内容过滤、外观、下载、AI 翻译', action: ROUTE_SETTINGS, badge: '' };
+    const history: ProfileEntry = {
+      icon: ICON_REFRESH,
+      title: '浏览历史',
+      subtitle: '最近浏览的作品，点击查看详情',
+      action: ROUTE_HISTORY,
+      badge: this.historyCount > 0 ? '' + this.historyCount : '',
+    };
     list.push(download);
     list.push(settings);
+    list.push(history);
     if (this.hiddenUnlocked) {
       const hidden: ProfileEntry = {
         icon: ICON_HIDE,
@@ -90,7 +97,9 @@ export struct ProfilePage {
   }
 
   private openEntry(action: string): void {
-    if (action === ROUTE_FAVORITES) {
+    if (action === ROUTE_HISTORY) {
+      this.onOpen(new Route(ROUTE_HISTORY));
+    } else if (action === ROUTE_FAVORITES) {
       this.onOpen(new Route(ROUTE_FAVORITES));
     } else if (action === ROUTE_DOWNLOADS) {
       this.onOpen(new Route(ROUTE_DOWNLOADS));
@@ -117,26 +126,6 @@ export struct ProfilePage {
           await AuthService.logout();
           this.reload();
           safeToast(this.getUIContext(), '已退出登录');
-        },
-      },
-    });
-  }
-
-  private confirmClearHistory(): void {
-    safeAlert(this.getUIContext(), {
-      title: '清空历史',
-      message: '清空浏览历史与小说阅读进度（不影响本地星标）。',
-      primaryButton: {
-        value: '取消',
-        action: () => {
-        },
-      },
-      secondaryButton: {
-        value: '清空',
-        fontColor: Theme.danger,
-        action: async () => {
-          await AppState.get().clearHistory();
-          this.reload();
         },
       },
     });
@@ -175,27 +164,6 @@ export struct ProfilePage {
     .hitTestBehavior(HitTestMode.Block)
     .onClick(() => {
       this.openEntry(item.action);
-    })
-  }
-
-  @Builder
-  historyRow(item: Illust) {
-    Row({ space: 10 }) {
-      Text(item.title.length > 0 ? item.title : '未命名作品')
-        .fontSize(14)
-        .fontColor(Theme.textPrimary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-      Text(item.userName)
-        .fontSize(12)
-        .fontColor(Theme.textMuted)
-        .maxLines(1)
-    }
-    .width('100%')
-    .padding({ left: 16, right: 16, top: 13, bottom: 13 })
-    .onClick(() => {
-      this.onOpen(new Route('detail', item));
     })
   }
 
@@ -264,7 +232,7 @@ export struct ProfilePage {
 
               Row({ space: 18 }) {
                 Text('本地星标 ' + this.favoriteCount).fontSize(12).fontColor(Theme.textSecondary)
-                Text('浏览历史 ' + AppState.get().history.length).fontSize(12).fontColor(Theme.textSecondary)
+                Text('浏览历史 ' + this.historyCount).fontSize(12).fontColor(Theme.textSecondary)
                 Text('版本 ' + this.version).fontSize(12).fontColor(Theme.textSecondary)
               }
               .width('100%')
@@ -289,53 +257,6 @@ export struct ProfilePage {
           .backgroundColor(Theme.bgCard)
           .clip(true)
           .divider(this.groupDivider())
-
-          // ---- 浏览历史 header + one flat ListItemGroup ----
-          ListItem() {
-            Row() {
-              Text('浏览历史')
-                .fontSize(15)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(Theme.textPrimary)
-              Blank()
-              if (this.history.length > 0) {
-                Text('清空')
-                  .fontSize(12)
-                  .fontColor(Theme.danger)
-                  .padding({ left: 10, top: 4, bottom: 4 })
-                  .onClick(() => {
-                    this.confirmClearHistory();
-                  })
-              }
-            }
-            .width('100%')
-            .padding({ left: 4, right: 4, top: 16, bottom: 8 })
-          }
-
-          if (this.history.length === 0) {
-            ListItem() {
-              Text('暂无浏览历史')
-                .fontSize(13)
-                .fontColor(Theme.textMuted)
-                .width('100%')
-                .padding({ left: 16, right: 16, top: 16, bottom: 16 })
-                .borderRadius(Radius.group)
-                .backgroundColor(Theme.bgCard)
-            }
-          } else {
-            ListItemGroup() {
-              ForEach(this.history, (item: Illust) => {
-                ListItem() {
-                  this.historyRow(item)
-                }
-              }, (item: Illust) => '' + item.id)
-            }
-            .width('100%')
-            .borderRadius(Radius.group)
-            .backgroundColor(Theme.bgCard)
-            .clip(true)
-            .divider(this.groupDivider())
-          }
 
           ListItem() {
             Column().width('100%').height(8)

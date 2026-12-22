@@ -16,6 +16,7 @@ import {
   ROUTE_SETTINGS,
   ROUTE_VIEWER,
   ROUTE_FAVORITES,
+  ROUTE_HISTORY,
 } from '../common/Router';
 import { HeroAnchor } from '../common/Hero';
 import { Motion } from '../common/Motion';
@@ -44,6 +45,7 @@ import { RecommendPage } from './RecommendPage';
 import { RankingPage } from './RankingPage';
 import { SearchPage } from './SearchPage';
 import { FavoritesPage } from './FavoritesPage';
+import { HistoryPage } from './HistoryPage';
 import { ProfilePage } from './ProfilePage';
 import { DetailPage } from './DetailPage';
 import { ViewerPage } from './ViewerPage';
@@ -701,6 +703,9 @@ struct Index {
     if (name === ROUTE_FAVORITES) {
       return '星标';
     }
+    if (name === ROUTE_HISTORY) {
+      return '浏览历史';
+    }
     if (name === ROUTE_DETAIL) {
       return '作品详情';
     }
@@ -826,6 +831,12 @@ struct Index {
           this.open(r);
         },
         asRoute: true,
+      })
+    } else if (route.name === ROUTE_HISTORY) {
+      HistoryPage({
+        onOpen: (r: Route) => {
+          this.open(r);
+        },
       })
     } else if (route.name === ROUTE_SETTINGS) {
       SettingsPage({
