@@ -2,6 +2,16 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第四十一轮）— 搜索/排行独立胶囊板块 + 小光球跟随层
+
+- **搜索页顶栏拆分**（`SearchPage.ets`）：拆除整块大底壳层（原 `backgroundBlurStyle + headerScrim + 10vp 羽化 linearGradient` 一并移除，「放弃手绘渐变/大光圈遮罩」），改为三个独立玻璃板块：①搜索框本体 = `fieldScrim + borderRadius(capsule) + cardBorder 发丝 + backgroundBlurStyle(dockBlurStyle 档位)`；②分类组（作品/画师/小说）独立板 `Row`：4vp 内衬 + 胶囊圆角 + 发丝描边 + `headerScrim()`（dockScrimFor 同源）+ 官方 blur 档位 + 620ms 材质缓动；③排序组（热门/最新/最早）独立板同款，与分类组同行 `Blank()` 分隔、`bottom: 10` 与「展开」保持清晰间距；标题行不再带任何底板。板块底色继续走 `DockBlur` 共享档位 + 低频光感映射（深浅色同源无断层）。
+- **排行页分段胶囊容器 + 小光球**（`RankingPage.ets`）：11 枚分段胶囊的横向 Scroll 自身变为独立玻璃胶囊板（4vp 内衬 + 发丝描边 + `boardBlurStyle/boardScrim` 与 Dock/搜索同源档位）；新增小光球微高光跟随层——`ballX/ballW` @State + 各胶囊 `onAreaChange` 实测（center,width）存 `chipCenters` Map，光球为宽=胶囊宽+6、高 24 的 `haloRing` 发光底垫（`haloGlow` 外溢辉光）垫在胶囊层下，`translate` + 200ms `SEGMENT_SWITCH` 曲线随选中胶囊追帧平移，`hitTestBehavior(None)` 纯装饰；`selectMode`/重测时同步光球目标。
+- **真机修复过程**：首版光球层用 `height('100%')` 包裹 Row，在 Stack 内形成父高循环测量，把 GlassHeader 内容撑到整屏导致头部掉到屏幕中部——改为固定尺寸光球 + 固定 y 后恢复；再因选中胶囊 accent 底不透明盖住光点，改为随胶囊宽度的发光底垫（外溢辉光成环）。
+- **SDK/官方适配说明**：板块材质用官方 `backgroundBlurStyle` + `AdaptiveColor.DEFAULT`（HdsTabsFloatingStyle 悬浮胶囊栏同款视觉语言，LMR-AL00 缺 pattern 资源自绘等效实现）；`Area` 相对坐标字段为 `position`（非 offset，编译器实查）；发丝描边沿用既有 `Theme.cardBorder`（浅 1vp/暗全透明）语义 token，未新增手绘渐变。
+- **真机自测（LMR-AL00，15:18–15:23）**：①搜索页三板块独立渲染+发丝描边+间距正常（用户接管后的实拍 `r51_w.jpeg` 亦确认）；②排行页板+光球辉光环在「日排行」周围呈现（`r51_rank_chips2.png`）；③点「周排行」切换时设备已切回 QQ（15:23 用户接管），光球平移/连点追帧/旋转 3 连切**未完成**，待空闲补测。
+- **归档防覆盖**：旧包从 git HEAD 导出为 `…-20261222-1523-r40.hap`（不再用 `mv` 时间戳，杜绝第四十轮撞名事故复发）。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r51.log`，中间一次 `Area.offset` 编译错已改 `position`）；最终签名 HAP 16,905,446 B / sha256 `6e7fa5af252452819f37f890ea67d94c9c1e827d9dccce57247a4c84455e1965`，Downloads 副本已刷新，已装真机（15:21 版本）。
+
 ## 2026-12-22（第四十轮）— 底栏光感/搜索光圈收口 + 材质过渡统一 + 真机四项自测
 
 - **SDK 能力核对（API 26 本地 SDK，`ets/component/common.d.ts`）**：`BlurStyleActivePolicy`（:7406，`BackgroundBlurStyleOptions.policy` :7604）存在且**默认 `ALWAYS_ACTIVE`**——Dock/搜索页头模糊在窗口失焦时仍渲染，无需改动即满足「后台不失焦变色」，未引入冗余参数；`backgroundBrightness(BackgroundBrightnessOptions)`（:24497，API 12+）可用但本轮**不接线**（对毛玻璃做亮度重映射在高饱和内容上易引入观感漂移，且无实际需求）；lux→HDS 材质直通接口仍不存在（沿用第三十七轮结论），`DockHdsNative` 保持仅透传 `MaterialType.NONE/ADAPTIVE + MaterialLevel.ADAPTIVE + thermoCtrl`（`DockHdsNative.ets:92-107`），无手绘写死；LMR-AL00 缺 `ohos_hmos_hds_tab_pattern` → 自绘轨继续为默认轨。

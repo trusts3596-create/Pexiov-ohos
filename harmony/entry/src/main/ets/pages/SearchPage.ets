@@ -973,7 +973,7 @@ export struct SearchPage {
     Stack() {
       GlassBackground()
       Column() {
-        // 红圈区共享材质壳层：官方 backgroundBlurStyle + 同色系光感 scrim + 短程羽化。
+        // 顶栏容器仅承载布局；材质拆分到搜索框/分类组/排序组独立板块。
         Column() {
         if (!this.editing) {
           Row() {
@@ -994,8 +994,10 @@ export struct SearchPage {
             .layoutWeight(1)
             .height(44)
             .backgroundColor(this.fieldScrim())
-            .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
             .borderRadius(Radius.capsule)
+            .border({ width: 1, color: Theme.cardBorder })
+            .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
+            .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
             .placeholderColor(Theme.textMuted)
             .placeholderFont({ size: 15 })
             .textFont({ size: 15, weight: FontWeight.Regular })
@@ -1050,63 +1052,71 @@ export struct SearchPage {
         .padding({ left: gridMargin(), right: gridMargin(), top: this.editing ? 14 : 0, bottom: 8 })
         .width('100%')
 
-        // Category switch (works / users / novels), sort only in browse/results mode
+        // Category switch (works / users / novels), sort only in browse/results mode.
+        // 分类组与排序组为独立玻璃板块：各自原生 blur + 同源 scrim，不合并整块大底。
         Row({ space: 8 }) {
-          ForEach(CATEGORIES, (m: string) => {
-            Text(m === 'works' ? '作品' : (m === 'users' ? '画师' : '小说'))
-              .fontSize(12)
-              .fontColor(this.mode === m ? Theme.textContrary : Theme.textSecondary)
-              .backgroundColor(this.mode === m ? Theme.accent : this.fieldScrim())
-              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-              .borderRadius(Radius.capsule)
-              .border({ width: this.mode === m ? 1.2 : 0, color: Theme.haloRing })
-              .shadow({ radius: this.mode === m ? 10 : 0, color: Theme.haloGlow, offsetX: 0, offsetY: 0 })
-              .scale({ x: this.mode === m ? 1 : SEGMENT_SCALE_IDLE, y: this.mode === m ? 1 : SEGMENT_SCALE_IDLE })
-              .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
-              .onClick(() => {
-                this.selectMode(m);
-              })
-          }, (m: string) => m)
+          Row({ space: 4 }) {
+            ForEach(CATEGORIES, (m: string) => {
+              Text(m === 'works' ? '作品' : (m === 'users' ? '画师' : '小说'))
+                .fontSize(12)
+                .fontColor(this.mode === m ? Theme.textContrary : Theme.textSecondary)
+                .backgroundColor(this.mode === m ? Theme.accent : this.fieldScrim())
+                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+                .borderRadius(Radius.capsule)
+                .border({ width: this.mode === m ? 1.2 : 0, color: Theme.haloRing })
+                .shadow({ radius: this.mode === m ? 10 : 0, color: Theme.haloGlow, offsetX: 0, offsetY: 0 })
+                .scale({ x: this.mode === m ? 1 : SEGMENT_SCALE_IDLE, y: this.mode === m ? 1 : SEGMENT_SCALE_IDLE })
+                .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
+                .onClick(() => {
+                  this.selectMode(m);
+                })
+            }, (m: string) => m)
+          }
+          .padding({ left: 4, right: 4, top: 3, bottom: 3 })
+          .borderRadius(Radius.capsule)
+          .border({ width: 1, color: Theme.cardBorder })
+          .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
+          .backgroundColor(this.headerScrim())
+          .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
 
           if (this.mode === 'works' && !this.editing) {
             Blank()
-            ForEach(SORTS, (s: SortChip) => {
-              Text(s.label)
-                .fontSize(12)
-                .fontWeight(this.sort === s.value ? FontWeight.Medium : FontWeight.Regular)
-                .fontColor(this.sort === s.value ? Theme.accent : Theme.textSecondary)
-                .padding({ left: 8, right: 8, top: 6, bottom: 6 })
-                .borderRadius(Radius.capsule)
-                .border({ width: this.sort === s.value ? 1.2 : 0, color: Theme.haloRing })
-                .shadow({ radius: this.sort === s.value ? 10 : 0, color: Theme.haloGlow, offsetX: 0, offsetY: 0 })
-                .backgroundColor(this.sort === s.value ? this.fieldScrim() : Color.Transparent)
-                .scale({ x: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE, y: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE })
-                .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
-                .onClick(() => {
-                  if (this.sort === s.value) {
-                    return;
-                  }
-                  this.sort = s.value;
-                  if (this.searched) {
-                    this.doSearch(true);
-                  }
-                })
-            }, (s: SortChip) => '' + s.value)
+            Row({ space: 4 }) {
+              ForEach(SORTS, (s: SortChip) => {
+                Text(s.label)
+                  .fontSize(12)
+                  .fontWeight(this.sort === s.value ? FontWeight.Medium : FontWeight.Regular)
+                  .fontColor(this.sort === s.value ? Theme.accent : Theme.textSecondary)
+                  .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+                  .borderRadius(Radius.capsule)
+                  .border({ width: this.sort === s.value ? 1.2 : 0, color: Theme.haloRing })
+                  .shadow({ radius: this.sort === s.value ? 10 : 0, color: Theme.haloGlow, offsetX: 0, offsetY: 0 })
+                  .backgroundColor(this.sort === s.value ? this.fieldScrim() : Color.Transparent)
+                  .scale({ x: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE, y: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE })
+                  .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
+                  .onClick(() => {
+                    if (this.sort === s.value) {
+                      return;
+                    }
+                    this.sort = s.value;
+                    if (this.searched) {
+                      this.doSearch(true);
+                    }
+                  })
+              }, (s: SortChip) => '' + s.value)
+            }
+            .padding({ left: 4, right: 4, top: 3, bottom: 3 })
+            .borderRadius(Radius.capsule)
+            .border({ width: 1, color: Theme.cardBorder })
+            .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
+            .backgroundColor(this.headerScrim())
+            .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
           }
         }
-        .padding({ left: gridMargin(), right: gridMargin(), bottom: 8 })
+        .padding({ left: gridMargin(), right: gridMargin(), bottom: 10 })
         .width('100%')
         }
         .width('100%')
-        .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
-        .backgroundColor(this.headerScrim())
-        .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
-        .hitTestBehavior(HitTestMode.Transparent)
-        Row()
-          .width('100%')
-          .height(10)
-          .linearGradient({ angle: 180, colors: [[this.headerScrim(), 0], [Theme.headerFade, 1]] })
-          .hitTestBehavior(HitTestMode.None)
 
         if (this.mode === 'works' && this.searched && !this.editing) {
           Column() {

@@ -11,6 +11,8 @@ import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { Icon, ICON_REFRESH } from '../components/Icon';
 import { SEGMENT_SCALE_IDLE, SEGMENT_SWITCH_CURVE, SEGMENT_SWITCH_MS } from '../common/SegmentMotion';
+import { Motion } from '../common/Motion';
+import { dockBlurScale, dockBlurStyle, dockScrimFor, normalizeDockBlurMode } from '../common/DockBlur';
 
 interface RankingChip {
   value: string;
@@ -47,7 +49,35 @@ export struct RankingPage {
   @State loggedIn: boolean = false;
   @State r18Allowed: boolean = false;
   @State headerH: number = 44;
+  @State ballX: number = 0;
+  @State ballW: number = 40;
+  @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
+  @StorageProp('ambientDock') ambientDock: number = 1;
+  @StorageProp('ambientLevel') ambientLevel: number = 1;
+  @StorageProp('ambientBlend') ambientBlend: number = 0.5;
   private loadToken: number = 0;
+  private chipCenters: Map<string, Array<number>> = new Map<string, Array<number>>();
+
+  private boardBlurStyle(): BlurStyle {
+    return dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode));
+  }
+
+  private boardBlurScale(): number {
+    return dockBlurScale(normalizeDockBlurMode(this.dockBlurMode));
+  }
+
+  private boardScrim(): string {
+    return dockScrimFor(normalizeDockBlurMode(this.dockBlurMode), Theme.isLight(), this.ambientDock !== 0, this.ambientLevel, this.ambientBlend);
+  }
+
+  private syncBallFor(value: string): void {
+    const measure = this.chipCenters.get(value);
+    if (measure === undefined) {
+      return;
+    }
+    this.ballX = measure[0];
+    this.ballW = Math.max(measure[1] + 6, 40);
+  }
 
   /** 断点切换后重置顶栏实测高度，等待新宽度下 GlassHeader 重新测量，清除横屏残留留白。 */
   onWindowWidthChanged(): void {
@@ -63,29 +93,57 @@ export struct RankingPage {
         .fontWeight(FontWeight.Bold)
         .fontColor(Theme.textPrimary)
       Scroll() {
-        Row({ space: 6 }) {
-          ForEach(CHIPS, (chip: RankingChip) => {
-            Text(chip.label)
-              .fontSize(12)
-              .fontColor(this.mode === chip.value ? Theme.textContrary : (chip.r18 && !this.r18Allowed ? Theme.textMuted : Theme.textSecondary))
-              .backgroundColor(this.mode === chip.value ? Theme.accentStrong : Theme.glass)
-              .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-              .borderRadius(Radius.capsule)
-              .border({ width: 1, color: Theme.glassBorder })
-              .scale({ x: this.mode === chip.value ? 1 : SEGMENT_SCALE_IDLE, y: this.mode === chip.value ? 1 : SEGMENT_SCALE_IDLE })
-              .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
-              .onClick(() => {
-                this.selectMode(chip.value, chip.r18);
-              })
-          }, (chip: RankingChip) => chip.value)
+        Stack({ alignContent: Alignment.Start }) {
+          // 小光球微高光跟随层：随胶囊宽度的发光底垫，外溢辉光形成跟随高光；纯装饰禁命中。
+          Column()
+            .width(this.ballW)
+            .height(24)
+            .borderRadius(12)
+            .backgroundColor(Theme.haloRing)
+            .shadow({ radius: 12, color: Theme.haloGlow, offsetX: 0, offsetY: 0 })
+            .translate({ x: this.ballX - this.ballW / 2, y: 0 })
+            .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
+            .hitTestBehavior(HitTestMode.None)
+
+          Row({ space: 6 }) {
+            ForEach(CHIPS, (chip: RankingChip) => {
+              Text(chip.label)
+                .fontSize(12)
+                .fontColor(this.mode === chip.value ? Theme.textContrary : (chip.r18 && !this.r18Allowed ? Theme.textMuted : Theme.textSecondary))
+                .backgroundColor(this.mode === chip.value ? Theme.accentStrong : Theme.glass)
+                .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                .borderRadius(Radius.capsule)
+                .border({ width: 1, color: Theme.glassBorder })
+                .scale({ x: this.mode === chip.value ? 1 : SEGMENT_SCALE_IDLE, y: this.mode === chip.value ? 1 : SEGMENT_SCALE_IDLE })
+                .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
+                .onAreaChange((oldValue: Area, newValue: Area) => {
+                  const ox = newValue.position.x === undefined ? 0 : Number(newValue.position.x);
+                  const center = ox + Number(newValue.width) / 2;
+                  this.chipCenters.set(chip.value, [center, Number(newValue.width)]);
+                  if (chip.value === this.mode) {
+                    this.ballX = center;
+                    this.ballW = Math.max(Number(newValue.width) + 6, 40);
+                  }
+                })
+                .onClick(() => {
+                  this.selectMode(chip.value, chip.r18);
+                })
+            }, (chip: RankingChip) => chip.value)
+          }
+          .padding({ left: 2, right: 2 })
         }
-        .padding({ left: 2, right: 2 })
       }
       .scrollable(ScrollDirection.Horizontal)
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
       .align(Alignment.Start)
       .layoutWeight(1)
+      .padding({ left: 4, right: 4, top: 3, bottom: 3 })
+      .borderRadius(Radius.capsule)
+      .border({ width: 1, color: Theme.cardBorder })
+      .backgroundBlurStyle(this.boardBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.boardBlurScale() })
+      .backgroundColor(this.boardScrim())
+      .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
       .margin({ left: 10, right: 14 })
       Row({ space: 3 }) {
         Icon({ name: ICON_REFRESH, iconSize: 14, color: Theme.accent })
@@ -172,6 +230,7 @@ export struct RankingPage {
       return;
     }
     this.mode = value;
+    this.syncBallFor(value);
     this.load(true);
   }
 
