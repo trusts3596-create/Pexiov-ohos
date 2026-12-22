@@ -1,9 +1,11 @@
 /**
  * 双轨 Dock 单一开关：
- *  - false（默认）：DockGlassCustom.ets 自绘悬浮毛玻璃 Dock（真机已稳定运行）
- *  - true：DockHdsNative.ets 官方 @kit.UIDesignKit HdsTabs 方案
- * 说明：HdsTabs 在 API 26 SDK 可编译（需 compatibleSdkVersion >= 6.1.0(23)），但 LMR-AL00
- * 系统缺少图案资源 ohos_hmos_hds_tab_pattern，barFloatingStyle 悬浮材质运行时降级为整宽底栏，
- * 故默认保持 false；待系统补齐资源后再开关切换验收。
+ *  - true（默认）：DockHdsNative.ets 官方 @kit.UIDesignKit HdsTabs 悬浮轨
+ *    （照抄 sample_in_harmonyos HomeView/TabBuilder：IMMERSIVE 系统材质 + barFloatingStyle + barOverlap，
+ *     竖屏悬浮胶囊底栏 / >=600vp 官方 vertical 侧栏；LMR-AL00 真机 osApi=260001、hdsTypes=[IMMERSIVE] 实测生效）。
+ *  - false：DockGlassCustom.ets 自绘悬浮毛玻璃 Dock（备用轨，UI 材质/CSS 兜底）。
+ * 真机探测（EntryAbility materialProbe）：uiMaterial isImmersiveMaterialSupported=false、
+ * getGlobalMaterialLevel=SMOOTH(2) —— 该机为低算力档，API 26 uiMaterial 光感为官方 no-op；
+ * HDS IMMERSIVE 仍可用，故原生悬浮材质走 HdsTabs 轨。
  */
-export const USE_HDS_DOCK: boolean = false;
+export const USE_HDS_DOCK: boolean = true;

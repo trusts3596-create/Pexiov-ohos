@@ -1082,7 +1082,7 @@ struct Index {
                   .height('100%')
                 }
 
-                if (!this.useRail() && !this.searchEditing && !this.keyboardShown) {
+                if (!USE_HDS_DOCK && !this.useRail() && !this.searchEditing && !this.keyboardShown) {
                   DockGlassCustom({
                     activeTab: this.tab,
                     onSelect: (id: number) => {

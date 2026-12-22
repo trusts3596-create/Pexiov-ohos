@@ -1,9 +1,15 @@
 import { SymbolGlyphModifier } from '@kit.ArkUI';
-import { HdsTabs, HdsTabsController, HdsAnimationMode, HdsTabsFloatingStyle, hdsMaterial, BlurStrategy } from '@kit.UIDesignKit';
-import { Motion } from '../common/Motion';
+import {
+  HdsTabs,
+  HdsTabsController,
+  HdsAnimationMode,
+  HdsTabsFloatingStyle,
+  DividerMode,
+  hdsMaterial,
+  BlurStrategy,
+} from '@kit.UIDesignKit';
 import { dockBlurScale, dockBlurStyle, normalizeDockBlurMode } from '../common/DockBlur';
 import { Route } from '../common/Router';
-import { Theme } from './Glass';
 import {
   symbolOf,
   ICON_PROFILE,
@@ -33,12 +39,14 @@ const HDS_TABS: HdsTabItem[] = [
   { id: 3, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
 ];
 
+const HDS_BAR_HEIGHT: number = 56;
+
 /**
- * 官方 @kit.UIDesignKit HdsTabs 导航壳层（唯一轨道）。
- * 竖屏（<600vp）：官方底部页签栏（barPosition End），API 26 悬浮材质由系统托管；
- * 横屏（>=600vp）：官方侧栏（barPosition Start + vertical），底部底栏随官方属性整体卸载。
- * 依赖 API 26 hms SDK；兼容基线需 >= 6.1.0(23)（barFloatingStyle/hdsMaterial）。
- * 运行时注意：LMR-AL00 缺少 ohos_hmos_hds_tab_pattern，barFloatingStyle 会降级为原生整宽底栏。
+ * 官方 @kit.UIDesignKit HdsTabs 导航壳层（悬浮轨）。
+ * 照抄官方样例 sample_in_harmonyos（HomeView / TabBuilder）：
+ *   HdsTabs + BottomTabBarStyle（系统符号单色渲染 + 语义色）
+ *   + barOverlap(true) + barFloatingStyle(IMMERSIVE 系统材质 + GENTLE/EXQUISITE 档 + adaptToHandedness)
+ * 竖屏（<600vp）：底部悬浮胶囊栏；横屏（>=600vp）：官方侧栏（vertical + barPosition Start + barHeight 100%）。
  */
 @Component
 export struct DockHdsNative {
@@ -47,7 +55,7 @@ export struct DockHdsNative {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @StorageProp('windowWidthVp') windowWidthVp: number = 0;
-  @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
+  @StorageProp('dockBlurMode') @Watch('onDockBlurModeChanged') dockBlurMode: string = 'balanced';
   @StorageProp('dockHidden') @Watch('onDockHiddenChanged') dockHidden: number = 0;
   onOpen: (route: Route) => void = () => {
   };
@@ -88,27 +96,33 @@ export struct DockHdsNative {
     }
   }
 
-  private tabBarOf(item: HdsTabItem): BottomTabBarStyle {
-    const sym: TabBarSymbol = {
-      normal: new SymbolGlyphModifier(symbolOf(item.icon)).fontColor([Theme.textSecondary]),
-      selected: new SymbolGlyphModifier(symbolOf(item.iconSelected)).fontColor([Theme.accent]),
-    };
-    return BottomTabBarStyle.of(sym, item.label);
+  onDockBlurModeChanged(): void {
+    // 材质档位参数变更经 @StorageProp 重新构建 barFloatingStyle。
   }
 
+  /** 官方 BottomTabBarStyle：系统符号单色渲染 + 系统语义色（icon_primary / icon_emphasize / font_primary）。 */
+  private tabBarOf(item: HdsTabItem): BottomTabBarStyle {
+    const normal: SymbolGlyphModifier = new SymbolGlyphModifier(symbolOf(item.icon))
+      .renderingStrategy(SymbolRenderingStrategy.SINGLE)
+      .fontColor([$r('sys.color.icon_primary')]);
+    const selected: SymbolGlyphModifier = new SymbolGlyphModifier(symbolOf(item.iconSelected))
+      .renderingStrategy(SymbolRenderingStrategy.SINGLE)
+      .fontColor([$r('sys.color.icon_emphasize')]);
+    return BottomTabBarStyle.of({ normal: normal, selected: selected }, item.label)
+      .labelStyle({ unselectedColor: $r('sys.color.font_primary') })
+      .padding({ bottom: 0 });
+  }
+
+  /** 官方悬浮材质配置：竖屏底部悬浮胶囊；材质档位映射 blurMode（off→NONE / balanced→IMMERSIVE+ADAPTIVE / frosted→IMMERSIVE+EXQUISITE）。 */
   private floatingStyle(): HdsTabsFloatingStyle {
     const mode = normalizeDockBlurMode(this.dockBlurMode);
     const style: HdsTabsFloatingStyle = {
-      barSideMargin: 12,
-      barBottomMargin: Math.max(this.bottomIndicatorHeight, 0),
-      // API 26 hdsMaterial 公开：MaterialType.NONE/ADAPTIVE、MaterialLevel.ADAPTIVE；
-      // HdsTabsFloatingStyle 仅提供 thermoCtrl/systemMaterialEffect 系统托管，SDK 无公开
-      // 「ambient lux → material」直通接口，因此不在此写死手绘遮罩，光感由系统自适应承担。
+      adaptToHandedness: true,
+      barBottomMargin: this.bottomIndicatorHeight > 0 ? this.bottomIndicatorHeight : $r('sys.float.padding_level8'),
       systemMaterialEffect: {
-        materialType: mode === 'off' ? hdsMaterial.MaterialType.NONE : hdsMaterial.MaterialType.ADAPTIVE,
-        materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE,
+        materialType: mode === 'off' ? hdsMaterial.MaterialType.NONE : hdsMaterial.MaterialType.IMMERSIVE,
+        materialLevel: mode === 'frosted' ? hdsMaterial.MaterialLevel.EXQUISITE : hdsMaterial.MaterialLevel.ADAPTIVE,
       },
-      thermoCtrl: mode !== 'off',
     };
     return style;
   }
@@ -120,7 +134,7 @@ export struct DockHdsNative {
   }
 
   build() {
-    HdsTabs({ barPosition: BarPosition.End, index: this.activeTab, controller: this.controller }) {
+    HdsTabs({ controller: this.controller, index: this.activeTab }) {
       TabContent() {
         if (this.visited.indexOf(0) >= 0) {
           Column() {
@@ -196,21 +210,19 @@ export struct DockHdsNative {
     }
     .width('100%')
     .height('100%')
-    // 官方横竖屏互斥：>=600vp 属性切官方侧栏（Start+vertical），底部底栏由官方组件整体卸载。
-    .barPosition(this.isLandscape() ? BarPosition.Start : BarPosition.End)
+    // 官方横竖屏互斥：<600vp 底部悬浮栏；>=600vp 切官方侧栏（vertical + Start），悬浮配置卸载。
     .vertical(this.isLandscape())
-    .padding({ bottom: this.isLandscape() ? 0 : Math.max(this.bottomIndicatorHeight, 0) })
-    .barMode(BarMode.Fixed)
-    .barFloatingStyle(this.floatingStyle())
+    .barPosition(this.isLandscape() ? BarPosition.Start : BarPosition.End)
+    .barHeight(this.isLandscape() ? '100%' : HDS_BAR_HEIGHT + Math.max(this.bottomIndicatorHeight, 0))
+    .barOverlap(true)
+    .barFloatingStyle(this.isLandscape() ? undefined : this.floatingStyle())
+    .barBackgroundBlurStyle(this.isLandscape() ? dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)) : BlurStyle.NONE, {
+      adaptiveColor: AdaptiveColor.DEFAULT,
+      scale: this.isLandscape() ? dockBlurScale(normalizeDockBlurMode(this.dockBlurMode)) : 1,
+    })
     .blurStrategy(normalizeDockBlurMode(this.dockBlurMode) === 'off' ? BlurStrategy.DISABLE :
       (normalizeDockBlurMode(this.dockBlurMode) === 'frosted' ? BlurStrategy.ENABLE : BlurStrategy.ADAPTIVE))
-    // 官方 HdsTabs 模糊档位透传（API 26 SDK barBackgroundBlurStyle 公开支持）；不额外叠加手绘遮罩，
-    // 悬浮材质由系统 barFloatingStyle/systemMaterialEffect 托管。
-    .barBackgroundBlurStyle(dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)), {
-      adaptiveColor: AdaptiveColor.DEFAULT,
-      scale: dockBlurScale(normalizeDockBlurMode(this.dockBlurMode)),
-    })
-    .animationDuration(Motion.TAB_SLIDER_MS)
+    .divider({ mode: this.isLandscape() ? DividerMode.NONE : DividerMode.FOLLOW_SCROLL })
     .onTabBarClick((index: number) => {
       this.onTabBarClick(index);
     })

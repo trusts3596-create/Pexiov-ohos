@@ -1,0 +1,101 @@
+> hvigor [32mUP-TO-DATE :entry:default@PreBuild...  [39m
+> hvigor [32mUP-TO-DATE :hidden_media:default@PreBuild...  [39m
+> hvigor [32mFinished :entry:default@CreateModuleInfo... after 1 ms [39m
+> hvigor [32mFinished :entry:default@GenerateMetadata... after 5 ms [39m
+> hvigor [32mFinished :entry:default@PreCheckSyscap... after 1 ms [39m
+> hvigor [32mFinished :entry:default@GeneratePkgSdkInfo... after 4 ms [39m
+> hvigor [32mFinished :entry:default@ProcessIntegratedHsp... after 1 ms [39m
+> hvigor [32mUP-TO-DATE :hidden_media:default@CreateHarBuildProfile...  [39m
+> hvigor [32mFinished :hidden_media:default@ConfigureCmake... after 1 ms [39m
+> hvigor [32mFinished :hidden_media:default@MergeProfile... after 9 ms [39m
+> hvigor [32mFinished :entry:default@SyscapTransform... after 15 ms [39m
+> hvigor [32mFinished :entry:default@CreateBuildProfile... after 3 ms [39m
+> hvigor [32mFinished :hidden_media:default@BuildNativeWithCmake... after 1 ms [39m
+> hvigor [32mFinished :entry:default@MergeProfile... after 40 ms [39m
+> hvigor [32mFinished :entry:default@ConfigureCmake... after 33 ms [39m
+> hvigor [32mFinished :hidden_media:default@BuildNativeWithNinja... after 2 ms [39m
+> hvigor [32mFinished :entry:default@MakePackInfo... after 6 ms [39m
+> hvigor [32mFinished :hidden_media:default@ProcessLibs... after 16 ms [39m
+> hvigor [32mFinished :hidden_media:default@DoNativeStrip... after 6 ms [39m
+> hvigor [32mFinished :entry:default@BuildNativeWithCmake... after 8 s 179 ms [39m
+> hvigor [32mFinished :entry:default@GeneratePkgContextInfo... after 18 ms [39m
+> hvigor [32mFinished :entry:default@ProcessProfile... after 331 ms [39m
+> hvigor [32mFinished :entry:default@ProcessRouterMap... after 8 ms [39m
+> hvigor [32mFinished :entry:default@ProcessShareConfig... after 5 ms [39m
+> hvigor [32mFinished :entry:default@ProcessStartupConfig... after 3 ms [39m
+> hvigor [32mFinished :entry:default@ProcessResource... after 4 ms [39m
+> hvigor [32mFinished :entry:default@GenerateLoaderJson... after 14 ms [39m
+> hvigor [32mFinished :entry:default@CompileResource... after 443 ms [39m
+> hvigor [32mFinished :entry:default@BuildJS... after 3 ms [39m
+> hvigor [32mFinished :entry:default@BuildNativeWithNinja... after 1000 ms [39m
+> hvigor [32mFinished :entry:default@ProcessLibs... after 35 ms [39m
+> hvigor [32mFinished :entry:default@DoNativeStrip... after 21 ms [39m
+> hvigor [32mFinished :entry:default@CacheNativeLibs... after 11 ms [39m
+> hvigor [33mWARN: [33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:244:12
+ The 'uiMaterial' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:244:23
+ The 'isImmersiveMaterialSupported' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:251:44
+ The 'uiMaterial' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:251:55
+ The 'ImmersiveStyle' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:251:70
+ The 'ULTRA_THIN' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:252:37
+ The 'uiMaterial' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:252:48
+ The 'ImmersiveStyle' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:252:63
+ The 'THICK' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:252:71
+ The 'uiMaterial' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:252:82
+ The 'ImmersiveStyle' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:252:97
+ The 'REGULAR' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:253:16
+ The 'uiMaterial' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:253:27
+ The 'ImmersiveMaterial' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: D:/12.21/Pexiov/harmony/entry/src/main/ets/components/DockGlassCustom.ets:353:8
+ The 'systemMaterial' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 6.1.0(23).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+[39m[39m
+[39m
+> hvigor [32mFinished :entry:default@CompileArkTS... after 18 s 467 ms [39m
+> hvigor [32mFinished :entry:default@GeneratePkgModuleJson... after 4 ms [39m
+> hvigor [32mFinished :entry:default@ProcessCompiledResources... after 1 ms [39m
+> hvigor [32mFinished :entry:default@PackageHap... after 1 s 458 ms [39m
+> hvigor [32mFinished :entry:default@PackingCheck... after 9 ms [39m
+> hvigor [32mFinished :entry:default@SignHap... after 4 s 943 ms [39m
+> hvigor [32mFinished :entry:default@CollectDebugSymbol... after 2 ms [39m
+> hvigor [32mFinished :entry:assembleHap... after 1 ms [39m
+> hvigor [32mBUILD SUCCESSFUL in 40 s 905 ms [39m
+
+41 tasks in total: 38 executed, 3 up-to-date

@@ -762,7 +762,7 @@ export struct SearchPage {
     .width('100%')
     .padding({ top: 6 })
     .transition(TransitionEffect.asymmetric(
-      TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut }),
+      TransitionEffect.translate({ y: 8 }).animation({ duration: 180, curve: Curve.EaseOut }),
       TransitionEffect.IDENTITY,
     ))
   }
@@ -838,8 +838,14 @@ export struct SearchPage {
         .width('100%')
         .margin({ top: 4 })
 
-        Column({ space: 6 }) {
-          ForEach(this.currentSuggestions(), (s: SuggestionItem) => {
+        Column() {
+          ForEach(this.currentSuggestions(), (s: SuggestionItem, idx: number) => {
+            if (idx > 0) {
+              Divider()
+                .color(Theme.cardBorder)
+                .strokeWidth(0.5)
+                .margin({ left: 12, right: 12 })
+            }
             Row({ space: 10 }) {
               Text(s.hint)
                 .fontSize(11)
@@ -855,9 +861,6 @@ export struct SearchPage {
             }
             .width('100%')
             .padding({ left: 12, right: 12, top: 11, bottom: 11 })
-            .borderRadius(Radius.medium)
-            .backgroundColor(Theme.glass)
-            .border({ width: 1, color: Theme.glassBorder })
             .onClick(() => {
               this.query = s.query;
               this.submitSearch();
@@ -865,12 +868,16 @@ export struct SearchPage {
           }, (s: SuggestionItem, idx: number) => s.hint + '_' + s.label + '_' + idx)
         }
         .width('100%')
+        .borderRadius(Radius.medium)
+        .backgroundColor(Theme.glass)
+        .border({ width: 1, color: Theme.glassBorder })
+        .clip(true)
       }
     }
     .width('100%')
     .padding({ top: 6 })
     .transition(TransitionEffect.asymmetric(
-      TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 8 })).animation({ duration: 160, curve: Curve.EaseOut }),
+      TransitionEffect.translate({ y: 8 }).animation({ duration: 160, curve: Curve.EaseOut }),
       TransitionEffect.IDENTITY,
     ))
   }
@@ -1001,9 +1008,10 @@ export struct SearchPage {
           }
           .width('100%')
           .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 8 })
-          // 出场一律 IDENTITY 瞬时移除：防止退出编辑态时标题/历史/取消残留半透叠影。
+          // 出场一律 IDENTITY 瞬时移除：防止退出编辑态时标题/历史/取消残留半透叠影；
+          // 进场仅位移不叠透明度，避免恢复浏览态时整页被淡入「洗白」。
           .transition(TransitionEffect.asymmetric(
-            TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 })).animation({ duration: 150, curve: Curve.EaseOut }),
+            TransitionEffect.translate({ y: -8 }).animation({ duration: 150, curve: Curve.EaseOut }),
             TransitionEffect.IDENTITY,
           ))
         }
@@ -1064,7 +1072,7 @@ export struct SearchPage {
                 }
               })
               .transition(TransitionEffect.asymmetric(
-                TransitionEffect.OPACITY.combine(TransitionEffect.translate({ x: 12 })).animation({ duration: 150, curve: Curve.EaseOut }),
+                TransitionEffect.translate({ x: 12 }).animation({ duration: 150, curve: Curve.EaseOut }),
                 TransitionEffect.IDENTITY,
               ))
               .onClick(() => {
@@ -1074,6 +1082,7 @@ export struct SearchPage {
         }
         .padding({ left: gridMargin(), right: gridMargin(), top: this.editing ? 14 : 0, bottom: 8 })
         .width('100%')
+        .animation({ duration: 200, curve: Curve.EaseOut })
 
         // Category switch (works / users / novels), sort only in browse/results mode.
         // 分类组与排序组为独立玻璃板块，内部使用官方 SegmentButton（系统胶囊分段控件，语义默认色）。

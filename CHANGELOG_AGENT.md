@@ -2,6 +2,23 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第四十九轮）— 算力档位排查 + 官方 HdsTabs IMMERSIVE 悬浮轨切为默认 + 搜索编辑态/返回过渡优化
+
+- **光感反馈排查（真机 probe：`EntryAbility.logMaterialProbe()` → hilog）**：
+  `materialProbe immersive=false level=2 state=0 type=2 hdsTypes=[101] osApi=260001`
+  → `uiMaterial.isImmersiveMaterialSupported()=false`、`getGlobalMaterialLevel()=SMOOTH(2，低算力档)`：按 API 26 文档 `lightEffect` 仅高/中算力设备生效，本机 `uiMaterial` 光感为官方 no-op（第 48 轮自绘轨「无光感反馈」根因）；同时 `hdsMaterial.getSystemMaterialTypes()=[IMMERSIVE]`——HDS 官方材质仍可用，原生悬浮/光影走 HdsTabs 轨。
+- **Dock 切官方轨（`common/DockSwitch.ets` `USE_HDS_DOCK: false → true`）**：
+  - `DockHdsNative.ets` 照抄官方样例 `sample_in_harmonyos`（`features/abilitycommon/.../HomeView.ets`、`componentdetailview/tabview/component/TabBuilder.ets`）：`HdsTabs` + `BottomTabBarStyle.of({normal, selected}, label).labelStyle({unselectedColor: $r('sys.color.font_primary')}).padding({bottom:0})`，`SymbolGlyphModifier` 单色渲染（`SymbolRenderingStrategy.SINGLE` + `sys.color.icon_primary / icon_emphasize`）；`.barOverlap(true)`、`.barFloatingStyle({ adaptToHandedness: true, barBottomMargin: indicator>0?indicator:$r('sys.float.padding_level8'), systemMaterialEffect: { materialType: IMMERSIVE (off→NONE), materialLevel: ADAPTIVE (frosted→EXQUISITE) } })`、`.barHeight(56+手势条 / 横屏 '100%')`、`.divider(FOLLOW_SCROLL / 横屏 NONE)`；竖屏底部悬浮胶囊，`>=600vp` `.vertical(true)+.barPosition(Start)` 官方侧栏（横竖屏均由官方组件装配，互斥）。
+  - `Index.ets`：`DockGlassCustom` 条件补 `!USE_HDS_DOCK &&`（防双 Dock 叠加）；备用 `DockGlassCustom.ets` 保留未删（双轨隔离红线）。
+  - `EntryAbility.ets`：新增 `logMaterialProbe()`（启动打印沉浸材质能力/全局算力档/应用材质配置/HDS 支持类型/系统 API 版本）。
+- **搜索编辑态与返回过渡优化（`SearchPage.ets`）**：
+  - 去掉 `idleArea / editingArea / 标题行 / 取消` 入场过渡中的 `OPACITY` 淡入（用户截图整页「发白」为退出编辑态时整页淡入 / 被打断的半透状态）→ 改为纯 `translate` 位移入场，出场仍 `IDENTITY`（保持第 43 轮无残影约束）；
+  - 搜索行 `padding.top` 0↔14 加 `.animation({ 200ms, EaseOut })` 平滑过渡；
+  - 编辑态「搜索建议」改为官方分组列表观感：单卡片容器 + `Divider` 发丝分割线。
+- **真机验收（17:20–17:27，竖屏）**：HDS 悬浮胶囊真实折射（`r62a_hds.png`/`r62b_launch.png`）；原生选中切换 推荐→排行→搜索→我的（`r62c_rank.png`/`r62d_search_idle.png`/`r63h_mine.png`）；滚动收起/恢复（`r63c_scroll_hide.png`/`r63d_scroll_show.png`）；点搜索框编辑态正常（`r62e_search_edit.png`）、返回无发白（`r62f_back_t1.png`/`r62g_back_t2.png`）；历史→结果→返回（`r63a_results.png`/`r63b_results_back.png`）；卡片→详情→返回（`r63e_detail.png`/`r63f_pop_mid.png`/`r63g_pop_end.png`）；设置单点即进/返回（`r64a_settings.png`/`r64b_settings_back.png`）；干净包复验（`r64c_clean.png`）。横屏（>=600vp）官方 vertical 侧栏无 hdc 旋转指令，待人工旋转复测。
+- **构建/产物**：Clean + `assembleHap` 0 error / 14 warn（全部为既有「API 26 符号 vs compatibleSdkVersion 6.1.0(23)」官方兼容性提示，`artifacts/build_r61_clean.log`）；签名 HAP 16,936,390 B / sha256 `09166e6e7d66f1903977e2d8990c2550153b878cc1af2265999eb9f2b017a798`，旧包 `…-1726-r48.hap`（git 导出），Downloads 已刷新，已装真机。
+- **红线守卫**：`COLOR_MODE_NOT_SET`、看图红圈、「我的」页单点契约、`NavPathStack` 路由、双轨隔离、排行光标拖拽均未触碰（注：切 HdsTabs 轨后 `DockGlassCustom` 与旧 `sideRail` 仅作备用轨保留）。
+
 ## 2026-12-22（第四十八轮）— Dock 换 API 26 官方系统沉浸材质 + 真胶囊圆角 + 官方光感反射
 
 - **背景**：用户反馈「底部 dock 栏的原生悬浮效果呢、我不要这种绘制的 😭」——第 45/46 轮的 `backgroundBlurStyle + scrim + 发丝描边 + shadow` 虽全为官方属性，但属手动组装；本轮改为 **API 26 官方 `@ohos.arkui.uiMaterial` 系统沉浸材质单点接管**（用户随后续提：调整圆角与玻璃反射光）。

@@ -1,12 +1,28 @@
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { display, window } from '@kit.ArkUI';
+import { deviceInfo } from '@kit.BasicServicesKit';
+import { hdsMaterial } from '@kit.UIDesignKit';
+import uiMaterial from '@ohos.arkui.uiMaterial';
 import { AppState } from '../common/AppState';
 
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
   private mainWindow: window.Window | undefined = undefined;
+
+  /** 排查算力档位与光感能力：记录系统沉浸材质支持、全局材质等级、应用材质配置、HDS 支持类型。 */
+  private logMaterialProbe(): void {
+    try {
+      const info = uiMaterial.getMaterialInfo();
+      hilog.info(DOMAIN, 'testTag',
+        'materialProbe immersive=%{public}s level=%{public}d state=%{public}d type=%{public}d hdsTypes=%{public}s osApi=%{public}d',
+        String(uiMaterial.isImmersiveMaterialSupported()), uiMaterial.getGlobalMaterialLevel(), info.state, info.type,
+        JSON.stringify(hdsMaterial.getSystemMaterialTypes()), deviceInfo.distributionOSApiVersion);
+    } catch (e) {
+      hilog.error(DOMAIN, 'testTag', 'materialProbe failed: %{public}s', JSON.stringify(e));
+    }
+  }
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     try {
@@ -15,6 +31,7 @@ export default class EntryAbility extends UIAbility {
       hilog.error(DOMAIN, 'testTag', 'Failed to set colorMode. Cause: %{public}s', JSON.stringify(err));
     }
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
+    this.logMaterialProbe();
   }
 
   onDestroy(): void {
