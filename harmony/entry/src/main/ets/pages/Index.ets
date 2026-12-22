@@ -15,6 +15,7 @@ import {
   ROUTE_NOVEL_READER,
   ROUTE_SETTINGS,
   ROUTE_VIEWER,
+  ROUTE_FAVORITES,
 } from '../common/Router';
 import { HeroAnchor } from '../common/Hero';
 import { Motion } from '../common/Motion';
@@ -60,14 +61,12 @@ interface TabItem {
   label: string;
 }
 
-// Dock icons mirror the upstream Android bottom bar (NexioIcons Promotions / Sort / Search /
-// FavoritesFill / ContactsCircle); 星标 uses the upstream Favorites -> FavoritesFill state pair.
+// 主导航 4 槽位（星标已迁出至「我的」页独立入口，由 showMineFavorites 控制显隐）。
 const TABS: TabItem[] = [
   { id: 0, icon: ICON_RECOMMEND, iconSelected: ICON_RECOMMEND_FILL, label: '推荐' },
   { id: 1, icon: ICON_RANKING, iconSelected: ICON_RANKING_FILL, label: '排行' },
   { id: 2, icon: ICON_SEARCH, iconSelected: ICON_SEARCH, label: '搜索' },
-  { id: 3, icon: ICON_FAVORITES, iconSelected: ICON_FAVORITES_FILL, label: '星标' },
-  { id: 4, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
+  { id: 3, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
 ];
 
 const TAB_SEARCH: number = 2;
@@ -142,6 +141,8 @@ struct Index {
       AppStorage.setOrCreate('ambientDock', ambientOn ? 1 : 0);
       const blurMode = normalizeDockBlurMode(await Prefs.getString('dock_blur_mode', 'balanced'));
       AppStorage.setOrCreate('dockBlurMode', blurMode);
+      const showMineFavorites = await Prefs.getBool('show_mine_favorites', true);
+      AppStorage.setOrCreate('showMineFavorites', showMineFavorites ? 1 : 0);
       if (ambientOn) {
         AmbientLight.start();
       }
@@ -665,6 +666,9 @@ struct Index {
     if (name === ROUTE_SETTINGS) {
       return '设置';
     }
+    if (name === ROUTE_FAVORITES) {
+      return '星标';
+    }
     if (name === ROUTE_DETAIL) {
       return '作品详情';
     }
@@ -784,6 +788,13 @@ struct Index {
           this.back();
         },
       })
+    } else if (route.name === ROUTE_FAVORITES) {
+      FavoritesPage({
+        onOpen: (r: Route) => {
+          this.open(r);
+        },
+        asRoute: true,
+      })
     } else if (route.name === ROUTE_SETTINGS) {
       SettingsPage({
         onOpen: (r: Route) => {
@@ -871,7 +882,7 @@ struct Index {
       }
       if (this.visitedTabs.indexOf(3) >= 0) {
         Column() {
-          FavoritesPage({
+          ProfilePage({
             onOpen: (r: Route) => {
               this.open(r);
             },
@@ -881,19 +892,6 @@ struct Index {
         .width('100%')
         .height('100%')
         .visibility(this.tab === 3 ? Visibility.Visible : Visibility.Hidden)
-      }
-      if (this.visitedTabs.indexOf(4) >= 0) {
-        Column() {
-          ProfilePage({
-            onOpen: (r: Route) => {
-              this.open(r);
-            },
-            activeTick: this.activeTickFor(4),
-          })
-        }
-        .width('100%')
-        .height('100%')
-        .visibility(this.tab === 4 ? Visibility.Visible : Visibility.Hidden)
       }
     }
     .width('100%')

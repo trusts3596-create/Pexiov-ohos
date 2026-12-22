@@ -20,6 +20,7 @@
 - 第三十轮（2026-12-22 14:20）：新增 `DockBlur.ets` 三档（off/balanced/frosted，默认 balanced）+ SettingsPage「Dock 模糊度」芯片与 Prefs 持久化；DockGlassCustom 用 `BackgroundBlurStyleOptions.scale`+动态层系数+同色系兜底，DockHdsNative 仅透传 `barBackgroundBlurStyle` 不叠手绘遮罩。Clean 0/0，HAP 16,832,208 B / `223e859b…`（旧包 `…-20261222-1418.hap`）已装真机；三档点选与冷启动持久化实测通过（已恢复均衡）。
 - 第三十一轮（2026-12-22 14:28）：修横屏→竖屏星标错位——`IllustGrid.columns` 改 `@Prop` 且五页改传基准 `AppState.columns`（不再传预展开列数），`effectiveColumns()` 实时按 `windowWidthVp` 重算；三列表页 `windowWidthVp` watch 重置 `headerH` 清除横屏留白缓存。Clean 0/0，HAP 16,838,736 B / `5058e40f…`（旧包 `…-20261222-1425.hap`）；竖屏星标 2 列 bounds 实测正常，3 连旋转需人工复测。
 - 第三十二轮（2026-12-22 14:40）：`GlassHeader` 加 `expandSafeArea(TOP)` 同色模糊延伸状态栏且 Transparent 不劫持控制中心；`DockMotion` 新增滚动收纳阈值（下 24vp 收/上 14vp 展/180ms 转向清零/260ms 冷却/onReachStart 回顶），发布 `dockHidden`，`DockGlassCustom` 平移淡出、`DockHdsNative` 走控制器官方隐藏动画，切 Tab/旋转/取消复位。Clean 0/0，HAP 16,843,617 B / `f0ecce50…`（旧包 `…-20261222-1435.hap`）已装真机；上滑收起/下滑展开/顶栏无接缝实测通过，控制中心手势与旋转待人工确认。
+- 第三十三轮（2026-12-22 14:55）：星标迁出 Dock/Side Rail → `ROUTE_FAVORITES` 独立 DivDestination 页 + ProfilePage 条件入口（角标 `favoriteCount`）+ SettingsPage `显示「星标」入口`（`showMineFavorites`/`show_mine_favorites` 默认 true 持久化）；Dock/侧栏收缩为 4 槽（我的=3），双轨同步。Clean 0/0，HAP 16,849,204 B / `35947a41…`（旧包 `…-20261222-1450.hap`）已装真机；4 槽 Dock、入口显隐开关与跳转实测通过。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 

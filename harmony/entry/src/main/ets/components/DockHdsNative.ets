@@ -6,8 +6,6 @@ import { Route } from '../common/Router';
 import { Theme } from './Glass';
 import {
   symbolOf,
-  ICON_FAVORITES,
-  ICON_FAVORITES_FILL,
   ICON_PROFILE,
   ICON_PROFILE_FILL,
   ICON_RANKING,
@@ -19,7 +17,6 @@ import {
 import { RecommendPage } from '../pages/RecommendPage';
 import { RankingPage } from '../pages/RankingPage';
 import { SearchPage } from '../pages/SearchPage';
-import { FavoritesPage } from '../pages/FavoritesPage';
 import { ProfilePage } from '../pages/ProfilePage';
 
 interface HdsTabItem {
@@ -33,8 +30,7 @@ const HDS_TABS: HdsTabItem[] = [
   { id: 0, icon: ICON_RECOMMEND, iconSelected: ICON_RECOMMEND_FILL, label: '推荐' },
   { id: 1, icon: ICON_RANKING, iconSelected: ICON_RANKING_FILL, label: '排行' },
   { id: 2, icon: ICON_SEARCH, iconSelected: ICON_SEARCH, label: '搜索' },
-  { id: 3, icon: ICON_FAVORITES, iconSelected: ICON_FAVORITES_FILL, label: '星标' },
-  { id: 4, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
+  { id: 3, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
 ];
 
 /**
@@ -174,7 +170,7 @@ export struct DockHdsNative {
       TabContent() {
         if (this.visited.indexOf(3) >= 0) {
           Column() {
-            FavoritesPage({
+            ProfilePage({
               onOpen: (r: Route) => {
                 this.onOpen(r);
               },
@@ -186,22 +182,6 @@ export struct DockHdsNative {
         }
       }
       .tabBar(this.tabBarOf(HDS_TABS[3]))
-
-      TabContent() {
-        if (this.visited.indexOf(4) >= 0) {
-          Column() {
-            ProfilePage({
-              onOpen: (r: Route) => {
-                this.onOpen(r);
-              },
-              activeTick: this.activeTickFor(4),
-            })
-          }
-          .width('100%')
-          .height('100%')
-        }
-      }
-      .tabBar(this.tabBarOf(HDS_TABS[4]))
     }
     .width('100%')
     .height('100%')

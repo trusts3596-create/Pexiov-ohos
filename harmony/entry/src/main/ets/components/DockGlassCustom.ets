@@ -7,8 +7,6 @@ import { dockBlurFactor, dockBlurScale, dockBlurStyle, dockScrimFor, normalizeDo
 import { Theme } from './Glass';
 import {
   Icon,
-  ICON_FAVORITES,
-  ICON_FAVORITES_FILL,
   ICON_PROFILE,
   ICON_PROFILE_FILL,
   ICON_RANKING,
@@ -29,8 +27,7 @@ const DOCK_TABS: DockTabItem[] = [
   { id: 0, icon: ICON_RECOMMEND, iconSelected: ICON_RECOMMEND_FILL, label: '推荐' },
   { id: 1, icon: ICON_RANKING, iconSelected: ICON_RANKING_FILL, label: '排行' },
   { id: 2, icon: ICON_SEARCH, iconSelected: ICON_SEARCH, label: '搜索' },
-  { id: 3, icon: ICON_FAVORITES, iconSelected: ICON_FAVORITES_FILL, label: '星标' },
-  { id: 4, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
+  { id: 3, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
 ];
 
 const DOCK_HEIGHT: number = 60;

@@ -27,3 +27,4 @@ export const ROUTE_SETTINGS: string = 'settings';
 export const ROUTE_LOGIN: string = 'login';
 export const ROUTE_DOWNLOADS: string = 'downloads';
 export const ROUTE_HIDDEN: string = 'hidden';
+export const ROUTE_FAVORITES: string = 'favorites';

@@ -2,6 +2,16 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第三十三轮）— 星标迁出 Dock/Side Rail，独立为「我的」页入口 + 设置开关
+
+- **设置项**：`SettingsPage.ets` 外观组新增 `显示「星标」入口` switchRow，写 `AppStorage('showMineFavorites')`（1/0）与 `Prefs('show_mine_favorites', bool)`，默认 `true`；`Index.aboutToAppear` 启动读取并发布 `showMineFavorites`。
+- **「我的」页入口**（`ProfilePage.ets`）：`ProfileEntry` 新增 `badge`；`entries()` 在 `showMineFavorites !== 0` 时插入「星标」行（`ICON_FAVORITES_FILL` + 副标题 + 角标 `AppState.favorites.length`），`openEntry` 打开新路由 `ROUTE_FAVORITES='favorites'`；不新建数据源，直接复用 `FavoritesPage`（`AppState.favorites`）。
+- **独立页面路由**（`Router.ets` / `Index.ets` / `FavoritesPage.ets`）：新增 `ROUTE_FAVORITES`，`Index.titleFor` 返回「星标」，`routeView` 渲染 `FavoritesPage({ asRoute: true })`（隐藏页内大标题，底部避让改为手势条安全区；玻璃顶栏/列表/同步逻辑复用）。
+- **槽位收缩**：`Index.TABS`、`DockGlassCustom.DOCK_TABS`、`DockHdsNative.HDS_TABS` 均移除星标，仅剩 推荐/排行/搜索/我的（id 0–3，我的=3）；`tabContent` 移除 favorites 分支并把 Profile 索引 4→3；Dock 拖拽 clamp/吸附与 `animateRailTo` 边界按 `TABS.length`/4 槽自动重算；HdsNative 同步移除 FavoritesPage TabContent。
+- 回归守卫：双轨 `USE_HDS_DOCK=false` 未变、横竖屏常驻槽位与列数修复、详情/看图无 `geometryTransition`、搜索页请求令牌/超时解锁、Dock 模糊三档、滚动收纳 Dock、侧栏拖拽均未改。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r43.log`）；新签名 HAP 16,849,204 B / sha256 `35947a416c2c773cf5c3eb1992094337408215875840fdb73403018e0cfffd34`，旧包归档 `…-20261222-1450.hap`，已装真机。
+- 真机自检：Dock 仅 4 槽（推荐/排行/搜索/我的，无星标）；我的页显示「星标」入口与角标 `2`，点击一次进入星标独立页（标题/卡片/同步按钮正常），返回正常；设置页 `显示「星标」入口` 关闭 → 我的页入口隐藏（首行变下载队列），重新开启 → 入口与角标恢复（`round43_*.json`）。快拖与旋转沿用 4 槽自动 clamp/既有驻留逻辑，未单独重跑真机旋转。
+
 ## 2026-12-22（第三十二轮）— 顶栏状态栏沉浸衔接 + 列表滚动收纳 Dock
 
 - **红圈顶栏沉浸衔接**（`Glass.ets GlassHeader`）：内层模糊列增加 `.expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])`，同色系 scrim（`#A6FFFFFF/#A6000000`）+ `COMPONENT_REGULAR` 模糊向上无缝延伸进状态栏区域，下缘 14vp 羽化不变；不添加任何自定义手势/pan，外层保持 `hitTestBehavior(HitTestMode.Transparent)`，非按钮区放行点击，系统控制中心从顶部下拉手势不被应用拦截。

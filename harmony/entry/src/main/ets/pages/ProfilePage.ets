@@ -1,9 +1,9 @@
 import { AppState } from '../common/AppState';
 import { Illust } from '../common/Types';
-import { Route, ROUTE_DOWNLOADS, ROUTE_HIDDEN, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
+import { Route, ROUTE_DOWNLOADS, ROUTE_FAVORITES, ROUTE_HIDDEN, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
-import { Icon, ICON_DOWNLOAD, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_SETTINGS } from '../components/Icon';
+import { Icon, ICON_DOWNLOAD, ICON_FAVORITES_FILL, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_SETTINGS } from '../components/Icon';
 import { Radius } from '../common/Radius';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
@@ -15,6 +15,7 @@ interface ProfileEntry {
   title: string;
   subtitle: string;
   action: string;
+  badge: string;
 }
 
 /**
@@ -26,6 +27,7 @@ export struct ProfilePage {
   onOpen: (route: Route) => void = () => {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
+  @StorageProp('showMineFavorites') showMineFavorites: number = 1;
   @State loggedIn: boolean = false;
   @State userName: string = '';
   @State userId: number = 0;
@@ -60,8 +62,18 @@ export struct ProfilePage {
 
   private entries(): ProfileEntry[] {
     const list: ProfileEntry[] = [];
-    const download: ProfileEntry = { icon: ICON_DOWNLOAD, title: '下载队列', subtitle: '批量保存原图、暂停与重试', action: ROUTE_DOWNLOADS };
-    const settings: ProfileEntry = { icon: ICON_SETTINGS, title: '设置', subtitle: '内容过滤、外观、下载、AI 翻译', action: ROUTE_SETTINGS };
+    if (this.showMineFavorites !== 0) {
+      const fav: ProfileEntry = {
+        icon: ICON_FAVORITES_FILL,
+        title: '星标',
+        subtitle: '本地星标作品 · 长按卡片可移除',
+        action: ROUTE_FAVORITES,
+        badge: '' + this.favoriteCount,
+      };
+      list.push(fav);
+    }
+    const download: ProfileEntry = { icon: ICON_DOWNLOAD, title: '下载队列', subtitle: '批量保存原图、暂停与重试', action: ROUTE_DOWNLOADS, badge: '' };
+    const settings: ProfileEntry = { icon: ICON_SETTINGS, title: '设置', subtitle: '内容过滤、外观、下载、AI 翻译', action: ROUTE_SETTINGS, badge: '' };
     list.push(download);
     list.push(settings);
     if (this.hiddenUnlocked) {
@@ -70,6 +82,7 @@ export struct ProfilePage {
         title: '隐藏媒体',
         subtitle: this.hiddenEnabled ? '已启用 · 独立媒体库与播放器' : '已解锁但未启用',
         action: ROUTE_HIDDEN,
+        badge: '',
       };
       list.push(hidden);
     }
@@ -77,7 +90,9 @@ export struct ProfilePage {
   }
 
   private openEntry(action: string): void {
-    if (action === ROUTE_DOWNLOADS) {
+    if (action === ROUTE_FAVORITES) {
+      this.onOpen(new Route(ROUTE_FAVORITES));
+    } else if (action === ROUTE_DOWNLOADS) {
       this.onOpen(new Route(ROUTE_DOWNLOADS));
     } else if (action === ROUTE_SETTINGS) {
       this.onOpen(new Route(ROUTE_SETTINGS));
@@ -144,6 +159,14 @@ export struct ProfilePage {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
+      if (item.badge.length > 0) {
+        Text(item.badge)
+          .fontSize(12)
+          .fontColor(Theme.textContrary)
+          .backgroundColor(Theme.accent2)
+          .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+          .borderRadius(Radius.capsule)
+      }
       Icon({ name: ICON_FORWARD, iconSize: 16, color: Theme.textMuted })
     }
     .width('100%')

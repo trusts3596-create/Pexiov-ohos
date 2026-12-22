@@ -19,6 +19,8 @@ export struct FavoritesPage {
   @StorageProp('windowWidthVp') @Watch('onWindowWidthChanged') windowWidthVp: number = 0;
   onOpen: (route: Route) => void = () => {
   };
+  /** true 表示作为「我的 → 星标」独立 NavDestination 页渲染（无底部 Dock 避让、标题由系统栏提供）。 */
+  @Prop asRoute: boolean = false;
   @State favorites: Illust[] = [];
   @State syncing: boolean = false;
   @State loggedIn: boolean = false;
@@ -34,10 +36,12 @@ export struct FavoritesPage {
   headerBar() {
     Column() {
       Row() {
-        Text('星标')
-          .fontSize(24)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Theme.textPrimary)
+        if (!this.asRoute) {
+          Text('星标')
+            .fontSize(24)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Theme.textPrimary)
+        }
         Blank()
         if (this.loggedIn) {
           Text(this.syncing ? '同步中…' : '同步公开收藏')
@@ -140,7 +144,12 @@ export struct FavoritesPage {
                 },
               })
             }
-            .padding({ left: gridMargin(), right: gridMargin(), top: this.headerH + 10, bottom: dockContentInset(this.bottomIndicatorHeight) })
+            .padding({
+              left: gridMargin(),
+              right: gridMargin(),
+              top: this.headerH + 10,
+              bottom: this.asRoute ? Math.max(this.bottomIndicatorHeight, 16) + 24 : dockContentInset(this.bottomIndicatorHeight),
+            })
             .width('100%')
             .constraintSize({ maxWidth: GRID_MAX_WIDTH })
           }

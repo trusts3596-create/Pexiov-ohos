@@ -26,6 +26,7 @@ export struct SettingsPage {
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @StorageProp('ambientDock') ambientDock: number = 1;
   @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
+  @StorageProp('showMineFavorites') showMineFavorites: number = 1;
   private state: AppState = AppState.get();
 
   @State r18: boolean = false;
@@ -215,6 +216,12 @@ export struct SettingsPage {
     safeToast(this.getUIContext(), 'Dock 模糊度：' + (normalized === 'off' ? '关闭' : (normalized === 'frosted' ? '磨砂' : '均衡')));
   }
 
+  private async setShowMineFavorites(enabled: boolean): Promise<void> {
+    AppStorage.setOrCreate('showMineFavorites', enabled ? 1 : 0);
+    await Prefs.putBool('show_mine_favorites', enabled);
+    safeToast(this.getUIContext(), enabled ? '已显示「我的」页星标入口' : '已隐藏「我的」页星标入口');
+  }
+
   private async setAmbientDock(enabled: boolean): Promise<void> {
     AppStorage.setOrCreate('ambientDock', enabled ? 1 : 0);
     await Prefs.putBool('ambient_dock', enabled);
@@ -390,6 +397,11 @@ export struct SettingsPage {
         ListItem() {
           this.switchRow('Dock 光感材质', '按环境光调整 Dock 底色的浓淡；关闭恢复固定档位', this.ambientDock !== 0, true, (v: boolean) => {
             this.setAmbientDock(v);
+          })
+        }
+        ListItem() {
+          this.switchRow('显示「星标」入口', '在「我的」页显示星标入口与数量角标；关闭后隐藏（本地数据保留）', this.showMineFavorites !== 0, true, (v: boolean) => {
+            this.setShowMineFavorites(v);
           })
         }
       }
