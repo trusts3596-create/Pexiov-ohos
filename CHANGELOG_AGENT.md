@@ -2,6 +2,16 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第二十九轮）— Dock 选中/滑块同步与速度吸附 / 搜索页并发解锁 / 侧栏拖拽 / 去灰紫色块
+
+- **Dock 拖拽丢目标与选中不同步**（`DockGlassCustom.ets`）：根因为 `activeTab` 是普通成员，父级 `switchTab` 后子组件不更新，选中图标停留在旧 Tab，滑块移到新 Tab（截图1），且 `onDockTap` 以旧 `activeTab` 判重会吞掉点击；另 `onDockPanEnd` 仅用 `dragHover`，快拖松手时易丢目标。修复：`@Prop @Watch('onActiveTabChanged') activeTab` 并在变化时 `animateSliderTo` 同步；`onDockPanStart` 以当前 `sliderX` 为起点；记录 `lastVelocityX`，`onDockPanEnd(velocityX)` 用 `clampDockX(sliderX + v*0.06)` 速度预测 + 最近槽吸附；`onActionCancel`/宽度变化统一 `resetDockTransient()` 复位并释放 DockMotion；根节点 `hitTestBehavior(Transparent)` 仅胶囊 Tab 槽位接收手势。
+- **搜索页选项防卡死**（`SearchPage.ets`）：`loadTags` 原 `try/finally` 缺失，异常会让 `tagsLoading` 永久 true；补 `try/catch/finally` + 8s 超时解锁（`tagsGuardTimer`，`aboutToDisappear` 清理）。`doSearch` 增加 `searchToken` 请求令牌与 `mode/sort/query` 快照，旧请求返回不覆盖新选项/不提前清 `loading`；异常 catch 解锁并提示；`selectMode`/排序同项连击直接忽略，避免重复并发请求。
+- **横屏 Side Rail 跟手拖拽**（`Index.ets`）：新增 `railDragging/railStartY/railHover/railLastVelocityY`，胶囊内 Column 绑定纵向 `PanGesture`：按下取当前 Tab 偏移，拖动 `railY=clamp(start+offsetY, 0, 4*58)` 跟手并触感切换 hover，松手按 `velocityY*0.06` 速度预测最近槽 spring 吸附（`animateRailTo` → `Motion.TAB_SLIDER_MS` + `curves.springMotion`），`onActionCancel` 回弹当前 Tab；拖拽期间图标/文字按 `railHover` 高亮；仅 ≥600vp 挂载，竖屏卸载无热区。
+- **去灰紫色块/统一材质**（`Glass.ets`、`DockGlassCustom.ets`）：`navHighlight` 由低透明蓝紫 hex 改为官方语义色 `Theme.bgElevated`（`$r('sys.color.ohos_id_color_component_normal')`），滑块/Side Rail 选中底为中性胶囊（文字/图标仍 `Theme.accent`）；`dockScrim` 改为与页面同色系 `#A6FFFFFF/#A6000000`，光感档位同步白/黑基色（暗 `#80/#4D`、浅 `#B3/#73`）；Dock 胶囊模糊改 `BlurStyle.COMPONENT_REGULAR`（与顶栏/Side Rail 一致），保留细边/高光/阴影与 `backdropBlur` 动态层。
+- 保留：双轨开关 `USE_HDS_DOCK=false` 未旁路、横竖屏常驻槽位不重建、详情/看图无 `geometryTransition`、设置整行热区+导航锁。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r39.log`）；新签名 HAP 16,815,024 B / sha256 `6fa0c354b0ea5894776363ee1d3e785fc0c753ec00ecf0c3a3f1b66ca8fd700d`，旧包归档 `…-20261222-1410.hap`，已装真机。
+- 真机自检：竖屏顶栏采样纯白 (255,255,255) 与页面同色；Dock 点「搜索」→ 搜索页正常、再点「推荐」→ 恢复推荐（`round39_search.json`/`round39_back_rec.json`），选中/滑块同步修复；测试中设备发生一次横屏状态（`round39_after_drag.json` 捕获 Side Rail 5 项 + 4 列网格），随后自动回竖屏；快速拖拽与搜索选项连击在设备被手动旋转/触屏干扰下未完成完整断言，留待人工复测。
+
 ## 2026-12-22（第二十八轮）— 横竖屏互切整页刷新止血
 
 - **根因**：`Index.ets` 主壳 `Row` 内 `if (this.useRail()) { this.railWrap() }` 作为第一个子节点条件插拔；跨 600vp 时子节点位置漂移，ArkUI 重建其后的内容 `Column` → `tabContent()` 整棵页面子树销毁重建 → `RecommendPage/RankingPage/SearchPage/FavoritesPage/ProfilePage` `aboutToAppear` 重新触发 `reload()/load()`，表现为整页刷新、滚动位置丢失、图片重新加载。`activeTick/visibleTick/routes` 在旋转中未变化，但重建重跑了加载逻辑。

@@ -45,7 +45,7 @@ const DOCK_BLUR_MAX: number = 24;
  */
 @Component
 export struct DockGlassCustom {
-  activeTab: number = 0;
+  @Prop @Watch('onActiveTabChanged') activeTab: number = 0;
   onSelect: (id: number) => void = () => {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
@@ -60,6 +60,14 @@ export struct DockGlassCustom {
   @State sliderScale: number = 1;
   private dragging: boolean = false;
   private dragStartX: number = 0;
+  private lastVelocityX: number = 0;
+
+  /** 父级 Tab 变化（点选/返回历史/切换）时同步滑块，避免选中态与滑块错位。 */
+  onActiveTabChanged(): void {
+    if (!this.dragging) {
+      this.animateSliderTo(this.activeTab);
+    }
+  }
 
   private highlightTab(): number {
     return this.dragHover >= 0 ? this.dragHover : this.activeTab;
@@ -89,6 +97,7 @@ export struct DockGlassCustom {
       return;
     }
     const targetX = this.clampDockX(id * this.dockTabWidth);
+    this.dragHover = -1;
     this.getUIContext().animateTo({
       duration: Motion.TAB_SLIDER_MS,
       curve: curves.springMotion(0.32, 0.9),
@@ -128,7 +137,8 @@ export struct DockGlassCustom {
       return;
     }
     this.dragging = true;
-    this.dragStartX = this.activeTab * this.dockTabWidth;
+    this.dragStartX = this.clampDockX(this.sliderX);
+    this.lastVelocityX = 0;
     this.dragHover = this.activeTab;
     DockMotion.report(0.3);
   }
@@ -139,6 +149,7 @@ export struct DockGlassCustom {
     }
     const x = this.clampDockX(this.dragStartX + offsetX);
     this.sliderX = x;
+    this.lastVelocityX = velocityX;
     const hover = this.nearestTabForX(x);
     if (hover !== this.dragHover) {
       this.dragHover = hover;
@@ -147,12 +158,15 @@ export struct DockGlassCustom {
     DockMotion.dragVelocity(velocityX);
   }
 
-  private onDockPanEnd(): void {
+  private onDockPanEnd(velocityX: number): void {
     if (!this.dragging) {
       return;
     }
     DockMotion.release();
-    const target = this.dragHover >= 0 ? this.dragHover : this.nearestTabForX(this.sliderX);
+    const v = Math.abs(velocityX) > 0 ? velocityX : this.lastVelocityX;
+    // 连续位移 + 速度预测吸附（0.06s 前瞻）并 clamp 到 Dock 边界。
+    const predicted = this.clampDockX(this.sliderX + v * 0.06);
+    const target = this.nearestTabForX(predicted);
     this.dragging = false;
     this.dragHover = -1;
     if (this.dockTabWidth <= 0) {
@@ -168,11 +182,13 @@ export struct DockGlassCustom {
     if (target !== this.activeTab) {
       this.onSelect(target);
     }
+    this.lastVelocityX = 0;
     Haptics.light();
   }
 
   private onDockPanCancel(): void {
     if (this.dragging) {
+      this.lastVelocityX = 0;
       this.resetDockTransient();
     }
   }
@@ -194,6 +210,7 @@ export struct DockGlassCustom {
   private resetDockTransient(): void {
     this.dragging = false;
     this.dragHover = -1;
+    this.lastVelocityX = 0;
     DockMotion.release();
     if (this.dockTabWidth > 0) {
       this.sliderX = this.clampDockX(this.activeTab * this.dockTabWidth);
@@ -208,12 +225,12 @@ export struct DockGlassCustom {
     if (this.ambientDock === 0) {
       return Theme.dockScrim;
     }
-    const hex = Theme.isLight() ? 'F7F8FA' : '000000';
+    const hex = Theme.isLight() ? 'FFFFFF' : '000000';
     if (this.ambientLevel === 2) {
-      return (Theme.isLight() ? '#80' : '#66') + hex;
+      return (Theme.isLight() ? '#B3' : '#80') + hex;
     }
     if (this.ambientLevel === 0) {
-      return (Theme.isLight() ? '#4D' : '#38') + hex;
+      return (Theme.isLight() ? '#73' : '#4D') + hex;
     }
     return Theme.dockScrim;
   }
@@ -272,8 +289,8 @@ export struct DockGlassCustom {
               .onActionUpdate((event: GestureEvent) => {
                 this.onDockPanUpdate(event.offsetX, event.velocityX);
               })
-              .onActionEnd(() => {
-                this.onDockPanEnd();
+              .onActionEnd((event: GestureEvent) => {
+                this.onDockPanEnd(event.velocityX);
               })
               .onActionCancel(() => {
                 this.onDockPanCancel();
@@ -302,7 +319,7 @@ export struct DockGlassCustom {
       .constraintSize({ maxWidth: 560 })
       .height(DOCK_HEIGHT)
       .borderRadius(Radius.large)
-      .backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })
+      .backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })
       .backgroundColor(this.dockScrim())
       .shadow({ radius: 24, color: Theme.dockShadow, offsetX: 0, offsetY: 6 })
       .clip(true)

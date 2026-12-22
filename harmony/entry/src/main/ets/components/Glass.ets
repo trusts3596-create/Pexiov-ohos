@@ -112,14 +112,14 @@ export class Theme {
     return Theme.light ? '#66000000' : '#99000000';
   }
 
-  /** 导航高亮底：Side Rail 选中项与官方 HdsTabs 选中层级一致的轻量品牌色胶囊底。 */
-  static get navHighlight(): string {
-    return Theme.light ? '#240A59F7' : '#330A59F7';
+  /** 导航高亮底：使用官方语义组件底色（中性胶囊，消除灰紫色块），选中项文字/图标仍用 Theme.accent。 */
+  static get navHighlight(): ResourceColor {
+    return Theme.bgElevated;
   }
 
-  /** Dock 轻量中性着色层：配合 backgroundBlurStyle 实时模糊，低不透明度避免实底硬切背后文字。 */
+  /** Dock 轻量同色系兜底：与页面底色一致（浅白/暗黑）的低不透明度着色，配合官方 backgroundBlurStyle。 */
   static get dockScrim(): string {
-    return Theme.light ? '#66F7F8FA' : '#4D000000';
+    return Theme.light ? '#A6FFFFFF' : '#A6000000';
   }
 
   /** Dock 边缘边界：高光渐变之外的极细轮廓线（浅色半透明深边，暗色半透明亮边）。 */
@@ -131,8 +131,8 @@ export class Theme {
     return Theme.light ? 0.75 : 0.5;
   }
 
-  /** Dock 选中滑块：低饱和品牌色轻量高亮胶囊（替代实心蓝块）。 */
-  static get dockSlider(): string {
+  /** Dock 选中滑块：与 Side Rail 一致的官方语义中性高亮胶囊。 */
+  static get dockSlider(): ResourceColor {
     return this.navHighlight;
   }
 

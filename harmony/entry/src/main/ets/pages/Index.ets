@@ -105,6 +105,10 @@ struct Index {
   // Side Rail / Dock 形态跟踪：跨断点翻转时复位 Dock 瞬态，防滑块/模糊残留。
   // Side Rail 滑动指示块纵向偏移（52 项高 + 6 间距逐项步进，动画与 Dock 滑块同档 Motion.TAB_SLIDER_MS）。
   @State railY: number = 0;
+  @State railHover: number = -1;
+  private railDragging: boolean = false;
+  private railStartY: number = 0;
+  private railLastVelocityY: number = 0;
   // 环境光档位（AmbientLight 发布）：0 弱光 / 1 正常 / 2 强光；NORMAL 档 scrim 与旧值一致。
   @StorageProp('ambientDock') @Watch('onAmbientDock') ambientDock: number = 1;
   private topInsetPx: number = 0;
@@ -325,7 +329,7 @@ struct Index {
   }
 
   private animateRailTo(id: number): void {
-    const targetY = id * 58;
+    const targetY = this.clampRailY(id * 58);
     if (this.useRail()) {
       this.getUIContext().animateTo({
         duration: Motion.TAB_SLIDER_MS,
@@ -335,6 +339,69 @@ struct Index {
       });
     } else {
       this.railY = targetY;
+    }
+  }
+
+  private clampRailY(y: number): number {
+    const maxY = (TABS.length - 1) * 58;
+    if (y < 0) {
+      return 0;
+    }
+    if (y > maxY) {
+      return maxY;
+    }
+    return y;
+  }
+
+  private railActiveId(): number {
+    return this.railHover >= 0 ? this.railHover : this.tab;
+  }
+
+  private onRailPanStart(): void {
+    this.railDragging = true;
+    this.railStartY = this.clampRailY(this.tab * 58);
+    this.railY = this.railStartY;
+    this.railHover = this.tab;
+    this.railLastVelocityY = 0;
+    this.hapticLight();
+  }
+
+  private onRailPanUpdate(offsetY: number, velocityY: number): void {
+    const y = this.clampRailY(this.railStartY + offsetY);
+    this.railY = y;
+    this.railLastVelocityY = velocityY;
+    const hover = Math.max(0, Math.min(TABS.length - 1, Math.round(y / 58)));
+    if (hover !== this.railHover) {
+      this.railHover = hover;
+      this.hapticLight();
+    }
+  }
+
+  private onRailPanEnd(velocityY: number): void {
+    if (!this.railDragging) {
+      return;
+    }
+    const v = Math.abs(velocityY) > 0 ? velocityY : this.railLastVelocityY;
+    const predicted = this.clampRailY(this.railY + v * 0.06);
+    const target = Math.max(0, Math.min(TABS.length - 1, Math.round(predicted / 58)));
+    this.railDragging = false;
+    this.railHover = -1;
+    this.railLastVelocityY = 0;
+    if (target !== this.tab) {
+      this.switchTab(target);
+      this.animateRailTo(target);
+    } else {
+      this.animateRailTo(target);
+    }
+    this.hapticLight();
+  }
+
+  private onRailPanCancel(): void {
+    if (this.railDragging) {
+      this.railDragging = false;
+      this.railHover = -1;
+      this.railLastVelocityY = 0;
+      this.animateRailTo(this.tab);
     }
   }
 
@@ -844,14 +911,14 @@ struct Index {
         ForEach(TABS, (item: TabItem) => {
           Column({ space: 3 }) {
             Icon({
-              name: this.tab === item.id ? item.iconSelected : item.icon,
+              name: this.railActiveId() === item.id ? item.iconSelected : item.icon,
               iconSize: 21,
-              color: this.tab === item.id ? Theme.accent : Theme.textSecondary,
+              color: this.railActiveId() === item.id ? Theme.accent : Theme.textSecondary,
             })
             Text(item.label)
               .fontSize(10)
-              .fontWeight(this.tab === item.id ? FontWeight.Medium : FontWeight.Regular)
-              .fontColor(this.tab === item.id ? Theme.accent : Theme.textSecondary)
+              .fontWeight(this.railActiveId() === item.id ? FontWeight.Medium : FontWeight.Regular)
+              .fontColor(this.railActiveId() === item.id ? Theme.accent : Theme.textSecondary)
           }
           .width(52)
           .height(52)
@@ -868,6 +935,21 @@ struct Index {
       }
       .padding(6)
       .alignItems(HorizontalAlign.Center)
+      .gesture(
+        PanGesture({ direction: PanDirection.Vertical, distance: 4 })
+          .onActionStart(() => {
+            this.onRailPanStart();
+          })
+          .onActionUpdate((event: GestureEvent) => {
+            this.onRailPanUpdate(event.offsetY, event.velocityY);
+          })
+          .onActionEnd((event: GestureEvent) => {
+            this.onRailPanEnd(event.velocityY);
+          })
+          .onActionCancel(() => {
+            this.onRailPanCancel();
+          }),
+      )
     }
     .borderRadius(Radius.large)
     .backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })

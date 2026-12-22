@@ -245,6 +245,8 @@ export struct SearchPage {
   private searchController: SearchController = new SearchController();
   private backHandler: () => boolean = () => this.handleBackKey();
   private suggestTimer: number = -1;
+  private tagsGuardTimer: number = -1;
+  private searchToken: number = 0;
   private suggestCache: Map<string, string[]> = new Map<string, string[]>();
 
   aboutToAppear(): void {
@@ -258,6 +260,11 @@ export struct SearchPage {
   aboutToDisappear(): void {
     NavManager.removeInterceptorIf('tab:search', this.backHandler);
     this.cancelSuggestionTimer();
+    if (this.tagsGuardTimer >= 0) {
+      clearTimeout(this.tagsGuardTimer);
+      this.tagsGuardTimer = -1;
+    }
+    this.tagsLoading = false;
     this.onEditingChange(false);
   }
 
@@ -440,8 +447,26 @@ export struct SearchPage {
       return;
     }
     this.tagsLoading = true;
-    const items = await TagWallService.load(TAGS_EXPANDED);
-    this.tagsLoading = false;
+    // 超时兜底解锁：网络挂起/异常不会让「热门标签」永久停在加载态。
+    if (this.tagsGuardTimer >= 0) {
+      clearTimeout(this.tagsGuardTimer);
+    }
+    this.tagsGuardTimer = setTimeout(() => {
+      this.tagsGuardTimer = -1;
+      this.tagsLoading = false;
+    }, 8000);
+    let items: RecommendedTagItem[] = [];
+    try {
+      items = await TagWallService.load(TAGS_EXPANDED);
+    } catch (e) {
+      items = [];
+    } finally {
+      if (this.tagsGuardTimer >= 0) {
+        clearTimeout(this.tagsGuardTimer);
+        this.tagsGuardTimer = -1;
+      }
+      this.tagsLoading = false;
+    }
     this.tags = items;
     let missing = 0;
     items.forEach((item: RecommendedTagItem) => {
@@ -453,6 +478,7 @@ export struct SearchPage {
       setTimeout(() => {
         TagWallService.fillMissing(items).then((filled: RecommendedTagItem[]) => {
           this.tags = filled;
+        }).catch((err: Error) => {
         });
       }, 3500);
     }
@@ -504,6 +530,9 @@ export struct SearchPage {
   }
 
   private selectMode(m: string): void {
+    if (this.mode === m) {
+      return;
+    }
     this.mode = m;
     this.page = 1;
     this.scheduleRealSuggestions();
@@ -531,10 +560,17 @@ export struct SearchPage {
     if (this.mode === 'works' && !reset && this.endReached) {
       return;
     }
+    const token = ++this.searchToken;
+    const modeAt = this.mode;
+    const sortAt = this.sort;
+    const queryAt = this.query.trim();
     this.loading = true;
     try {
-      if (this.mode === 'works') {
-        const result = await PixivService.searchFiltered(this.query, reset ? 1 : this.page, this.sort, '', '', reset ? '' : this.nextUrl);
+      if (modeAt === 'works') {
+        const result = await PixivService.searchFiltered(queryAt, reset ? 1 : this.page, sortAt, '', '', reset ? '' : this.nextUrl);
+        if (token !== this.searchToken) {
+          return;
+        }
         if (result.error.length > 0 && result.items.length === 0) {
           this.error = result.error;
         } else {
@@ -551,19 +587,33 @@ export struct SearchPage {
           this.nextUrl = result.nextUrl;
           this.endReached = result.endReached;
         }
-      } else if (this.mode === 'users') {
-        this.users = await PixivService.searchUsers(this.query);
+      } else if (modeAt === 'users') {
+        const users = await PixivService.searchUsers(queryAt);
+        if (token !== this.searchToken) {
+          return;
+        }
+        this.users = users;
         if (PixivService.lastError.length > 0 && this.users.length === 0) {
           this.error = PixivService.lastError;
         }
       } else {
-        this.novels = await PixivService.novelSearch(this.query, this.page);
+        const novels = await PixivService.novelSearch(queryAt, this.page);
+        if (token !== this.searchToken) {
+          return;
+        }
+        this.novels = novels;
         if (PixivService.lastError.length > 0 && this.novels.length === 0) {
           this.error = PixivService.lastError;
         }
       }
+    } catch (e) {
+      if (token === this.searchToken) {
+        this.error = '搜索失败，请检查网络后重试';
+      }
     } finally {
-      this.loading = false;
+      if (token === this.searchToken) {
+        this.loading = false;
+      }
     }
   }
 
@@ -948,6 +998,9 @@ export struct SearchPage {
                 .fontColor(this.sort === s.value ? Theme.accent : Theme.textSecondary)
                 .padding({ left: 8, right: 8, top: 6, bottom: 6 })
                 .onClick(() => {
+                  if (this.sort === s.value) {
+                    return;
+                  }
                   this.sort = s.value;
                   if (this.searched) {
                     this.doSearch(true);
