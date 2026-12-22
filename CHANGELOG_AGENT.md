@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第二十六轮）— 竖屏复用共享 GlassHeader 模糊/羽化顶栏
+
+- **共享组件**（`Glass.ets GlassHeader`）：抽离 `@BuilderParam content` + `onHeight` 回调，内部统一 `backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })` + `backgroundColor(Theme.headerScrim)`（浅 `#8CF7F8FA`/暗 `#80000000` 轻量兜底，禁止纯白实底）+ 14vp `linearGradient` 下缘羽化（`headerScrim → headerFade`）；非按钮层 `hitTestBehavior(Transparent)` 放行列表滚动与控件点击，羽化层 `None`；`onAreaChange` 挂在外层测完整高度（含羽化）。
+- **三页接入**（`RecommendPage/RankingPage/FavoritesPage`）：删除各自 `wideHeader()/glassHeader()` 分支，竖屏/横屏一律使用 `GlassHeader { headerBar() }` 覆盖顶栏；首屏滚动列统一 `top: headerH + 10`（实测外层高度，首屏卡片 y=353 对顶栏底 y=323 留约 10vp，无遮挡）；不再区分横竖屏。
+- **边界保持**：`Index.ets` Dock/Side Rail 未改动（竖屏悬浮 Dock 仍居中胶囊 bounds `[38,2596][1237,2775]`）；`ActorPage` 顺带保留既有未提交的 `gridColumns/gridMargin/GRID_MAX_WIDTH` 统一补丁。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r36.log`）；新签名 HAP 16,750,224 B / sha256 `dc87074c1b6c29c618955ec5b63be59bf4d377b2516e4326a0ec2bd9eb45052e`，旧包归档 `…-20261222-1345.hap`，已装真机。
+- 真机自检：竖屏顶栏 bounds y133–323（模糊区内采样随下方卡片变化 (236,234,235)），首屏卡片 y=353 不遮挡；上滑后卡片进入 y=133 顶栏之下仍被羽化/模糊覆盖；Dock 与切页、设置入口未受影响。暗色与横屏（无 hdc 旋转）沿用同一 `GlassHeader` 逻辑，待人工复测。
+
 ## 2026-12-22（第二十五轮）— 局部回滚 HdsTabs 恢复悬浮 Dock + 横屏 Side Rail 玻璃质感
 
 - **回滚止血**：HdsTabs 虽能编译并在真机渲染，但 LMR-AL00 系统缺少 `ohos_hmos_hds_tab_pattern` 资源，`barFloatingStyle` 无效、底栏退化为整宽白条（无悬浮/模糊质感）。按用户策略暂停 HdsTabs 强行替换，`Index.ets`/`SettingsPage.ets`/`build-profile.json5` 恢复到 `5335b9b`（自绘悬浮 Dock：`COMPONENT_THICK` 背景模糊 + 轻量中性 scrim + 高光/描边层 + 漫反射阴影 + 淡蓝胶囊滑块；恢复「Dock 光感材质」设置与 AmbientLight；compatibleSdkVersion 回 5.0.5(17)）；`Glass.ets` 保留并恢复 `dockScrim/dockBorder/dockBorderWidth/dockSlider/dockShadow` token。保留不动的文件：`RecommendPage/RankingPage/FavoritesPage`（横屏顶栏 `COMPONENT_THICK` 模糊 + 14vp 羽化 + 首屏 `top: headerH+10`）、`IllustGrid.effectiveColumns()`、`DetailPage/ViewerPage/IllustCard`（无 `geometryTransition`、缩略图缓存隔离/pin、历史延后单次写入）、`SettingsPage` 整行热区 + 导航锁。

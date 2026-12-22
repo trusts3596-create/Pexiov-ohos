@@ -6,7 +6,7 @@ import { heroIdFor } from '../common/Hero';
 import { Haptics } from '../common/Haptics';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
-import { GRID_MAX_WIDTH, GlassBackground, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GRID_MAX_WIDTH, GlassBackground, GlassHeader, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { Icon, ICON_REFRESH } from '../components/Icon';
@@ -27,11 +27,6 @@ export struct RecommendPage {
   @State headerH: number = 56;
   @Prop @Watch('onActiveTick') activeTick: number = 0;
   private loadedOnce: boolean = false;
-
-  /** 横屏/宽屏（≥600vp，与 Side Rail 同断点）：顶栏悬浮 + 材质模糊，列表首屏加顶部留白。 */
-  private wideHeader(): boolean {
-    return this.windowWidthVp >= 600;
-  }
 
   @Builder
   headerBar() {
@@ -57,31 +52,6 @@ export struct RecommendPage {
     }
     .width('100%')
     .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 8 })
-  }
-
-  /** 横屏顶栏：官方 backgroundBlurStyle 实时模糊 + 轻量兜底 + 下缘羽化渐隐。 */
-  @Builder
-  glassHeader() {
-    Column() {
-      Column() {
-        this.headerBar()
-      }
-      .width('100%')
-      .backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })
-      .backgroundColor(Theme.headerScrim)
-      .onAreaChange((oldValue: Area, newValue: Area) => {
-        this.headerH = Number(newValue.height);
-      })
-      .hitTestBehavior(HitTestMode.Transparent)
-      Row()
-        .width('100%')
-        .height(14)
-        .linearGradient({ angle: 180, colors: [[Theme.headerScrim, 0], [Theme.headerFade, 1]] })
-        .hitTestBehavior(HitTestMode.None)
-    }
-    .width('100%')
-    .position({ x: 0, y: 0 })
-    .hitTestBehavior(HitTestMode.Transparent)
   }
 
   aboutToAppear(): void {
@@ -146,10 +116,6 @@ export struct RecommendPage {
     Stack({ alignContent: Alignment.TopStart }) {
       GlassBackground()
       Column() {
-        if (!this.wideHeader()) {
-          this.headerBar()
-        }
-
         if (!this.loggedIn) {
           Column({ space: 12 }) {
             Text('登录后可查看个性化推荐')
@@ -217,7 +183,7 @@ export struct RecommendPage {
                   .margin({ top: 4, bottom: 8 })
               }
             }
-            .padding({ left: gridMargin(), right: gridMargin(), top: this.wideHeader() ? this.headerH + 10 : 0, bottom: dockContentInset(this.bottomIndicatorHeight) })
+            .padding({ left: gridMargin(), right: gridMargin(), top: this.headerH + 10, bottom: dockContentInset(this.bottomIndicatorHeight) })
             .width('100%')
             .constraintSize({ maxWidth: GRID_MAX_WIDTH })
           }
@@ -232,8 +198,12 @@ export struct RecommendPage {
       }
       .width('100%')
       .height('100%')
-    if (this.wideHeader()) {
-      this.glassHeader()
+    GlassHeader({
+      onHeight: (h: number) => {
+        this.headerH = h;
+      },
+    }) {
+      this.headerBar()
     }
   }
   .width('100%')

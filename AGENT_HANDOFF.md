@@ -13,6 +13,7 @@
 - 第二十三轮（2026-12-22 13:35）：底部导航改为官方 `@kit.UIDesignKit` `HdsTabs`（删除自绘 Dock/滑块/模糊层与旧光感设置），`BottomTabBarStyle+TabBarSymbol(对象字面量)`+`barFloatingStyle(hdsMaterial ADAPTIVE)`+`barBackgroundBlurStyle`，≥600vp 条件卸载 HdsTabs 保留 Side Rail；compatibleSdkVersion 升至 6.1.0(23)；真机 LMR-AL00 缺 `ohos_hmos_hds_tab_pattern` 资源 → 悬浮样式降级为原生标准页签栏（如实记录）；Clean 0/0，HAP 16,711,624 B / `c1b5c8aa…` 已装真机，实测切页与设置一次即进正常。
 - 第二十四轮（2026-12-22 13:40）：竖屏 HdsTabs 补底部手势安全区；横屏（≥600vp）推荐/排行/星标顶栏改悬浮 `COMPONENT_THICK` 实时模糊 + 14vp 羽化渐变 + 轻兜底，Transparent 放行滚动，首屏 top=headerH+10；`IllustGrid.effectiveColumns()` 修复旋转后星标等少条目沿用旧列撑成巨图。Clean 0/0，HAP 16,725,613 B / `270cc50b…` 已装真机；竖屏 Dock 位置/切页/设置一次即进实测通过，横屏项待空闲旋转复测。
 - 第二十五轮（2026-12-22 13:42）：回滚 HdsTabs（真机缺 `ohos_hmos_hds_tab_pattern` 致整宽白条）恢复悬浮 Dock 与旧光感设置，保留横屏顶栏模糊/羽化与网格列数修复；Side Rail 改悬浮玻璃胶囊 + `navHighlight` 轻选中态 + accent 语义色。Clean 0/0，HAP 16,760,583 B / `3c8b7915…`（旧包 `…-20261222-1340.hap`）；真机实测悬浮 Dock/切页/设置一次即进/详情返回正常，横屏项待人工旋转复测。
+- 第二十六轮（2026-12-22 13:48）：抽出共享 `GlassHeader`（`COMPONENT_THICK` 模糊 + 轻兜底 + 14vp 羽化 + Transparent/None 命中 + 外层 onAreaChange），推荐/排行/星标竖屏横屏统一复用，首屏 `top: headerH+10`；Dock 未动。Clean 0/0，HAP 16,750,224 B / `dc87074c…` 已装真机；竖屏实测顶栏模糊/羽化与首屏避让正常，暗色与横屏待人工复测。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 

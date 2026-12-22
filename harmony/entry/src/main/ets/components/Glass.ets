@@ -191,6 +191,44 @@ export struct GlassBackground {
   }
 }
 
+/**
+ * 共享顶栏材质壳层（竖屏/横屏统一）：官方 backgroundBlurStyle 实时模糊 + 轻量兜底色 +
+ * 14vp 下缘羽化渐隐。非按钮区域 hitTestBehavior(Transparent) 放行下方列表滚动与点击。
+ */
+@Component
+export struct GlassHeader {
+  @BuilderParam content: () => void = this.empty;
+  onHeight: (height: number) => void = () => {
+  };
+
+  @Builder
+  empty() {
+  }
+
+  build() {
+    Column() {
+      Column() {
+        this.content()
+      }
+      .width('100%')
+      .backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })
+      .backgroundColor(Theme.headerScrim)
+      .hitTestBehavior(HitTestMode.Transparent)
+      Row()
+        .width('100%')
+        .height(14)
+        .linearGradient({ angle: 180, colors: [[Theme.headerScrim, 0], [Theme.headerFade, 1]] })
+        .hitTestBehavior(HitTestMode.None)
+    }
+    .width('100%')
+    .position({ x: 0, y: 0 })
+    .onAreaChange((oldValue: Area, newValue: Area) => {
+      this.onHeight(Number(newValue.height));
+    })
+    .hitTestBehavior(HitTestMode.Transparent)
+  }
+}
+
 /** 作品卡片：等比封面 + 标题 + 收藏数 + 分级/多页角标。 */
 @Component
 export struct IllustCard {

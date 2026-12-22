@@ -5,7 +5,7 @@ import { heroIdFor } from '../common/Hero';
 import { Haptics } from '../common/Haptics';
 import { PixivService } from '../services/PixivService';
 import { AuthService } from '../services/AuthService';
-import { GRID_MAX_WIDTH, GlassBackground, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
+import { GRID_MAX_WIDTH, GlassBackground, GlassHeader, gridColumns, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
@@ -24,11 +24,6 @@ export struct FavoritesPage {
   @State loggedIn: boolean = false;
   @State headerH: number = 78;
   @Prop @Watch('onActiveTick') activeTick: number = 0;
-
-  /** 横屏/宽屏（≥600vp）：顶栏悬浮模糊，列表首屏加顶部留白。 */
-  private wideHeader(): boolean {
-    return this.windowWidthVp >= 600;
-  }
 
   @Builder
   headerBar() {
@@ -60,30 +55,6 @@ export struct FavoritesPage {
         .padding({ left: gridMargin(), right: gridMargin(), bottom: 8 })
     }
     .width('100%')
-  }
-
-  @Builder
-  glassHeader() {
-    Column() {
-      Column() {
-        this.headerBar()
-      }
-      .width('100%')
-      .backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })
-      .backgroundColor(Theme.headerScrim)
-      .onAreaChange((oldValue: Area, newValue: Area) => {
-        this.headerH = Number(newValue.height);
-      })
-      .hitTestBehavior(HitTestMode.Transparent)
-      Row()
-        .width('100%')
-        .height(14)
-        .linearGradient({ angle: 180, colors: [[Theme.headerScrim, 0], [Theme.headerFade, 1]] })
-        .hitTestBehavior(HitTestMode.None)
-    }
-    .width('100%')
-    .position({ x: 0, y: 0 })
-    .hitTestBehavior(HitTestMode.Transparent)
   }
 
   aboutToAppear(): void {
@@ -147,10 +118,6 @@ export struct FavoritesPage {
     Stack({ alignContent: Alignment.TopStart }) {
       GlassBackground()
       Column() {
-        if (!this.wideHeader()) {
-          this.headerBar()
-        }
-
         if (this.favorites.length === 0) {
           StatusHint({ text: '还没有星标作品。\n在作品详情点「收藏」即可加入本地星标。', loading: false })
         } else {
@@ -168,7 +135,7 @@ export struct FavoritesPage {
                 },
               })
             }
-            .padding({ left: gridMargin(), right: gridMargin(), top: this.wideHeader() ? this.headerH + 10 : 0, bottom: dockContentInset(this.bottomIndicatorHeight) })
+            .padding({ left: gridMargin(), right: gridMargin(), top: this.headerH + 10, bottom: dockContentInset(this.bottomIndicatorHeight) })
             .width('100%')
             .constraintSize({ maxWidth: GRID_MAX_WIDTH })
           }
@@ -183,8 +150,12 @@ export struct FavoritesPage {
       }
       .width('100%')
       .height('100%')
-    if (this.wideHeader()) {
-      this.glassHeader()
+    GlassHeader({
+      onHeight: (h: number) => {
+        this.headerH = h;
+      },
+    }) {
+      this.headerBar()
     }
   }
   .width('100%')
