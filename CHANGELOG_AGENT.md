@@ -2,6 +2,15 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第三十九轮）— 搜索栏与内容选项「光圈」（极轻外缘光圈 + 分段联动 + Dock 材质对齐）
+
+- **共享光圈色板**（`Glass.ets` Theme）：新增 `haloRing`（极轻品牌色 1vp 级描边，浅 `#4D007DFF` / 暗 `#59007DFF`）与 `haloGlow`（0 偏移 shadow 辉光，浅 `#26007DFF` / 暗 `#33007DFF`），沿用 `headerScrim/headerFade` 的明暗双字面量模式；因 `Theme.accent` 是官方语义 Resource 无法叠加透明度，光圈层用固定低透明度品牌蓝，仅出现在交互瞬间，不与 Dock 兜底 scrim 形成常驻色差。
+- **搜索栏光圈**（`SearchPage.ets`）：新增 `@State fieldFocus` 与 `fieldHalo()` builder（100%×100% 胶囊层 `border(1.3, haloRing)` + `shadow(radius 12, haloGlow, offsetY 0)` + `opacity(focus?1:0)` + 220ms EaseOut + `hitTestBehavior(None)`），以 `.overlay()` 挂在 Search 组件上；`.onFocus/.onBlur` 驱动收放——聚焦/按压即聚焦呈现光圈，失焦/取消（`stopEditing` 触发 blur）干净回收；光圈仅边缘描边+外缘辉光，不遮盖文字与图标；未触碰搜索提交/联想/历史/输入法时序。
+- **内容选项光圈**：作品/画师/小说选中胶囊与热门/最新/最早选中胶囊在 `.scale` 前插入 `border(width 选中?1.2:0, haloRing)` + `shadow(radius 选中?10:0, haloGlow)`，纳入既有 `.animation(SEGMENT_SWITCH_MS/SEGMENT_SWITCH_CURVE)`——光圈随 200ms 分段动画与胶囊同步收放（跨胶囊平滑交接）；连点仍走第 35 轮可覆盖、不锁死的无锁动画与 `@State` 直接覆盖目标状态。
+- **Dock 联动对齐**：红圈区/搜索框/胶囊底继续复用第 38 轮 `dockBlurStyle/dockScrimFor/dockSurfaceFor` + `ambientBlend` 低频光感；本轮未改模糊与光感映射，光圈为瞬态交互层，明暗/光感底色与 Dock 同源不断层。
+- 回归守卫：双轨隔离（`DockGlassCustom`/`DockHdsNative`/`DockSwitch`）、≥600vp 侧栏互斥、`COLOR_MODE_NOT_SET`、API 26 语义资源、看图页红圈标注、「我的」页单点契约、搜索请求令牌与结果列表骨架均未改动。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r49.log`）；新签名 HAP 16,893,784 B / sha256 `6862f5948d5940660bdb73db1858537843e2716edda08738ff580dde7a1054a4`，旧包归档 `…-20261222-1455.hap`，Downloads 副本已刷新；**未安装真机**（14:55 检测到 QQ 聊天前台，用户在用，按共享设备红线停止自动化），光圈收放/连点追帧/横竖屏互切 3 次自检待设备空闲补测。
+
 ## 2026-12-22（第三十八轮）— 搜索页红圈区接入 Dock 光感与模糊档位共享材质
 
 - **SDK 能力核对（沿用第三十七轮实查，API 26 本地 SDK）**：`@hms.hds.hdsMaterial` 公开 `MaterialType { NONE, ADAPTIVE, IMMERSIVE }`、`MaterialLevel { EXQUISITE, GENTLE, SMOOTH, ADAPTIVE }`、`getSystemMaterialTypes()`；`HdsTabsFloatingStyle` 提供 `lightColor/systemMaterialEffect/thermoCtrl/barOpacity`，`BlurStrategy { ENABLE, DISABLE, ADAPTIVE }`；**SDK 无公开「环境光 lux → HDS 材质档位」直通接口**，且 LMR-AL00 缺 `ohos_hmos_hds_tab_pattern` 使 `barFloatingStyle` 降级 → `DockHdsNative` 保持备用（`USE_HDS_DOCK=false`、仅透传系统材质参数，不叠手绘遮罩）；光感融合在自绘轨 `DockGlassCustom` 与共享 `DockBlur` 中实现。
