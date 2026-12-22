@@ -417,6 +417,7 @@ struct Index {
     if (this.ambientDock === 0) {
       AmbientLight.stop();
       AppStorage.setOrCreate('ambientLevel', 1);
+      AppStorage.setOrCreate('ambientBlend', 0.5);
     } else {
       AmbientLight.start();
     }

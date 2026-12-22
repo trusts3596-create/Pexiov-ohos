@@ -1,5 +1,5 @@
 import { SymbolGlyphModifier } from '@kit.ArkUI';
-import { HdsTabs, HdsTabsController, HdsAnimationMode, HdsTabsFloatingStyle, hdsMaterial } from '@kit.UIDesignKit';
+import { HdsTabs, HdsTabsController, HdsAnimationMode, HdsTabsFloatingStyle, hdsMaterial, BlurStrategy } from '@kit.UIDesignKit';
 import { Motion } from '../common/Motion';
 import { dockBlurScale, dockBlurStyle, normalizeDockBlurMode } from '../common/DockBlur';
 import { Route } from '../common/Router';
@@ -90,14 +90,18 @@ export struct DockHdsNative {
   }
 
   private floatingStyle(): HdsTabsFloatingStyle {
+    const mode = normalizeDockBlurMode(this.dockBlurMode);
     const style: HdsTabsFloatingStyle = {
       barSideMargin: 12,
       barBottomMargin: Math.max(this.bottomIndicatorHeight, 0),
+      // API 26 hdsMaterial 公开：MaterialType.NONE/ADAPTIVE、MaterialLevel.ADAPTIVE；
+      // HdsTabsFloatingStyle 仅提供 thermoCtrl/systemMaterialEffect 系统托管，SDK 无公开
+      // 「ambient lux → material」直通接口，因此不在此写死手绘遮罩，光感由系统自适应承担。
       systemMaterialEffect: {
-        materialType: hdsMaterial.MaterialType.ADAPTIVE,
+        materialType: mode === 'off' ? hdsMaterial.MaterialType.NONE : hdsMaterial.MaterialType.ADAPTIVE,
         materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE,
       },
-      thermoCtrl: true,
+      thermoCtrl: mode !== 'off',
     };
     return style;
   }
@@ -188,6 +192,8 @@ export struct DockHdsNative {
     .padding({ bottom: Math.max(this.bottomIndicatorHeight, 0) })
     .barMode(BarMode.Fixed)
     .barFloatingStyle(this.floatingStyle())
+    .blurStrategy(normalizeDockBlurMode(this.dockBlurMode) === 'off' ? BlurStrategy.DISABLE :
+      (normalizeDockBlurMode(this.dockBlurMode) === 'frosted' ? BlurStrategy.ENABLE : BlurStrategy.ADAPTIVE))
     // 官方 HdsTabs 模糊档位透传（API 26 SDK barBackgroundBlurStyle 公开支持）；不额外叠加手绘遮罩，
     // 悬浮材质由系统 barFloatingStyle/systemMaterialEffect 托管。
     .barBackgroundBlurStyle(dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)), {

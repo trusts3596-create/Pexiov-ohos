@@ -65,15 +65,39 @@ export function dockScrimBaseAlpha(mode: string): number {
   return 166;
 }
 
-export function dockScrimFor(mode: string, light: boolean, ambientOn: boolean, ambientLevel: number): string {
-  let alpha = dockScrimBaseAlpha(mode);
+export function dockAmbientRange(mode: string): number {
+  if (mode === DOCK_BLUR_OFF) {
+    return 14;
+  }
+  if (mode === DOCK_BLUR_FROSTED) {
+    return 24;
+  }
+  return 30;
+}
+
+/**
+ * 光感/明暗与模糊档位融合：在档位基础不透明度上，按连续 ambientBlend（0..1，EMA 平滑）
+ * 做 ±range 插值；ambientBlend < 0 时兼容旧离散 ambientLevel。
+ */
+export function dockScrimFor(mode: string, light: boolean, ambientOn: boolean, ambientLevel: number, ambientBlend: number = -1): string {
+  const normalized = normalizeDockBlurMode(mode);
+  // 浅色底接近页面白，略降低基础不透明度以免发灰；模糊档越弱仍保防透字。
+  let alpha = dockScrimBaseAlpha(normalized);
+  if (light) {
+    alpha -= 8;
+  }
   if (ambientOn) {
-    if (ambientLevel === 2) {
-      alpha = Math.min(235, alpha + 28);
+    const range = dockAmbientRange(normalized);
+    if (ambientBlend >= 0) {
+      const blend = Math.max(0, Math.min(1, ambientBlend));
+      alpha += (blend - 0.5) * 2 * range;
+    } else if (ambientLevel === 2) {
+      alpha += range;
     } else if (ambientLevel === 0) {
-      alpha = Math.max(92, alpha - 34);
+      alpha -= range;
     }
   }
+  alpha = Math.max(92, Math.min(235, Math.round(alpha)));
   const hex = light ? 'FFFFFF' : '000000';
   return '#' + alpha.toString(16).padStart(2, '0').toUpperCase() + hex;
 }

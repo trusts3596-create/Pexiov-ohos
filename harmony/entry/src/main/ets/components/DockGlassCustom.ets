@@ -48,6 +48,7 @@ export struct DockGlassCustom {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @StorageProp('ambientLevel') ambientLevel: number = 1;
+  @StorageProp('ambientBlend') ambientBlend: number = 0.5;
   @StorageProp('ambientDock') ambientDock: number = 1;
   @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
   @StorageProp('dockHidden') @Watch('onDockHiddenChanged') dockHidden: number = 0;
@@ -234,7 +235,7 @@ export struct DockGlassCustom {
   }
 
   private dockScrim(): string {
-    return dockScrimFor(normalizeDockBlurMode(this.dockBlurMode), Theme.isLight(), this.ambientDock !== 0, this.ambientLevel);
+    return dockScrimFor(normalizeDockBlurMode(this.dockBlurMode), Theme.isLight(), this.ambientDock !== 0, this.ambientLevel, this.ambientBlend);
   }
 
   build() {
@@ -326,6 +327,8 @@ export struct DockGlassCustom {
         scale: dockBlurScale(normalizeDockBlurMode(this.dockBlurMode)),
       })
       .backgroundColor(this.dockScrim())
+      // 低频光感变化（<=1 次/秒）用 620ms 缓动过渡，避免 Dock 底色跳变断层。
+      .animation({ duration: 620, curve: Curve.EaseOut })
       .shadow({ radius: 24, color: Theme.dockShadow, offsetX: 0, offsetY: 6 })
       .clip(true)
       .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))

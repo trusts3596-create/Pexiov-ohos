@@ -2,6 +2,17 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第三十七轮）— Dock 原生光感适配实验（低频采样 + EMA 平滑 + 模糊档位融合）
+
+- **SDK 能力核对（API 26 本地 SDK）**：
+  - `hms/ets/api/@hms.hds.hdsMaterial.d.ets`：`MaterialType { NONE=0, ADAPTIVE=100, IMMERSIVE=101 }`、`MaterialLevel { EXQUISITE=0, GENTLE=1, SMOOTH=2, ADAPTIVE=10 }`、`getSystemMaterialTypes()`；
+  - `hms/ets/api/@hms.hds.hdsBaseComponent.d.ets:5444-5473 HdsTabsFloatingStyle` 提供 `lightColor/systemMaterialEffect/thermoCtrl/barOpacity`；`:992 BlurStrategy { ENABLE, DISABLE, ADAPTIVE }`；**无公开「环境光 lux → HDS 材质档位/材质等级」直通接口**，光感只能由系统 `thermoCtrl` 托管或自绘轨道调节兜底透明度；
+  - 真机 LMR-AL00 缺 `ohos_hmos_hds_tab_pattern`，`barFloatingStyle` 运行时仍降级为整宽底栏 → `DockHdsNative` 保持备用、`USE_HDS_DOCK=false`；本轮仅在 `DockHdsNative.floatingStyle/blurStrategy` 按模糊档透传 `MaterialType.NONE/ADAPTIVE`、`BlurStrategy.DISABLE/ADAPTIVE/ENABLE`，不叠手绘遮罩；
+  - 另探测 `openharmony/ets/api/@ohos.display.d.ts:1007-1030`：`display.getBrightnessInfo(displayId)`（API 22）可读 `sdrNits/currentHeadroom/maxHeadroom/brightnessPosition`，本轮未接入（环境光传感器已满足，不额外引入窗口亮度依赖）。
+- **节流光感 + 模糊档位融合**（`AmbientLight.ets` + `DockBlur.ets` + `DockGlassCustom.ets`）：采样由 1s 调为 `SAMPLE_INTERVAL_NS = 2s` 低频 + `PUBLISH_THROTTLE_MS = 1s` 节流；lux 经 `EMA_ALPHA = 0.25` 平滑后连续映射 `ambientBlend = clamp((lux-80)/(6000-80),0,1)`，按 `1/24` 量化发布 `AppStorage('ambientBlend')`；离散 `ambientLevel` 改为带迟滞（弱光进入 <120/退出 >180，强光进入 >6500/退出 <5500）兼容旧值；`dockScrimFor(mode, light, ambientOn, level, blend)` 在各档基础 α（关闭 217/均衡 166/磨砂 128，浅色 −8）上按连续 blend 做 ±range（14/30/24）插值，clamp 92–235；`DockGlassCustom` 新增 `@StorageProp('ambientBlend')`，胶囊 `backgroundColor` 后加 `.animation({ duration: 620, curve: Curve.EaseOut })` 平滑光感变化；关闭光感开关/启动异常回退 `ambientBlend=0.5`（旧固定值），无实色底。
+- 回归守卫：双轨隔离、`showMineFavorites` 与「我的」页入口契约、横竖屏互斥、旋转常驻槽位/列数、Dock 速度吸附/收纳、搜索并发解锁与分段 200ms 动画、详情/看图原生退场均未改动。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r47.log`）；新签名 HAP 尺寸/哈希见打包输出，旧包归档 `…-20261222-1520.hap`；**未安装真机**（14:43 检测到 QQ 聊天前台，用户在用，按共享设备红线停止自动化），明暗切换/快拖/旋转自检待设备空闲补测。
+
 ## 2026-12-22（第三十六轮）— 「我的」页浏览历史收口为单行入口 + 独立历史页
 
 - **入口收敛与排序**（`ProfilePage.ets`）：删除下方平铺的浏览历史长列表与行内「清空」；`ProfileEntry` 复用 `badge` 机制，新增「浏览历史」入口排在「设置」下方（顺序：条件显示的星标 → 下载队列 → 设置 → 浏览历史 → 条件隐藏媒体），副标题「最近浏览的作品，点击查看详情」，角标显示 `AppState.history.length`（>0），整行 `hitTestBehavior(Block)` + `onClick` 单次直达。
