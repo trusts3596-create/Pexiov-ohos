@@ -1,11 +1,11 @@
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
+import { ItemRestriction, SegmentButton, SegmentButtonOptions, SegmentButtonTextItem } from '@kit.ArkUI';
 import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { Illust, Novel, PixivUser } from '../common/Types';
 import { Route } from '../common/Router';
 import { heroIdFor } from '../common/Hero';
 import { NavManager } from '../common/NavManager';
-import { SEGMENT_SCALE_IDLE, SEGMENT_SWITCH_CURVE, SEGMENT_SWITCH_MS } from '../common/SegmentMotion';
 import { Motion } from '../common/Motion';
 import { dockBlurScale, dockBlurStyle, dockScrimFor, dockSurfaceFor, normalizeDockBlurMode } from '../common/DockBlur';
 import { PixivService } from '../services/PixivService';
@@ -25,24 +25,13 @@ import {
 import { ImageLoader } from '../common/ImageLoader';
 import { image } from '@kit.ImageKit';
 
-interface SortChip {
-  value: number;
-  label: string;
-}
+const CATEGORIES: string[] = ['works', 'users', 'novels'];
 
 interface SuggestionItem {
   label: string;
   query: string;
   hint: string;
 }
-
-const SORTS: SortChip[] = [
-  { value: 0, label: '热门' },
-  { value: 1, label: '最新' },
-  { value: 2, label: '最早' },
-];
-
-const CATEGORIES: string[] = ['works', 'users', 'novels'];
 
 const TAGS_COLLAPSED: number = 4;
 const TAGS_EXPANDED: number = 8;
@@ -246,6 +235,26 @@ export struct SearchPage {
   @State tagsExpanded: boolean = false;
   @State tagsLoading: boolean = false;
   @State realSuggestions: string[] = [];
+  // 官方 SegmentButton（@kit.ArkUI advanced）：搜索分类/排序胶囊组的系统级实现，
+  // 选中默认色即 $r('sys.color.ohos_id_color_emphasize')，selectedIndexes 走 @Link 双向。
+  @State categoryIndex: number[] = [0];
+  @State sortIndex: number[] = [0];
+  @State categoryOptions: SegmentButtonOptions = SegmentButtonOptions.capsule({
+    buttons: [
+      { text: '作品' },
+      { text: '画师' },
+      { text: '小说' },
+    ] as ItemRestriction<SegmentButtonTextItem>,
+    multiply: false,
+  });
+  @State sortOptions: SegmentButtonOptions = SegmentButtonOptions.capsule({
+    buttons: [
+      { text: '热门' },
+      { text: '最新' },
+      { text: '最早' },
+    ] as ItemRestriction<SegmentButtonTextItem>,
+    multiply: false,
+  });
   @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
   @StorageProp('ambientDock') ambientDock: number = 1;
   @StorageProp('ambientLevel') ambientLevel: number = 1;
@@ -561,6 +570,7 @@ export struct SearchPage {
       return;
     }
     this.mode = m;
+    this.categoryIndex = [CATEGORIES.indexOf(m)];
     this.page = 1;
     this.scheduleRealSuggestions();
     if (this.searched && !this.editing) {
@@ -1066,62 +1076,51 @@ export struct SearchPage {
         .width('100%')
 
         // Category switch (works / users / novels), sort only in browse/results mode.
-        // 分类组与排序组为独立玻璃板块：各自原生 blur + 同源 scrim，不合并整块大底。
+        // 分类组与排序组为独立玻璃板块，内部使用官方 SegmentButton（系统胶囊分段控件，语义默认色）。
         Row({ space: 8 }) {
           Row({ space: 4 }) {
-            ForEach(CATEGORIES, (m: string) => {
-              Text(m === 'works' ? '作品' : (m === 'users' ? '画师' : '小说'))
-                .fontSize(12)
-                .fontColor(this.mode === m ? Theme.textContrary : Theme.textSecondary)
-                .backgroundColor(this.mode === m ? Theme.accent : this.fieldScrim())
-                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-                .borderRadius(Radius.capsule)
-                .scale({ x: this.mode === m ? 1 : SEGMENT_SCALE_IDLE, y: this.mode === m ? 1 : SEGMENT_SCALE_IDLE })
-                .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
-                .onClick(() => {
-                  this.selectMode(m);
-                })
-            }, (m: string) => m)
+            SegmentButton({
+              options: this.categoryOptions,
+              selectedIndexes: $categoryIndex,
+              onItemClicked: (index: number) => {
+                this.selectMode(CATEGORIES[index]);
+              },
+            })
+              .width('100%')
           }
+          .layoutWeight(1)
           .padding({ left: 4, right: 4, top: 3, bottom: 3 })
           .borderRadius(Radius.capsule)
           .border({ width: 1, color: Theme.cardBorder })
           .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
           .backgroundColor(this.headerScrim())
           .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
-          .flexShrink(0)
 
           if (this.mode === 'works' && !this.editing) {
-            Blank()
             Row({ space: 4 }) {
-              ForEach(SORTS, (s: SortChip) => {
-                Text(s.label)
-                  .fontSize(12)
-                  .fontWeight(this.sort === s.value ? FontWeight.Medium : FontWeight.Regular)
-                  .fontColor(this.sort === s.value ? Theme.accent : Theme.textSecondary)
-                  .padding({ left: 8, right: 8, top: 6, bottom: 6 })
-                  .borderRadius(Radius.capsule)
-                  .backgroundColor(this.sort === s.value ? this.fieldScrim() : Color.Transparent)
-                  .scale({ x: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE, y: this.sort === s.value ? 1 : SEGMENT_SCALE_IDLE })
-                  .animation({ duration: SEGMENT_SWITCH_MS, curve: SEGMENT_SWITCH_CURVE })
-                  .onClick(() => {
-                    if (this.sort === s.value) {
-                      return;
-                    }
-                    this.sort = s.value;
-                    if (this.searched) {
-                      this.doSearch(true);
-                    }
-                  })
-              }, (s: SortChip) => '' + s.value)
+              SegmentButton({
+                options: this.sortOptions,
+                selectedIndexes: $sortIndex,
+                onItemClicked: (index: number) => {
+                  if (this.sort === index) {
+                    return;
+                  }
+                  this.sort = index;
+                  if (this.searched) {
+                    this.doSearch(true);
+                  }
+                },
+              })
+                .width('100%')
             }
+            .width(216)
+            .flexShrink(0)
             .padding({ left: 4, right: 4, top: 3, bottom: 3 })
             .borderRadius(Radius.capsule)
             .border({ width: 1, color: Theme.cardBorder })
             .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
             .backgroundColor(this.headerScrim())
             .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
-            .flexShrink(0)
           }
         }
         .padding({ left: gridMargin(), right: gridMargin(), bottom: 10 })

@@ -2,6 +2,15 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第四十七轮）— 搜索分类/排序胶囊换官方 SegmentButton（参考代码工坊示例）
+
+- **示例来源**（用户指定 GitCode `HarmonyOS_Samples/sample_in_harmonyos`，即「HarmonyOS 代码工坊」三层模块化工程 products→features→common）：挑选 `features/componentlibrary/src/main/ets/component/SegmentButtonComponent.ets`——官方 `@kit.ArkUI` 的 `SegmentButton + SegmentButtonOptions.capsule`（`$selectIndex` 双向 + `@Watch` 回调 + `$r('sys.color.*')/sys.float.*` 语义资源 + `WithTheme`），以及 `viewmodel/ComponentListState.ets`（状态类与 ViewModel 分层）。本仓库该示例是**搜索分类/排序胶囊组的官方等价控件**。
+- **本地 SDK 核对**：`@ohos.arkui.advanced.SegmentButton.d.ets` 存在（另有 SegmentButtonV2）；`SegmentButtonOptions` 为 `@Observed` 类、`static capsule()` 工厂（API 11+）；组件成员 `@ObjectLink options` + `@Link selectedIndexes` + `onItemClicked?: Callback<number>`（**必须走构造参数，不能链式调用**，编译实错两次后确认）；默认选中底色即 `$r('sys.color.ohos_id_color_emphasize')`、选中文字 `ohos_id_color_foreground_contrary`——与既有 accent 视觉一致，**全部用官方默认色，零自定义颜色**；API 26 新增 `backgroundSystemMaterial` 官方系统材质字段（本轮未启用，留作后续）；官方示例显式设宽（`.width('60%')`）——SegmentButton 默认铺满容器，无约束会塌缩（真机实证排序板初始未渲染）。
+- **改动（仅 `SearchPage.ets`）**：分类组与排序组（独立玻璃板块容器不变：blur 档位 + headerScrim + cardBorder 发丝）内部自绘 Text 胶囊替换为官方 `SegmentButton`；`@State categoryOptions/sortOptions`（capsule 三项文本）+ `@State categoryIndex/sortIndex`（`@Link` 双向）；`onItemClicked` → `selectMode(CATEGORIES[index])` / `sort=index + doSearch`（业务逻辑零改动）；`selectMode` 同步 `categoryIndex`；宽度规则：分类板 `layoutWeight(1)` + SegmentButton `width('100%')`、排序板固定 216vp；删除自绘 `SortChip/SORTS` 与 `SEGMENT_*` 导入。
+- **真机验收（16:18–16:22，竖屏全过）**：两组官方分段控件并排渲染（作品+热门选中，`r57b_seg.png`）；点「画师」→ 官方选中胶囊动画迁移 + 排序组按模式隐藏（`r57_final2_seg.png`）；切回作品 → 排序组出现 → 点「最新」→ sort 联动（`r57b2_seg.png`）；搜索框聚焦/取消、悬浮 Dock、返回推荐页均正常。
+- 红线守卫：搜索提交/联想/历史逻辑、路由、`COLOR_MODE_NOT_SET`、看图红圈、双轨隔离、「我的」页契约均未触碰；排行页光标拖拽（第 42 轮）与 IDENTITY 出场（第 43 轮）未动。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r57.log`，中间编译错为 `onItemClicked` 须走构造参数）；签名 HAP 16,921,669 B，旧包 `…-20261222-1615-r46.hap`（git 导出），Downloads 已刷新，已装真机。
+
 ## 2026-12-22（第四十六轮）— Kimi 接手收口：删除 Dock 手绘高光渐变层 + 全项真机验收
 
 - **第一步只读盘点结论**（未改文件）：双轨隔离完整（`USE_HDS_DOCK=false` 悬浮轨默认、HdsTabs 轨备用）；4 个问题点中②横竖屏互斥（横屏 Dock 条件不挂载=彻底卸载）、③搜索 IDENTITY 出场（43 轮）、④排行光标拖拽（42 轮）代码均已达标，仅①悬浮 Dock 有 1 处手绘残留；SDK 官方能力核对沿用既有实查（`backgroundBlurStyle/BlurStyleActivePolicy` 直用；HdsTabs 悬浮材质在 LMR-AL00 缺 `ohos_hmos_hds_tab_pattern` 运行时降级被用户否决；`barPosition/vertical` 备用轨已透传；无 lux→材质/滑块拖拽官方 API）。
