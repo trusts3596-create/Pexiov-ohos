@@ -27,6 +27,7 @@
 - 第三十七轮（2026-12-22 14:45）：AmbientLight 改 2s 低频 + 1s 节流 + EMA 0.25 连续 ambientBlend（迟滞 ambientLevel）；DockBlur 按档 ±range 插值与浅色 −8；DockGlassCustom 620ms 缓动；DockHdsNative 透传 MaterialType/BlurStrategy 并记录无公开 lux→HDS 接口；Clean 0/0，HAP 已打包但未装真机（QQ 前台用户在用），自检待补。
 - 第三十八轮（2026-12-22 14:50）：`DockBlur.dockSurfaceFor` 新增；SearchPage 红圈区（标题/Search/分类/排序）接入 `dockBlurStyle`+`dockScrimFor`+`dockSurfaceFor`+620ms 缓动+10vp 羽化，替换 bgCard 实色底；分段动画保持 200ms。Clean 0/0，HAP 16,885,756 B / `d5e821a1…`（旧包 `…-20261222-1525.hap`）已装真机；搜索页布局正常，连点/明暗/旋转因设备被切走待补测。
 - 第三十九轮（2026-12-22 15:00）：搜索栏/选项光圈——`Theme.haloRing/haloGlow`（明暗双字面量低透明品牌蓝）；SearchPage `fieldFocus` + `fieldHalo()` overlay（1.3vp haloRing 描边 + 0 偏移 haloGlow 辉光 + 220ms opacity 收放 + `hitTestBehavior(None)`），Search `.onFocus/.onBlur` 驱动（取消/失焦干净回收）；作品/画师/小说与排序选中胶囊加 `border+shadow` 光圈，纳入既有 200ms 分段动画随胶囊同步交接；未触碰提交/联想/历史/输入法/Dock 双轨。Clean 0/0，HAP 16,893,784 B / `6862f594…`（旧包 `…-20261222-1455.hap`）已打包未装真机（QQ 前台用户在用），光圈收放/连点/旋转自检待空闲补。
+- 第四十轮（2026-12-22 15:05）：底栏光感/搜索光圈收口——SDK 核对 `BlurStyleActivePolicy`（默认 ALWAYS_ACTIVE，无需改动）与 `backgroundBrightness`（可用不接线，避免高饱和内容观感漂移）；`Motion.MATERIAL_EASE_MS=620` 统一 Dock/搜索页头三处材质过渡；`setEditing(false)` 强制回收 `fieldFocus` 防 blur 丢失残留。真机四项自测通过：聚焦光圈/取消回收无残留（`r50_focus/r50_blur.jpeg`）、连点 10 次追帧不卡死、浅色高饱和图下 Dock 无色块跳闪 + 快拖吸附不丢目标（`r50_rank.jpeg`）、滚动收纳/展开；横竖屏 3 连切仍受真机无旋转指令限制待人工。归档撞名事故：`…-20261222-1500.hap` 被 mv 覆盖，已 `git restore` 还原（`35947a41` 核对一致），第三十九轮包另存 `…-1500-r39.hap`；后续归档先查存在。Clean 0/0，HAP 16,893,633 B / `b9d8b189…` 已装真机。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 

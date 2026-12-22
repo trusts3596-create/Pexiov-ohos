@@ -15,4 +15,6 @@ export class Motion {
   static readonly SWIPE_SETTLE_MS: number = 240;
   static readonly SWIPE_DISMISS_MS: number = 200;
   static readonly IMG_SWAP_MS: number = 180;
+  /** Dock / 搜索页头共用材质过渡（模糊档位切换 + 低频光感 scrim 缓动）。 */
+  static readonly MATERIAL_EASE_MS: number = 620;
 }

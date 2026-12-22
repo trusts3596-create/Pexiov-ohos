@@ -2,6 +2,20 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第四十轮）— 底栏光感/搜索光圈收口 + 材质过渡统一 + 真机四项自测
+
+- **SDK 能力核对（API 26 本地 SDK，`ets/component/common.d.ts`）**：`BlurStyleActivePolicy`（:7406，`BackgroundBlurStyleOptions.policy` :7604）存在且**默认 `ALWAYS_ACTIVE`**——Dock/搜索页头模糊在窗口失焦时仍渲染，无需改动即满足「后台不失焦变色」，未引入冗余参数；`backgroundBrightness(BackgroundBrightnessOptions)`（:24497，API 12+）可用但本轮**不接线**（对毛玻璃做亮度重映射在高饱和内容上易引入观感漂移，且无实际需求）；lux→HDS 材质直通接口仍不存在（沿用第三十七轮结论），`DockHdsNative` 保持仅透传 `MaterialType.NONE/ADAPTIVE + MaterialLevel.ADAPTIVE + thermoCtrl`（`DockHdsNative.ets:92-107`），无手绘写死；LMR-AL00 缺 `ohos_hmos_hds_tab_pattern` → 自绘轨继续为默认轨。
+- **材质过渡统一**（`Motion.ets` + `DockGlassCustom.ets` + `SearchPage.ets`）：新增 `Motion.MATERIAL_EASE_MS = 620`，替换三处硬编码 620ms（Dock 底座光感缓动、搜索框 scrim、搜索页头壳层），Dock 与搜索顶栏的档位切换/低频光感过渡共用同一档时长，动效曲线统一为 `Curve.EaseOut`。
+- **搜索光圈防残留兜底**（`SearchPage.ets`）：`setEditing(false)` 时强制 `fieldFocus = false`——焦点若移到非可聚焦控件（如胶囊点击后键盘收起路径）可能不触发 `onBlur`，退出编辑态（取消/提交/返回拦截）一律回收光圈，与 `.onFocus/.onBlur` 双保险。
+- **真机自测（LMR-AL00，15:00–15:02，前台为本应用）**：
+  1. 搜索框聚焦：外缘极轻蓝环 + 辉光呈现，`focused=true`（`screenshots/r50_focus.jpeg`）；点「取消」失焦：光圈干净回收无残留、键盘收起（`r50_blur.jpeg`）；
+  2. 分类/排序连点 10 次（画师/作品/小说交替 + 热门/最新/最早交替）：10 次 uiInput 全部受理、页面无卡死，最终状态正确回「作品」且排序行随模式显隐（`round50` 布局 dump）；
+  3. 浅色 + 高饱和内容（红衣插画/黑白漫画直接压在 Dock 后）：Dock 保持中性白无色块跳闪（`r50_rank.jpeg`）；Dock 快拖（搜索→我的，3000px/s）：速度吸附命中「我的」页不丢目标；
+  4. 滚动收纳：内容下滑 Dock 收起（y>2600 无 Dock 标签）、回滑展开（标签回到 y≈2702）。
+  横竖屏互切 3 次：真机无 hdc 旋转指令（沿用第十七轮结论），仅代码级确认常驻槽位/`windowWidthVp` 路径未动，待人工复测。
+- **产物事故与修复**：本轮归档旧包时 `mv` 时间戳撞上历史归档 `…-20261222-1500.hap`（第三十四轮归档的第三十三轮包 `35947a41…`）并将其覆盖；已用 `git restore` 还原原件（哈希核对一致），第三十九轮包（`6862f594…`）另存 `…-20261222-1500-r39.hap`。后续归档改为「存在即报错」防覆盖。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r50.log`）；新签名 HAP 16,893,633 B / sha256 `b9d8b1899f3f99791cb43dd8178a7d8e708d36e2770ac8c9d355fe902ad71f7b`，Downloads 副本已刷新；已装真机并完成上述自测。
+
 ## 2026-12-22（第三十九轮）— 搜索栏与内容选项「光圈」（极轻外缘光圈 + 分段联动 + Dock 材质对齐）
 
 - **共享光圈色板**（`Glass.ets` Theme）：新增 `haloRing`（极轻品牌色 1vp 级描边，浅 `#4D007DFF` / 暗 `#59007DFF`）与 `haloGlow`（0 偏移 shadow 辉光，浅 `#26007DFF` / 暗 `#33007DFF`），沿用 `headerScrim/headerFade` 的明暗双字面量模式；因 `Theme.accent` 是官方语义 Resource 无法叠加透明度，光圈层用固定低透明度品牌蓝，仅出现在交互瞬间，不与 Dock 兜底 scrim 形成常驻色差。

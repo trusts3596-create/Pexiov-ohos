@@ -6,6 +6,7 @@ import { Route } from '../common/Router';
 import { heroIdFor } from '../common/Hero';
 import { NavManager } from '../common/NavManager';
 import { SEGMENT_SCALE_IDLE, SEGMENT_SWITCH_CURVE, SEGMENT_SWITCH_MS } from '../common/SegmentMotion';
+import { Motion } from '../common/Motion';
 import { dockBlurScale, dockBlurStyle, dockScrimFor, dockSurfaceFor, normalizeDockBlurMode } from '../common/DockBlur';
 import { PixivService } from '../services/PixivService';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
@@ -304,6 +305,8 @@ export struct SearchPage {
     } else {
       this.cancelSuggestionTimer();
       this.cancelPressed = false;
+      // 焦点可能移到非可聚焦控件而不触发 onBlur，退出编辑态时兜底回收光圈。
+      this.fieldFocus = false;
     }
     this.onEditingChange(value);
   }
@@ -991,7 +994,7 @@ export struct SearchPage {
             .layoutWeight(1)
             .height(44)
             .backgroundColor(this.fieldScrim())
-            .animation({ duration: 620, curve: Curve.EaseOut })
+            .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
             .borderRadius(Radius.capsule)
             .placeholderColor(Theme.textMuted)
             .placeholderFont({ size: 15 })
@@ -1097,7 +1100,7 @@ export struct SearchPage {
         .width('100%')
         .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
         .backgroundColor(this.headerScrim())
-        .animation({ duration: 620, curve: Curve.EaseOut })
+        .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
         .hitTestBehavior(HitTestMode.Transparent)
         Row()
           .width('100%')

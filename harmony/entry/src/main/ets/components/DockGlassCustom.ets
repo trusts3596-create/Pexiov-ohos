@@ -328,7 +328,7 @@ export struct DockGlassCustom {
       })
       .backgroundColor(this.dockScrim())
       // 低频光感变化（<=1 次/秒）用 620ms 缓动过渡，避免 Dock 底色跳变断层。
-      .animation({ duration: 620, curve: Curve.EaseOut })
+      .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
       .shadow({ radius: 24, color: Theme.dockShadow, offsetX: 0, offsetY: 6 })
       .clip(true)
       .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
