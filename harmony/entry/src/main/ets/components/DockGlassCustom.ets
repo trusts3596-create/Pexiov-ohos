@@ -306,16 +306,12 @@ export struct DockGlassCustom {
         .onAreaChange((oldValue: Area, newValue: Area) => {
           this.onDockAreaChange(Number(newValue.width));
         })
-        // 折射边缘与高光层：纯装饰，禁用事件拦截，仅 Tab 槽位响应点击。
+        // 发丝描边层：官方 dockBorder 语义 token，无手绘渐变/高光贴图，禁事件拦截。
         Row()
           .width('100%')
           .height('100%')
           .borderRadius(Radius.large)
           .border({ width: Theme.dockBorderWidth, color: Theme.dockBorder })
-          .linearGradient({
-            angle: 180,
-            colors: [['#1FFFFFFF', 0], ['#0AFFFFFF', 0.4], ['#00000000', 0.65]],
-          })
           .hitTestBehavior(HitTestMode.None)
       }
       .width('94%')

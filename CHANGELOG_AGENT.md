@@ -2,6 +2,19 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第四十六轮）— Kimi 接手收口：删除 Dock 手绘高光渐变层 + 全项真机验收
+
+- **第一步只读盘点结论**（未改文件）：双轨隔离完整（`USE_HDS_DOCK=false` 悬浮轨默认、HdsTabs 轨备用）；4 个问题点中②横竖屏互斥（横屏 Dock 条件不挂载=彻底卸载）、③搜索 IDENTITY 出场（43 轮）、④排行光标拖拽（42 轮）代码均已达标，仅①悬浮 Dock 有 1 处手绘残留；SDK 官方能力核对沿用既有实查（`backgroundBlurStyle/BlurStyleActivePolicy` 直用；HdsTabs 悬浮材质在 LMR-AL00 缺 `ohos_hmos_hds_tab_pattern` 运行时降级被用户否决；`barPosition/vertical` 备用轨已透传；无 lux→材质/滑块拖拽官方 API）。
+- **唯一代码改动**（`DockGlassCustom.ets:309-319`）：删除折射手绘高光渐变层 `linearGradient`（3 个硬编码 hex `#1FFFFFFF/#0AFFFFFF/#00000000`），外层装饰保留纯 `dockBorder` 发丝描边层；Dock 材质链收敛为官方 `backgroundBlurStyle`（模糊档位）+ `dockScrimFor` 同色系半透（动态 alpha 无法用 `$r` 表达，token 降级）+ `dockBorder` 发丝 + 官方 shadow + 语义滑块（`Theme.bgElevated`/accent）+ 官方 `backdropBlur` 动态模糊层；`DockGlassCustom.ets`/`DockHdsNative.ets` 全文 0 处硬编码 hex。
+- **真机验收（LMR-AL00，16:04–16:06，竖屏全过）**：
+  1. 悬浮胶囊 Dock：大圆角 + 左右/底部间距 + 下方插画在毛玻璃内透出、发丝描边、语义滑块，无贴底白条、无手绘高光层仍通透（`r56_dock.png`）；
+  2. 搜索页聚焦（`focused=true`）→ 点「取消」退出：无搜索历史半透残影、无「清空/取消」节点残留、右侧仅完整「搜索」无半截「消」、三独立胶囊板块清晰（`r56_search_top.png` + 布局 dump）；
+  3. 排行页光标拖拽（日排行→月排行松手吸附选中）、连点 4 次追帧无裁切（`r56_drag_chips.png`/`r56_taps_chips.png`）；
+  4. Dock 快拖（排行→我的，3000px/s）速度吸附命中「我的」页不丢目标。
+  横竖屏互切 3 次：真机无 hdc 旋转指令，互斥逻辑为代码级确认（横屏 Dock 条件不挂载、侧栏条件挂载），待人工复测。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r56.log`）；签名 HAP 16,923,945 B / sha256 `30487c86206d0596d7435f3cd89d010fa5906b991293aac0026c8562ae3eed6e`，旧包 `…-20261222-1610-r45.hap`（git 导出），Downloads 已刷新，已装真机。
+- 红线守卫：`COLOR_MODE_NOT_SET`、语义资源、看图红圈、「我的」页单点契约、`NavPathStack` 路由、双轨隔离、业务请求/占位器均未触碰。
+
 ## 2026-12-22（第四十五轮）— 紧急回修：恢复悬浮胶囊毛玻璃 Dock（拒绝降级白条）
 
 - **背景与决策**：第 44 轮官方-only 切换后，LMR-AL00 因缺 `ohos_hmos_hds_tab_pattern` 把 HdsTabs 降级为贴底、左右拉满、实色白的标准整宽 TabBar，用户明确拒绝该形态并要求恢复**悬浮大圆角胶囊 Dock**（左右/底部安全间距 + 官方模糊材质 + 下方内容隐约透出），且红线要求「保持 `DockHdsNative.ets` / `DockGlassCustom.ets` 双轨隔离」→ 本轮**选择性回退第 44 轮的壳层删除**（第 44 轮「彻底放弃手绘」与用户最新指令冲突，以最新指令为准，如实记录）。
