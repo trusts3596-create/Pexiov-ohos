@@ -155,14 +155,14 @@ export class Theme {
     return Theme.light ? 1 : 0;
   }
 
-  /** 横屏顶栏材质轻兜底色（低不透明度，配合 backgroundBlurStyle；禁止高不透明纯白盖死内容）。 */
+  /** 顶栏材质兜底色：与页面底色同色系（浅白/暗黑）的低不透明度着色，消除顶栏与内容色差。 */
   static get headerScrim(): string {
-    return Theme.light ? '#8CF7F8FA' : '#80000000';
+    return Theme.light ? '#A6FFFFFF' : '#A6000000';
   }
 
   /** 顶栏下缘羽化渐变终点（同 RGB 全透明，实现自然渐隐过渡）。 */
   static get headerFade(): string {
-    return Theme.light ? '#00F7F8FA' : '#00000000';
+    return Theme.light ? '#00FFFFFF' : '#00000000';
   }
 
   static get panel(): Resource {
@@ -211,7 +211,7 @@ export struct GlassHeader {
         this.content()
       }
       .width('100%')
-      .backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })
+      .backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })
       .backgroundColor(Theme.headerScrim)
       .hitTestBehavior(HitTestMode.Transparent)
       Row()

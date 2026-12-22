@@ -2,6 +2,15 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第二十七轮）— 顶栏去色差 / Side Rail 独立滑动块 / 双轨 Dock 隔离
+
+- **顶栏色差根因与修复**（`Glass.ets`）：色差来自 `GlassHeader` 的 `BlurStyle.COMPONENT_THICK` 灰色材质叠加偏灰 scrim `#8CF7F8FA`（白底页上采样 236,234,235 vs 页面 255）；改为 `backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })` + 与页面同色系 scrim（浅 `#A6FFFFFF` / 暗 `#A6000000`）与羽化终点（`#00FFFFFF`/`#00000000`）；根容器/`Navigation` 的 `Theme.bgPrimary`、状态栏扩展区无实色白底或 `inactiveColor` 残留。真机竖屏顶栏复采样为 (255,255,255)，与页面一致，滚动后模糊仍生效。
+- **横屏 Side Rail 独立滑动块**（`Index.ets`）：核对 API 26 SDK 无公开 HDS 竖排导航可直接替代（`HdsTabs`/`HdsSideBar` 属 HMS 且 LMR-AL00 缺 `ohos_hmos_hds_tab_pattern` vs 系统资源），保留自绘但升级为：玻璃胶囊容器改用 `BlurStyle.COMPONENT_REGULAR` + `Theme.headerScrim`（与顶栏同色系，打通交界色调）；新增独立指示块层 `Row 52×52/borderRadius group/navHighlight/dockBorder`，通过 `translate y = 6 + railY` 随 `railY` 以 `animateTo(Motion.TAB_SLIDER_MS, curves.springMotion(0.32,0.9))` 纵向滑动（`switchTab`/返回历史调用 `animateRailTo`），Tab 项本身透明仅负责命中与语义色（`Theme.accent`/`textSecondary`）；`>=600vp` 条件挂载 rail、竖屏卸载无残留热区。
+- **双轨 Dock 隔离**：新增 `common/DockSwitch.ets`（`USE_HDS_DOCK=false` 单一开关）、`components/DockGlassCustom.ets`（从 Index 抽出的自绘毛玻璃 Dock：完整滑块/拖动/spring/触感/光感 scrim，默认启用）、`components/DockHdsNative.ets`（官方 `@kit.UIDesignKit` `HdsTabs` 方案：`BottomTabBarStyle + TabBarSymbol`、`barFloatingStyle(hdsMaterial ADAPTIVE)`、`barBackgroundBlurStyle`、`applyHideAnimation/ShowAnimation`）；`Index.ets` 删除内联 dockBar/滑块状态，改为按开关渲染对应组件。编译状态：两套均在 Clean 下 0 error 0 warning（`compatibleSdkVersion` 提升至 6.1.0(23) 以满足 HdsTabs API 23 声明）；运行态 `DockHdsNative` 因 LMR-AL00 缺 `ohos_hmos_hds_tab_pattern` 仍会退化为整宽底栏，故开关默认 `false`，不再在其上叠补丁。
+- 保留回归保护：详情/看图无 `geometryTransition`（原生 pop）、主列表缩略图缓存隔离+同步 peek+pin、详情历史退场后写入、「我的→设置」整行热区 + 导航锁。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r37.log`）；新签名 HAP 16,799,979 B / sha256 `b7f66f9cf6c202d7ee1c281b2b4ad6022672b35980bf80a643aace83cc2b5165`，旧包归档 `…-20261222-1355.hap`，已装真机。
+- 真机自检（浅色竖屏）：顶栏区域 (255,255,255) 与页面一致无灰带；Dock 居中悬浮胶囊（文案 x137–1139）切「推荐/排行/我的」正常；「我的→设置」一次即进；详情返回推荐正常且无飞脱。横屏 Side Rail 滑动块/顶栏交界与暗色为编译+代码级核对（真机无 hdc 旋转指令）。
+
 ## 2026-12-22（第二十六轮）— 竖屏复用共享 GlassHeader 模糊/羽化顶栏
 
 - **共享组件**（`Glass.ets GlassHeader`）：抽离 `@BuilderParam content` + `onHeight` 回调，内部统一 `backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })` + `backgroundColor(Theme.headerScrim)`（浅 `#8CF7F8FA`/暗 `#80000000` 轻量兜底，禁止纯白实底）+ 14vp `linearGradient` 下缘羽化（`headerScrim → headerFade`）；非按钮层 `hitTestBehavior(Transparent)` 放行列表滚动与控件点击，羽化层 `None`；`onAreaChange` 挂在外层测完整高度（含羽化）。

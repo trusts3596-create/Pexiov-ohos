@@ -14,6 +14,7 @@
 - 第二十四轮（2026-12-22 13:40）：竖屏 HdsTabs 补底部手势安全区；横屏（≥600vp）推荐/排行/星标顶栏改悬浮 `COMPONENT_THICK` 实时模糊 + 14vp 羽化渐变 + 轻兜底，Transparent 放行滚动，首屏 top=headerH+10；`IllustGrid.effectiveColumns()` 修复旋转后星标等少条目沿用旧列撑成巨图。Clean 0/0，HAP 16,725,613 B / `270cc50b…` 已装真机；竖屏 Dock 位置/切页/设置一次即进实测通过，横屏项待空闲旋转复测。
 - 第二十五轮（2026-12-22 13:42）：回滚 HdsTabs（真机缺 `ohos_hmos_hds_tab_pattern` 致整宽白条）恢复悬浮 Dock 与旧光感设置，保留横屏顶栏模糊/羽化与网格列数修复；Side Rail 改悬浮玻璃胶囊 + `navHighlight` 轻选中态 + accent 语义色。Clean 0/0，HAP 16,760,583 B / `3c8b7915…`（旧包 `…-20261222-1340.hap`）；真机实测悬浮 Dock/切页/设置一次即进/详情返回正常，横屏项待人工旋转复测。
 - 第二十六轮（2026-12-22 13:48）：抽出共享 `GlassHeader`（`COMPONENT_THICK` 模糊 + 轻兜底 + 14vp 羽化 + Transparent/None 命中 + 外层 onAreaChange），推荐/排行/星标竖屏横屏统一复用，首屏 `top: headerH+10`；Dock 未动。Clean 0/0，HAP 16,750,224 B / `dc87074c…` 已装真机；竖屏实测顶栏模糊/羽化与首屏避让正常，暗色与横屏待人工复测。
+- 第二十七轮（2026-12-22 14:00）：顶栏改 `COMPONENT_REGULAR` + 页面同色 scrim 消除灰带；Side Rail 加独立滑动指示块层（`railY` spring 动画）+ headerScrim 玻璃；拆出 `DockGlassCustom.ets`（默认）/`DockHdsNative.ets`（HdsTabs 备用）+ `DockSwitch.ets` 单开关，Index 仅按开关装配；compatibleSdkVersion 6.1.0(23)，两轨均 0/0 编译，Hds 轨运行态因缺 pattern 资源仍降级未启用。Clean 0/0，HAP 16,799,979 B / `b7f66f9c…` 已装真机；竖屏浅色顶栏/Dock/切页/设置/详情返回实测通过，横屏与暗色待人工复测。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 

@@ -4,7 +4,6 @@ import { vibrator } from '@kit.SensorServiceKit';
 import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
 import { NavManager, routeIdentity } from '../common/NavManager';
-import { DockMotion } from '../common/DockMotion';
 import {
   Route,
   ROUTE_ACTOR,
@@ -23,6 +22,9 @@ import { Prefs } from '../common/Prefs';
 import { DownloadManager } from '../services/DownloadManager';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
+import { DockGlassCustom } from '../components/DockGlassCustom';
+import { DockHdsNative } from '../components/DockHdsNative';
+import { USE_HDS_DOCK } from '../common/DockSwitch';
 import {
   Icon,
   ICON_FAVORITES,
@@ -67,11 +69,6 @@ const TABS: TabItem[] = [
 ];
 
 const TAB_SEARCH: number = 2;
-const DOCK_HEIGHT: number = 60;
-const DOCK_PAD: number = 4;
-const DOCK_SLIDER_GAP: number = 2;
-// 动态模糊附加半径上限（vp）：基准材质 COMPONENT_THICK 之上叠加的 backdropBlur 封顶值。
-const DOCK_BLUR_MAX: number = 24;
 
 /**
  * Pexiov HarmonyOS root page (ArkUI).
@@ -106,21 +103,10 @@ struct Index {
   @State windowHeightVp: number = 0;
   @State leftInset: number = 0;
   // Side Rail / Dock 形态跟踪：跨断点翻转时复位 Dock 瞬态，防滑块/模糊残留。
-  @State railMode: boolean = false;
-  // Floating dock slider state.
-  @State dockWidth: number = 0;
-  @State dockTabWidth: number = 0;
-  @State sliderX: number = 0;
-  @State dragHover: number = -1;
-  // 动态模糊：dockMotion 为归一化活动度（DockMotion 节流发布），dockBlur 为附加模糊半径。
-  @StorageProp('dockMotion') @Watch('onDockMotion') dockMotion: number = 0;
-  @State dockBlur: number = 0;
-  @State sliderScale: number = 1;
+  // Side Rail 滑动指示块纵向偏移（52 项高 + 6 间距逐项步进，动画与 Dock 滑块同档 Motion.TAB_SLIDER_MS）。
+  @State railY: number = 0;
   // 环境光档位（AmbientLight 发布）：0 弱光 / 1 正常 / 2 强光；NORMAL 档 scrim 与旧值一致。
-  @StorageProp('ambientLevel') ambientLevel: number = 1;
   @StorageProp('ambientDock') @Watch('onAmbientDock') ambientDock: number = 1;
-  private dragging: boolean = false;
-  private dragStartX: number = 0;
   private topInsetPx: number = 0;
   private tabHistory: number[] = [];
   private hiddenBackHandler: (() => boolean) | undefined = undefined;
@@ -327,10 +313,7 @@ struct Index {
     }
     this.tab = id;
     this.visibleTick++;
-  }
-
-  private highlightTab(): number {
-    return this.dragHover >= 0 ? this.dragHover : this.tab;
+    this.animateRailTo(id);
   }
 
   private hapticLight(): void {
@@ -341,47 +324,18 @@ struct Index {
     }
   }
 
-  private clampDockX(x: number): number {
-    const maxX = this.dockTabWidth * (TABS.length - 1);
-    if (x < 0) {
-      return 0;
+  private animateRailTo(id: number): void {
+    const targetY = id * 58;
+    if (this.useRail()) {
+      this.getUIContext().animateTo({
+        duration: Motion.TAB_SLIDER_MS,
+        curve: curves.springMotion(0.32, 0.9),
+      }, () => {
+        this.railY = targetY;
+      });
+    } else {
+      this.railY = targetY;
     }
-    if (x > maxX) {
-      return maxX;
-    }
-    return x;
-  }
-
-  private nearestTabForX(x: number): number {
-    if (this.dockTabWidth <= 0) {
-      return this.tab;
-    }
-    const idx = Math.round(x / this.dockTabWidth);
-    return Math.max(0, Math.min(TABS.length - 1, idx));
-  }
-
-  private animateSliderTo(id: number): void {
-    if (this.dockTabWidth <= 0) {
-      return;
-    }
-    const targetX = this.clampDockX(id * this.dockTabWidth);
-    this.getUIContext().animateTo({
-      duration: Motion.TAB_SLIDER_MS,
-      curve: curves.springMotion(0.32, 0.9),
-    }, () => {
-      this.sliderX = targetX;
-    });
-  }
-
-  private onDockTap(id: number): void {
-    if (id === this.tab) {
-      return;
-    }
-    this.hapticLight();
-    this.dragging = false;
-    this.dragHover = -1;
-    this.animateSliderTo(id);
-    this.switchTab(id);
   }
 
   private onAmbientDock(): void {
@@ -391,117 +345,6 @@ struct Index {
     } else {
       AmbientLight.start();
     }
-  }
-
-  private onDockAreaChange(width: number): void {
-    if (width <= 0) {
-      return;
-    }
-    if (Math.abs(width - this.dockWidth) > 0.5) {
-      this.dockWidth = width;
-      this.dockTabWidth = Math.max((width - DOCK_PAD * 2) / TABS.length, 0);
-      if (this.dragging) {
-        this.resetDockTransient();
-      } else {
-        this.sliderX = this.clampDockX(this.tab * this.dockTabWidth);
-      }
-    }
-  }
-
-  private onDockPanStart(): void {
-    if (this.dockTabWidth <= 0) {
-      return;
-    }
-    this.dragging = true;
-    this.dragStartX = this.tab * this.dockTabWidth;
-    this.dragHover = this.tab;
-    DockMotion.report(0.3);
-  }
-
-  private onDockPanUpdate(offsetX: number, velocityX: number): void {
-    if (this.dockTabWidth <= 0) {
-      return;
-    }
-    const x = this.clampDockX(this.dragStartX + offsetX);
-    this.sliderX = x;
-    const hover = this.nearestTabForX(x);
-    if (hover !== this.dragHover) {
-      this.dragHover = hover;
-      this.hapticLight();
-    }
-    DockMotion.dragVelocity(velocityX);
-  }
-
-  private onDockPanEnd(): void {
-    if (!this.dragging) {
-      return;
-    }
-    DockMotion.release();
-    const target = this.dragHover >= 0 ? this.dragHover : this.nearestTabForX(this.sliderX);
-    this.dragging = false;
-    this.dragHover = -1;
-    if (this.dockTabWidth <= 0) {
-      return;
-    }
-    const targetX = this.clampDockX(target * this.dockTabWidth);
-    this.getUIContext().animateTo({
-      duration: Motion.DOCK_SNAP_MS,
-      curve: curves.springMotion(0.32, 0.9),
-    }, () => {
-      this.sliderX = targetX;
-    });
-    if (target !== this.tab) {
-      this.switchTab(target);
-    }
-    this.hapticLight();
-  }
-
-  private onDockPanCancel(): void {
-    if (this.dragging) {
-      this.resetDockTransient();
-    }
-  }
-
-  /** 活动度 → 附加模糊半径 / 滑块胶囊缩放；归零时动画恢复基准材质。 */
-  private onDockMotion(): void {
-    if (this.dockMotion <= 0) {
-      this.getUIContext().animateTo({ duration: Motion.DOCK_RELEASE_MS, curve: Curve.EaseOut }, () => {
-        this.dockBlur = 0;
-        this.sliderScale = 1;
-      });
-      return;
-    }
-    this.dockBlur = Math.min(DOCK_BLUR_MAX, this.dockMotion * DOCK_BLUR_MAX);
-    if (this.dragging) {
-      this.sliderScale = 1 + 0.06 * this.dockMotion;
-    }
-  }
-
-  private resetDockTransient(): void {
-    this.dragging = false;
-    this.dragHover = -1;
-    DockMotion.release();
-    if (this.dockTabWidth > 0) {
-      this.sliderX = this.clampDockX(this.tab * this.dockTabWidth);
-    }
-    this.getUIContext().animateTo({ duration: Motion.DOCK_RELEASE_MS, curve: Curve.EaseOut }, () => {
-      this.dockBlur = 0;
-      this.sliderScale = 1;
-    });
-  }
-
-  private dockScrim(): string {
-    if (this.ambientDock === 0) {
-      return Theme.dockScrim;
-    }
-    const hex = Theme.isLight() ? 'F7F8FA' : '000000';
-    if (this.ambientLevel === 2) {
-      return (Theme.isLight() ? '#80' : '#66') + hex;
-    }
-    if (this.ambientLevel === 0) {
-      return (Theme.isLight() ? '#4D' : '#38') + hex;
-    }
-    return Theme.dockScrim;
   }
 
   // ---------- navigation (ArkUI Navigation + NavPathStack) ----------
@@ -730,7 +573,7 @@ struct Index {
       this.tabHistory = this.tabHistory.slice(0, this.tabHistory.length - 1);
       this.tab = prev;
       this.visibleTick++;
-      this.animateSliderTo(prev);
+      this.animateRailTo(prev);
       return true;
     }
     // 6. Root page: let the system handle it (moves the task to background).
@@ -984,47 +827,54 @@ struct Index {
     .height('100%')
   }
 
-  /** 横屏 / 宽屏左侧 Side Rail：避让左侧挖孔安全区；玻璃胶囊容器与选中态同 Dock 保持统一语义色/圆角。 */
+  /** 横屏 / 宽屏左侧 Side Rail：独立跟随滑动块层（spring 动效）+ 玻璃胶囊容器，语义色对齐顶栏/Dock。 */
   @Builder
   sideRail() {
-    Column({ space: 6 }) {
-      ForEach(TABS, (item: TabItem) => {
-        Column({ space: 3 }) {
-          Icon({
-            name: this.tab === item.id ? item.iconSelected : item.icon,
-            iconSize: 21,
-            color: this.tab === item.id ? Theme.accent : Theme.textSecondary,
-          })
-          Text(item.label)
-            .fontSize(10)
-            .fontWeight(this.tab === item.id ? FontWeight.Medium : FontWeight.Regular)
-            .fontColor(this.tab === item.id ? Theme.accent : Theme.textSecondary)
-        }
+    Stack({ alignContent: Alignment.TopStart }) {
+      // 独立滑动指示块层：随当前 Tab 纵向平移，纯装饰不拦截点击。
+      Row()
         .width(52)
         .height(52)
-        .justifyContent(FlexAlign.Center)
-        .alignItems(HorizontalAlign.Center)
         .borderRadius(Radius.group)
-        .backgroundColor(this.tab === item.id ? Theme.navHighlight : Color.Transparent)
-        .border({
-          width: this.tab === item.id ? Theme.dockBorderWidth : 0,
-          color: this.tab === item.id ? Theme.dockBorder : Color.Transparent,
-        })
-        .onClick(() => {
-          if (this.tab !== item.id) {
-            this.hapticLight();
-            this.switchTab(item.id);
+        .backgroundColor(Theme.navHighlight)
+        .border({ width: Theme.dockBorderWidth, color: Theme.dockBorder })
+        .translate({ x: 6, y: 6 + this.railY })
+        .hitTestBehavior(HitTestMode.None)
+      Column({ space: 6 }) {
+        ForEach(TABS, (item: TabItem) => {
+          Column({ space: 3 }) {
+            Icon({
+              name: this.tab === item.id ? item.iconSelected : item.icon,
+              iconSize: 21,
+              color: this.tab === item.id ? Theme.accent : Theme.textSecondary,
+            })
+            Text(item.label)
+              .fontSize(10)
+              .fontWeight(this.tab === item.id ? FontWeight.Medium : FontWeight.Regular)
+              .fontColor(this.tab === item.id ? Theme.accent : Theme.textSecondary)
           }
-        })
-      }, (item: TabItem) => 'rail_' + item.id)
+          .width(52)
+          .height(52)
+          .justifyContent(FlexAlign.Center)
+          .alignItems(HorizontalAlign.Center)
+          .borderRadius(Radius.group)
+          .onClick(() => {
+            if (this.tab !== item.id) {
+              this.hapticLight();
+              this.switchTab(item.id);
+            }
+          })
+        }, (item: TabItem) => 'rail_' + item.id)
+      }
+      .padding(6)
+      .alignItems(HorizontalAlign.Center)
     }
-    .padding(6)
     .borderRadius(Radius.large)
-    .backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })
-    .backgroundColor(Theme.dockScrim)
+    .backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })
+    .backgroundColor(Theme.headerScrim)
     .border({ width: Theme.dockBorderWidth, color: Theme.dockBorder })
     .shadow({ radius: 18, color: Theme.dockShadow, offsetX: 0, offsetY: 4 })
-    .alignItems(HorizontalAlign.Center)
+    .clip(true)
   }
 
   @Builder
@@ -1038,90 +888,6 @@ struct Index {
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
     .backgroundColor(Color.Transparent)
-  }
-
-  @Builder
-  dockBar() {
-    Stack({ alignContent: Alignment.TopStart }) {
-      // Inner measurement Stack: onAreaChange lives here, on the Stack that hosts the slider.
-      Stack({ alignContent: Alignment.TopStart }) {
-        Row()
-          .width(Math.max(this.dockTabWidth - DOCK_SLIDER_GAP * 2, 0))
-          .height(DOCK_HEIGHT - 8)
-          .borderRadius(Radius.group)
-          .backgroundColor(Theme.dockSlider)
-          .scale({ x: this.sliderScale, y: this.sliderScale })
-          .translate({ x: this.sliderX + DOCK_SLIDER_GAP, y: 4 })
-          .hitTestBehavior(HitTestMode.None)
-        Row() {
-          ForEach(TABS, (item: TabItem) => {
-            Column({ space: 3 }) {
-              Icon({
-                name: this.highlightTab() === item.id ? item.iconSelected : item.icon,
-                iconSize: 21,
-                color: this.highlightTab() === item.id ? Theme.accent : Theme.textSecondary,
-              })
-              Text(item.label)
-                .fontSize(10)
-                .fontWeight(this.highlightTab() === item.id ? FontWeight.Medium : FontWeight.Regular)
-                .fontColor(this.highlightTab() === item.id ? Theme.accent : Theme.textSecondary)
-            }
-            .layoutWeight(1)
-            .height(DOCK_HEIGHT)
-            .justifyContent(FlexAlign.Center)
-            .alignItems(HorizontalAlign.Center)
-            .onClick(() => {
-              this.onDockTap(item.id);
-            })
-          }, (item: TabItem) => '' + item.id)
-        }
-        .width('100%')
-        .height(DOCK_HEIGHT)
-        .gesture(
-          PanGesture({ direction: PanDirection.Horizontal, distance: 2 })
-            .onActionStart(() => {
-              this.onDockPanStart();
-            })
-            .onActionUpdate((event: GestureEvent) => {
-              this.onDockPanUpdate(event.offsetX, event.velocityX);
-            })
-            .onActionEnd(() => {
-              this.onDockPanEnd();
-            })
-            .onActionCancel(() => {
-              this.onDockPanCancel();
-            }),
-        )
-      }
-      .width('100%')
-      .height(DOCK_HEIGHT)
-      .padding({ left: DOCK_PAD, right: DOCK_PAD })
-      .onAreaChange((oldValue: Area, newValue: Area) => {
-        this.onDockAreaChange(Number(newValue.width));
-      })
-      // 折射边缘与高光层：纯装饰，禁用事件拦截，仅下方 Tab 槽位响应点击。
-      Row()
-        .width('100%')
-        .height('100%')
-        .borderRadius(Radius.large)
-        .border({ width: Theme.dockBorderWidth, color: Theme.dockBorder })
-        .linearGradient({
-          angle: 180,
-          colors: [['#1FFFFFFF', 0], ['#0AFFFFFF', 0.4], ['#00000000', 0.65]],
-        })
-        .hitTestBehavior(HitTestMode.None)
-    }
-    .width('94%')
-    .constraintSize({ maxWidth: 560 })
-    .height(DOCK_HEIGHT)
-    .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
-    .borderRadius(Radius.large)
-    .backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })
-    .backgroundColor(this.dockScrim())
-    .shadow({ radius: 24, color: Theme.dockShadow, offsetX: 0, offsetY: 6 })
-    .clip(true)
-    .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
-      .animation({ duration: Motion.DOCK_FADE_MS, curve: Curve.EaseOut }))
   }
 
   build() {
@@ -1140,41 +906,52 @@ struct Index {
           } else {
             Navigation(this.navStack) {
               Stack({ alignContent: Alignment.Bottom }) {
-                Row() {
-                  if (this.useRail()) {
-                    this.railWrap()
-                  }
-                  Column() {
-                    if (this.initError.length > 0) {
-                      Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
+                if (USE_HDS_DOCK && !this.useRail()) {
+                  // 备用原生轨道：DockHdsNative.ets（HdsTabs，开关默认 false）。
+                  DockHdsNative({
+                    activeTab: this.tab,
+                    onSelect: (id: number) => {
+                      this.switchTab(id);
+                    },
+                    onOpen: (r: Route) => {
+                      this.open(r);
+                    },
+                    onEditingChange: (editing: boolean) => {
+                      this.searchEditing = editing;
+                    },
+                    activeTickFor: (tab: number) => {
+                      return this.activeTickFor(tab);
+                    },
+                  })
+                } else {
+                  Row() {
+                    if (this.useRail()) {
+                      this.railWrap()
                     }
                     Column() {
-                      this.tabContent()
+                      if (this.initError.length > 0) {
+                        Text(this.initError).fontSize(11).fontColor(Theme.danger).padding(6)
+                      }
+                      Column() {
+                        this.tabContent()
+                      }
+                      .layoutWeight(1)
+                      .width('100%')
                     }
                     .layoutWeight(1)
-                    .width('100%')
+                    .height('100%')
                   }
-                  .layoutWeight(1)
+                  .width('100%')
                   .height('100%')
                 }
-                .width('100%')
-                .height('100%')
 
                 if (!this.useRail() && !this.searchEditing && !this.keyboardShown) {
-                  // 动态模糊层：与 Dock 同足迹的透明层，仅在此层插值 backdropBlur，
-                  // 避免 backdropBlur(0) 覆盖底座 backgroundBlurStyle 的材质模糊。
-                  Row()
-                    .width('94%')
-                    .constraintSize({ maxWidth: 560 })
-                    .height(DOCK_HEIGHT)
-                    .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
-                    .borderRadius(Radius.large)
-                    .clip(true)
-                    .backdropBlur(this.dockBlur)
-                    .hitTestBehavior(HitTestMode.None)
-                    .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
-                      .animation({ duration: Motion.DOCK_FADE_MS, curve: Curve.EaseOut }))
-                  this.dockBar()
+                  DockGlassCustom({
+                    activeTab: this.tab,
+                    onSelect: (id: number) => {
+                      this.switchTab(id);
+                    },
+                  })
                 }
               }
               .width('100%')
@@ -1186,11 +963,6 @@ struct Index {
                 this.windowHeightVp = h;
                 AppStorage.setOrCreate('windowWidthVp', w);
                 AppStorage.setOrCreate('windowHeightVp', h);
-                const rail = this.useRail();
-                if (rail !== this.railMode) {
-                  this.railMode = rail;
-                  this.resetDockTransient();
-                }
                 this.syncInsets();
               })
             }
