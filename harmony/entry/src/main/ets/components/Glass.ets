@@ -117,6 +117,30 @@ export class Theme {
     return Theme.light ? '#240A59F7' : '#330A59F7';
   }
 
+  /** Dock 轻量中性着色层：配合 backgroundBlurStyle 实时模糊，低不透明度避免实底硬切背后文字。 */
+  static get dockScrim(): string {
+    return Theme.light ? '#66F7F8FA' : '#4D000000';
+  }
+
+  /** Dock 边缘边界：高光渐变之外的极细轮廓线（浅色半透明深边，暗色半透明亮边）。 */
+  static get dockBorder(): string {
+    return Theme.light ? '#29000000' : '#33FFFFFF';
+  }
+
+  static get dockBorderWidth(): number {
+    return Theme.light ? 0.75 : 0.5;
+  }
+
+  /** Dock 选中滑块：低饱和品牌色轻量高亮胶囊（替代实心蓝块）。 */
+  static get dockSlider(): string {
+    return this.navHighlight;
+  }
+
+  /** Dock 阴影：低不透明度漫反射，解决浅色背景下胶囊与底板粘连。 */
+  static get dockShadow(): string {
+    return Theme.light ? '#1F000000' : '#59000000';
+  }
+
   /** 浅色卡片底板极淡描边（强化在浅色背景上的分层；暗色透明不生效）。 */
   static get cardBorder(): string {
     return Theme.light ? '#1A000000' : '#00000000';

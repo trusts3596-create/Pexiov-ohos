@@ -109,3 +109,8 @@
 - 此前「无 @kit.UIDesignKit / HdsTabs」结论有误：本机 API 26 SDK 的 **hms** 目录包含 `@kit.UIDesignKit.d.ts`，导出 `HdsTabs`、`HdsTabsController`、`HdsTabsAttribute`、`HdsTabsFloatingStyle`、`HdsTabsBackgroundStyle`、`hdsMaterial` 等；声明见 `hms/ets/api/@hms.hds.hdsBaseComponent.d.ets`（HdsTabs since 6.0.0(20)，`barFloatingStyle`/`hdsMaterial` since 6.1.0(23)）。
 - 已接入底部导航：竖屏使用 `HdsTabs` + `BottomTabBarStyle` + `TabBarSymbol`（sys.symbol.* / sys.color.* 语义色），≥600vp 条件渲染卸载并用 Side Rail。
 - 真机 LMR-AL00 运行时缺系统图案资源 `ohos_hmos_hds_tab_pattern`，`barFloatingStyle` 悬浮样式降级为原生标准底栏（未崩溃、未回退自绘）。
+
+## 10. 2026-12-22 HdsTabs 接入结论回写
+
+- `@kit.UIDesignKit` / `HdsTabs` 在 API 26 hms SDK 中确实存在并可通过编译，但真机 LMR-AL00 系统缺少图案资源 `ohos_hmos_hds_tab_pattern`，运行时 `barFloatingStyle` 悬浮材质不生效、底栏退化为整宽标准白条。
+- 按用户策略已暂停 HdsTabs 替换并回滚竖屏 Dock 到此前可用的悬浮毛玻璃实现（`5335b9b` 状态 + Side Rail 质感优化）；待系统/机型补齐 HDS 图案资源后再评估迁移。

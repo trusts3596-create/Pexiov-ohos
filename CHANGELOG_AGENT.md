@@ -2,6 +2,13 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第二十五轮）— 局部回滚 HdsTabs 恢复悬浮 Dock + 横屏 Side Rail 玻璃质感
+
+- **回滚止血**：HdsTabs 虽能编译并在真机渲染，但 LMR-AL00 系统缺少 `ohos_hmos_hds_tab_pattern` 资源，`barFloatingStyle` 无效、底栏退化为整宽白条（无悬浮/模糊质感）。按用户策略暂停 HdsTabs 强行替换，`Index.ets`/`SettingsPage.ets`/`build-profile.json5` 恢复到 `5335b9b`（自绘悬浮 Dock：`COMPONENT_THICK` 背景模糊 + 轻量中性 scrim + 高光/描边层 + 漫反射阴影 + 淡蓝胶囊滑块；恢复「Dock 光感材质」设置与 AmbientLight；compatibleSdkVersion 回 5.0.5(17)）；`Glass.ets` 保留并恢复 `dockScrim/dockBorder/dockBorderWidth/dockSlider/dockShadow` token。保留不动的文件：`RecommendPage/RankingPage/FavoritesPage`（横屏顶栏 `COMPONENT_THICK` 模糊 + 14vp 羽化 + 首屏 `top: headerH+10`）、`IllustGrid.effectiveColumns()`、`DetailPage/ViewerPage/IllustCard`（无 `geometryTransition`、缩略图缓存隔离/pin、历史延后单次写入）、`SettingsPage` 整行热区 + 导航锁。
+- **横屏 Side Rail 质感优化**（`Index.ets sideRail/railWrap`）：由零散透明项改为悬浮玻璃胶囊容器（`COMPONENT_THICK` 背景模糊 + `Theme.dockScrim` + `Theme.dockBorder` 细边 + `shadow(18, dockShadow)`），项 52×52、间距 6、容器内边距 6、圆角 `Radius.large/group`；选中态由实心强调蓝块改为 `Theme.navHighlight` 轻量品牌色底 + `Theme.dockBorder` 细边 + `Theme.accent` 图标/文字，未选中 `Theme.textSecondary`，与竖屏 Dock 语义色/选中层级统一；`>=600vp` 才挂载，竖屏不残留热区。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r35.log`）；新签名 HAP 16,760,583 B / sha256 `3c8b7915018a6a6a5424a6083bb656fc259e3305400381a651e3d2797fe48140`，旧包归档 `…-20261222-1340.hap`，已装真机并启动。
+- 真机自检：竖屏 Dock 文案 bounds x 137–1139（居中胶囊，非整宽），像素采样可见背后彩图透出（模糊/半透明生效）；切「我的」「推荐」正常；「我的」→「设置」一次即进；详情返回推荐正常。横屏 Side Rail 与顶栏模糊为编译 + 代码级核对（真机无 hdc 旋转指令）。
+
 ## 2026-12-22（第二十四轮）— 横屏顶栏实时模糊/羽化过渡 + 网格列数自适应 + 竖屏 Dock 安全区
 
 - **竖屏 Dock 安全区**（`Index.ets hdsBar`）：HdsTabs 根部补 `.padding({ bottom: Math.max(bottomIndicatorHeight, 0) })`，原生页签栏上移至 y 2607–2750（底部留 98px 手势条避让），竖屏 `<600vp` 稳定挂载、`>=600vp` 条件卸载保留 Side Rail。
