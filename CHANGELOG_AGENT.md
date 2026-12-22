@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第二十轮）— 详情白底图顶层描边 / 原生光感悬浮 Dock / 返回顺畅度
+
+- **详情页白底图圆角与边界（锁定 `DetailPage.ets` 实际组件 + `IllustCard` 共用）**：根因是容器 `.border` 画在子节点之下，被 100% 满铺的 `Image` 盖住导致边界不可见。改为在圆角 Stack 内追加顶层描边覆盖层 `Column().width/height('100%').borderRadius(Radius.medium).border(mediaBorderWidth, mediaBorder).hitTestBehavior(None)`（详情主图与列表/相关推荐卡片同样），`Theme.mediaBorder` 浅色加强为 `#33000000` 1vp、暗色透明；主图外层 `borderRadius + clip(true) + geometryTransition(follow:true)` 同层，圆角不被未裁切外层破坏；相关推荐卡片（纯文字卡片）补同档圆角 + 描边。
+- **返回顿挫**：设置页 `NavDestination` 移除 `systemTransition(NONE)`，恢复原生 DEFAULT 平滑进退场（无共享元素，无半屏残影）；详情标题栏原生返回不再全局触发 `flashHeroActive`（避免返回瞬间所有卡片同步重绘）；详情浏览历史写入延后到 `HERO_EXIT_MS + 260ms`，避开退场动画与主线程序列化峰值。
+- **原生光感悬浮 Dock**（`Glass.ets` + `Index.ets`）：`backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })` + 低不透明度中性着色层（浅 `#66F7F8FA` / 暗 `#4D000000`；光感档位浅 `#80/#66/#4D`、暗 `#66/#4D/#38`，关闭光感回退固定值）；新增顶层折射边缘/高光渐变层（`linearGradient` 白高光 + `dockBorder` 极细描边，`hitTestBehavior(None)`）与低不透明漫反射阴影 `shadow(radius 24, offsetY 6)`；滑块由实心蓝块改为轻量品牌色高亮胶囊 `Theme.dockSlider`（浅 `#240A59F7`/暗 `#330A59F7`），选中图标/文字改用官方 `Theme.accent`；滑块过渡沿用 `Motion.TAB_SLIDER_MS` 弹性曲线、拖动吸附 `Motion.DOCK_SNAP_MS`；模糊装饰层与高光层全部 `hitTestBehavior(None)`，仅 Tab 槽位响应点击；≥600vp 仍卸载 Dock 走 Side Rail。
+- SDK 校验（本地 API 26 d.ts）：`BlurStyle.COMPONENT_THICK/COMPONENT_REGULAR/COMPONENT_ULTRA_THICK`、`backgroundBlurStyle(style, options?)`、`BackgroundBlurStyleOptions.policy/inactiveColor`、`BlurStyleOptions.adaptiveColor/scale`、`AdaptiveColor.DEFAULT`、`shadow(ShadowOptions)`、`linearGradient`、`hitTestBehavior(HitTestMode.None/Block)` 均公开存在；未找到系统「材质等级/环境光材质」公开 API（沿用 `AmbientLight` 三档仅调 scrim 透明度）。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r30.log`）；新签名 HAP 16,739,148 B / sha256 `50f54c8751097a8dc18f625924e7a6d4c1e33625f4ac5f868fe11edc24ccefe1`，旧包归档 `…-20261222-1310.hap`，Downloads 同哈希。自检为已编译 + 代码级核对；真机浅/暗色、实时模糊、白底边界与设置连点回归待补（13:08 真机前台为系统界面，未抢占）。
+
 ## 2026-12-22（第十九轮）— 设置点击防重入 / 详情返回卡片闪重载修复
 
 - **Bug 1 · 我的页设置需多次点击**（`Index.ets`、`ProfilePage.ets`）：

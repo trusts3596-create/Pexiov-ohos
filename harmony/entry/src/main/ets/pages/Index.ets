@@ -492,12 +492,12 @@ struct Index {
     if (this.ambientDock === 0) {
       return Theme.dockScrim;
     }
-    const hex = Theme.isLight() ? 'E4E7EC' : '000000';
+    const hex = Theme.isLight() ? 'F7F8FA' : '000000';
     if (this.ambientLevel === 2) {
-      return (Theme.isLight() ? '#F0' : '#E6') + hex;
+      return (Theme.isLight() ? '#80' : '#66') + hex;
     }
     if (this.ambientLevel === 0) {
-      return (Theme.isLight() ? '#BF' : '#A6') + hex;
+      return (Theme.isLight() ? '#4D' : '#38') + hex;
     }
     return Theme.dockScrim;
   }
@@ -749,8 +749,8 @@ struct Index {
     .hideTitleBar(false)
     .title(this.titleFor(name))
     .backgroundColor(Theme.bgPrimary)
-    // hero 路由与设置页禁用系统默认侧滑（避免与几何转场抢跑/半屏重叠残影），其余保留默认。
-    .systemTransition(this.isHeroNav(this.routeOf(param)) || name === ROUTE_SETTINGS ? NavigationSystemTransitionType.NONE : NavigationSystemTransitionType.DEFAULT)
+    // hero 路由禁用系统默认转场（避免与几何转场抢跑/半屏重叠残影）；设置页无共享元素，保留原生平滑进退场。
+    .systemTransition(this.isHeroNav(this.routeOf(param)) ? NavigationSystemTransitionType.NONE : NavigationSystemTransitionType.DEFAULT)
     .onShown(() => {
       // 进场完成：统一复位导航锁并执行排队点击（含被系统打断的转场）。
       this.endNavLock();
@@ -786,8 +786,7 @@ struct Index {
         return true;
       }
       if (this.isHeroNav(backRoute)) {
-        // 标题栏返回交给原生 pop 时同样标记 heroActive，使卡片角标/暗角与退场一致。
-        this.flashHeroActive(Motion.HERO_EXIT_MS + 30);
+        // 原生 pop 本身启用几何退场，不再全局触发 heroActive（避免所有卡片同步重绘造成返回顿挫）。
         this.beginNavLock();
       }
       return false;
@@ -997,21 +996,22 @@ struct Index {
           .width(Math.max(this.dockTabWidth - DOCK_SLIDER_GAP * 2, 0))
           .height(DOCK_HEIGHT - 8)
           .borderRadius(Radius.group)
-          .backgroundColor(Theme.accent)
+          .backgroundColor(Theme.dockSlider)
           .scale({ x: this.sliderScale, y: this.sliderScale })
           .translate({ x: this.sliderX + DOCK_SLIDER_GAP, y: 4 })
+          .hitTestBehavior(HitTestMode.None)
         Row() {
           ForEach(TABS, (item: TabItem) => {
             Column({ space: 3 }) {
               Icon({
                 name: this.highlightTab() === item.id ? item.iconSelected : item.icon,
                 iconSize: 21,
-                color: this.highlightTab() === item.id ? Theme.textContrary : Theme.textSecondary,
+                color: this.highlightTab() === item.id ? Theme.accent : Theme.textSecondary,
               })
               Text(item.label)
                 .fontSize(10)
                 .fontWeight(this.highlightTab() === item.id ? FontWeight.Medium : FontWeight.Regular)
-                .fontColor(this.highlightTab() === item.id ? Theme.textContrary : Theme.textSecondary)
+                .fontColor(this.highlightTab() === item.id ? Theme.accent : Theme.textSecondary)
             }
             .layoutWeight(1)
             .height(DOCK_HEIGHT)
@@ -1046,15 +1046,26 @@ struct Index {
       .onAreaChange((oldValue: Area, newValue: Area) => {
         this.onDockAreaChange(Number(newValue.width));
       })
+      // 折射边缘与高光层：纯装饰，禁用事件拦截，仅下方 Tab 槽位响应点击。
+      Row()
+        .width('100%')
+        .height('100%')
+        .borderRadius(Radius.large)
+        .border({ width: Theme.dockBorderWidth, color: Theme.dockBorder })
+        .linearGradient({
+          angle: 180,
+          colors: [['#1FFFFFFF', 0], ['#0AFFFFFF', 0.4], ['#00000000', 0.65]],
+        })
+        .hitTestBehavior(HitTestMode.None)
     }
     .width('94%')
     .constraintSize({ maxWidth: 560 })
     .height(DOCK_HEIGHT)
     .margin({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
     .borderRadius(Radius.large)
-    .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
+    .backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })
     .backgroundColor(this.dockScrim())
-    .border({ width: Theme.dockBorderWidth, color: Theme.dockBorder })
+    .shadow({ radius: 24, color: Theme.dockShadow, offsetX: 0, offsetY: 6 })
     .clip(true)
     .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
       .animation({ duration: Motion.DOCK_FADE_MS, curve: Curve.EaseOut }))

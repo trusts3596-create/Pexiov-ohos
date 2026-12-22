@@ -107,7 +107,7 @@ export struct DetailPage {
     if (pending !== undefined) {
       setTimeout(() => {
         AppState.get().addHistory(pending);
-      }, Motion.HERO_EXIT_MS + 40);
+      }, Motion.HERO_EXIT_MS + 260);
     }
     if (this.heroId.length > 0) {
       HeroAnchor.leaveCover(this.geoId());
@@ -654,11 +654,17 @@ export struct DetailPage {
               }
               .padding(10)
             }
+            // 顶层描边覆盖层：Stack 自身 border 会被满铺 Image 覆盖，画在子节点之上圆角边界才可见。
+            Column()
+              .width('100%')
+              .height('100%')
+              .borderRadius(Radius.medium)
+              .border({ width: Theme.mediaBorderWidth, color: Theme.mediaBorder })
+              .hitTestBehavior(HitTestMode.None)
           }
           .width(this.coverWidth() > 0 ? this.coverWidth() : '100%')
           .height(this.coverHeight() > 0 ? this.coverHeight() : 260)
           .borderRadius(Radius.medium)
-          .border({ width: Theme.mediaBorderWidth, color: Theme.mediaBorder })
           .clip(true)
           .geometryTransition(this.geoId(), { follow: true })
           .opacity(this.heroDim)
