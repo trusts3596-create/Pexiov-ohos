@@ -2,6 +2,19 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第四十五轮）— 紧急回修：恢复悬浮胶囊毛玻璃 Dock（拒绝降级白条）
+
+- **背景与决策**：第 44 轮官方-only 切换后，LMR-AL00 因缺 `ohos_hmos_hds_tab_pattern` 把 HdsTabs 降级为贴底、左右拉满、实色白的标准整宽 TabBar，用户明确拒绝该形态并要求恢复**悬浮大圆角胶囊 Dock**（左右/底部安全间距 + 官方模糊材质 + 下方内容隐约透出），且红线要求「保持 `DockHdsNative.ets` / `DockGlassCustom.ets` 双轨隔离」→ 本轮**选择性回退第 44 轮的壳层删除**（第 44 轮「彻底放弃手绘」与用户最新指令冲突，以最新指令为准，如实记录）。
+- **改动（`git checkout 2854987 --` 四文件恢复，DockHdsNative 保留第 44 轮官方侧栏增强）**：
+  1. `components/DockGlassCustom.ets` 恢复——悬浮胶囊容器（宽 94%、maxWidth 560、底部避让 `max(indicatorHeight-8,12)`、`Radius.large` 大圆角）、官方 `backgroundBlurStyle(COMPONENT_REGULAR/THICK 档位)` + 同色系 scrim token（`dockScrimFor`）+ `dockBorder` 0.75vp 发丝描边 + 官方 shadow + 语义滑块（`Theme.bgElevated`/accent）——**无实色纯白底、无手绘渐变贴图**，即用户要的「官方半透模糊 + 语义材质 + 发丝描边」悬浮胶囊；
+  2. `common/DockSwitch.ets` 恢复（`USE_HDS_DOCK=false` 默认自绘悬浮轨，官方 HdsTabs 轨保持备用、开关可切）；
+  3. `pages/Index.ets` 恢复双轨装配（自绘轨：竖屏悬浮 Dock 覆盖层 + 横屏自绘 Side Rail 严格互斥、底栏彻底卸载；官方轨备用）；
+  4. `common/DockBlur.ets` 恢复 `dockBlurFactor()`；
+  5. `components/DockHdsNative.ets` **保留**第 44 轮新增的官方 `.barPosition(Start/End)+.vertical()` 横竖屏属性（备用轨增强，不影响默认轨）。
+  第 39–43 轮成果（搜索三板块/官方焦点环、排行光标拖拽、IDENTITY 出场）不受影响。
+- **真机自测（15:54–15:55，已过）**：重启应用 → 悬浮胶囊 Dock 恢复（`r55_home.jpeg`：我的页，左右边距/底部避让/大圆角/语义滑块）；切推荐页滚动卡片至 Dock 后方 → 胶囊内隐约透出卡片边缘，无贴底白条（`r55_dockzone.png`）。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r55.log`）；签名 HAP 16,923,722 B，旧包 `…-20261222-1600-r44.hap`（git 导出），Downloads 已刷新，已装真机。
+
 ## 2026-12-22（第四十四轮）— 彻底放弃手绘 Dock，全面切换 API 26 官方原生实现
 
 - **已删除的手绘代码/文件清单**：
