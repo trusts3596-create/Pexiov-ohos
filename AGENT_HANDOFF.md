@@ -43,6 +43,7 @@
 - 对外 debug 包命名（2026-12-22）：最终 HAP 另存 `artifacts/Pexiov-1.6.119-debug-1222-harmony-arm64-debug-signed.hap`（同 sha256 `CD6728E4…`，README 引用的原名保留）；tag `ohos-v1.6.119-debug-1222`。
 - 第五十三轮（2026-12-22，README 截图更新）：新增 9 张 ArkUI 原生重构后真机截图 `docs/assets/ohos/arkui_*.jpg`（7 竖屏 + 2 横屏胶囊侧栏），`README.md` 截图章节置顶「ArkUI 原生重构后界面」小节、旧图标注「早期迭代」，特性补记整体 UI 重构与悬浮胶囊形态。无代码 / HAP 改动。
 - 第五十四轮（2026-12-22，GitHub Pages 落地页）：新增 `docs/index.html` 单页站点（特性 / 截图 / 下载引导 + 胶囊 Dock 导航）、`docs/.nojekyll`、`docs/assets/site/icon-512.png`；新建 Release `ohos-v1.6.119-debug-1222`（含 debug-1222 HAP）；Pages 源 = `main` 的 `/docs`，站点 https://trusts3596-create.github.io/Pexiov-ohos/ ，仓库 Homepage 指向它。无代码 / HAP 改动。
+- 第五十五轮（2026-12-22，Release 说明规范化）：`gh release edit` 重写 `ohos-v1.6.119-debug-1222` 正文（安装包 + SHA-256 表、更新内容三节、已知问题、校验与文档），标题加注「ArkUI 原生重构」；未改资产与 tag，无代码 / HAP 改动。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 

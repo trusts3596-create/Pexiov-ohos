@@ -2,6 +2,10 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第五十五轮）— Release 说明规范化
+
+- 重写 Release `ohos-v1.6.119-debug-1222` 说明为标准结构：安装包与 SHA-256 校验表、更新内容（界面 ArkUI 对齐 / 悬浮胶囊 Dock 与 Side Rail / 搜索与设置细节）、已知问题、校验与文档链接；标题补注「ArkUI 原生重构」。资产与 tag 不变。
+
 ## 2026-12-22（第五十四轮）— GitHub Pages 落地页（docs/index.html）
 
 - 新增 `docs/index.html`（单文件自包含；玻璃拟态 + 底部悬浮胶囊 Dock 导航，呼应应用 UI）：Hero（版本 / 体积 / 架构 / API 26）、6 张特性卡、7 竖屏 + 2 横屏真机截图、下载卡（HAP 文件名 / 大小 / sha256 / 复制 `hdc install` 命令 / 安装步骤）、页脚（AGPL-3.0、上游与两仓库链接）。
