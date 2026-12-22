@@ -2,6 +2,15 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第三十轮）— Dock 模糊度可控开关（off / balanced / frosted）
+
+- **档位与配置**（新增 `common/DockBlur.ets`）：`'off' | 'balanced' | 'frosted'`（默认 `balanced`），`normalizeDockBlurMode` 兜底非法值；`dockBlurStyle` 映射 `NONE / COMPONENT_REGULAR / COMPONENT_THICK`，`dockBlurScale`（0 / 0.75 / 1.0，写入官方 `BackgroundBlurStyleOptions.scale`），`dockBlurFactor`（DockMotion 附加 backdropBlur 系数 0 / 0.6 / 1），`dockScrimBaseAlpha`（217 / 166 / 128，模糊越弱兜底越实防透字）+ 光感亮度微调 `dockScrimFor`；兜底色与页面同色系（浅白 / 暗黑），无实色纯白。
+- **设置项**（`SettingsPage.ets`）：外观分组新增「Dock 模糊度」行（关闭 / 均衡 / 磨砂 三胶囊，选中用官方 `Theme.accent` + `Theme.textContrary`），`setDockBlurMode` 写入 `AppStorage('dockBlurMode')` 与 `Prefs('dock_blur_mode')`；`Index.aboutToAppear` 启动时读取归一化后发布 `dockBlurMode`；「设置」一次点击即进未受影响。
+- **双轨共享映射**：`DockGlassCustom.ets` 读取 `@StorageProp('dockBlurMode')` 驱动 `.backgroundBlurStyle(style, { adaptiveColor, scale })`、动态层 `backdropBlur(dockBlur * factor)` 与 `dockScrim()`（`dockScrimFor`），无其它手绘遮罩残留；`DockHdsNative.ets` 同档位透传 `.barBackgroundBlurStyle(style, { adaptiveColor, scale })`，不叠加手绘遮罩，悬浮材质由系统 `barFloatingStyle/systemMaterialEffect` 托管（本地 API 26 SDK 的 `barBackgroundBlurStyle` 已核对公开支持）；`USE_HDS_DOCK=false` 开关未写死旁路。
+- 回归守卫：竖屏 Dock 仍居中胶囊 + 拖动/速度吸附/选中同步；横竖屏常驻槽位布局、Side Rail 滑动块与拖拽、搜索页请求令牌/超时解锁、详情/看图无 `geometryTransition`、设置一次即进均未改。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r40.log`）；新签名 HAP 16,832,208 B / sha256 `223e859bbf56e1cf09fa506359153ec41873c1fabe3a9d8b9d347290823d6dd5`，旧包归档 `…-20261222-1418.hap`，已装真机。
+- 真机自检：设置页三档芯片均可点选并即时变色（关闭蓝 (4,95,228) / 均衡蓝 (56,132,220) / 磨砂蓝 (45,128,250)）；选「磨砂」后 `aa force-stop` 冷启动重进设置页仍为磨砂选中（`round40_settings_persist.jpeg`），Prefs 持久化生效；随后已切回默认「均衡」；「我的→设置」正常进入。
+
 ## 2026-12-22（第二十九轮）— Dock 选中/滑块同步与速度吸附 / 搜索页并发解锁 / 侧栏拖拽 / 去灰紫色块
 
 - **Dock 拖拽丢目标与选中不同步**（`DockGlassCustom.ets`）：根因为 `activeTab` 是普通成员，父级 `switchTab` 后子组件不更新，选中图标停留在旧 Tab，滑块移到新 Tab（截图1），且 `onDockTap` 以旧 `activeTab` 判重会吞掉点击；另 `onDockPanEnd` 仅用 `dragHover`，快拖松手时易丢目标。修复：`@Prop @Watch('onActiveTabChanged') activeTab` 并在变化时 `animateSliderTo` 同步；`onDockPanStart` 以当前 `sliderX` 为起点；记录 `lastVelocityX`，`onDockPanEnd(velocityX)` 用 `clampDockX(sliderX + v*0.06)` 速度预测 + 最近槽吸附；`onActionCancel`/宽度变化统一 `resetDockTransient()` 复位并释放 DockMotion；根节点 `hitTestBehavior(Transparent)` 仅胶囊 Tab 槽位接收手势。

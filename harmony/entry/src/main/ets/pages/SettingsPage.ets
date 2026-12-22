@@ -9,6 +9,7 @@ import { Icon, ICON_FORWARD } from '../components/Icon';
 import { HiddenMediaStore } from 'hidden_media';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 import { Prefs } from '../common/Prefs';
+import { DOCK_BLUR_OPTIONS, DockBlurOption, normalizeDockBlurMode } from '../common/DockBlur';
 
 const VERSION_TAPS_TO_UNLOCK: number = 7;
 
@@ -24,6 +25,7 @@ export struct SettingsPage {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @StorageProp('ambientDock') ambientDock: number = 1;
+  @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
   private state: AppState = AppState.get();
 
   @State r18: boolean = false;
@@ -203,6 +205,16 @@ export struct SettingsPage {
     safeToast(this.getUIContext(), '主题：' + this.state.themeLabel());
   }
 
+  private async setDockBlurMode(mode: string): Promise<void> {
+    const normalized = normalizeDockBlurMode(mode);
+    if (normalized === normalizeDockBlurMode(this.dockBlurMode)) {
+      return;
+    }
+    AppStorage.setOrCreate('dockBlurMode', normalized);
+    await Prefs.putString('dock_blur_mode', normalized);
+    safeToast(this.getUIContext(), 'Dock 模糊度：' + (normalized === 'off' ? '关闭' : (normalized === 'frosted' ? '磨砂' : '均衡')));
+  }
+
   private async setAmbientDock(enabled: boolean): Promise<void> {
     AppStorage.setOrCreate('ambientDock', enabled ? 1 : 0);
     await Prefs.putBool('ambient_dock', enabled);
@@ -351,7 +363,32 @@ export struct SettingsPage {
           })
         }
         ListItem() {
-          this.switchRow('Dock 光感材质', '按环境光调整 Dock 底色；关闭恢复固定材质', this.ambientDock !== 0, true, (v: boolean) => {
+          Row() {
+            Column({ space: 4 }) {
+              Text('Dock 模糊度').fontSize(15).fontColor(Theme.textPrimary)
+              Text('官方 backgroundBlurStyle 档位：关闭 / 均衡(默认) / 磨砂').fontSize(12).fontColor(Theme.textMuted)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+            Row({ space: 6 }) {
+              ForEach(DOCK_BLUR_OPTIONS, (opt: DockBlurOption) => {
+                Text(opt.label)
+                  .fontSize(12)
+                  .fontColor(this.dockBlurMode === opt.value ? Theme.textContrary : Theme.textSecondary)
+                  .backgroundColor(this.dockBlurMode === opt.value ? Theme.accent : Theme.glass)
+                  .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                  .borderRadius(Radius.capsule)
+                  .onClick(() => {
+                    this.setDockBlurMode(opt.value);
+                  })
+              }, (opt: DockBlurOption) => opt.value)
+            }
+          }
+          .width('100%')
+          .padding({ left: 16, right: 12, top: 11, bottom: 11 })
+        }
+        ListItem() {
+          this.switchRow('Dock 光感材质', '按环境光调整 Dock 底色的浓淡；关闭恢复固定档位', this.ambientDock !== 0, true, (v: boolean) => {
             this.setAmbientDock(v);
           })
         }

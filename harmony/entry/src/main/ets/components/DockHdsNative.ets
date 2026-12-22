@@ -1,6 +1,7 @@
 import { SymbolGlyphModifier } from '@kit.ArkUI';
 import { HdsTabs, HdsTabsController, HdsAnimationMode, HdsTabsFloatingStyle, hdsMaterial } from '@kit.UIDesignKit';
 import { Motion } from '../common/Motion';
+import { dockBlurScale, dockBlurStyle, normalizeDockBlurMode } from '../common/DockBlur';
 import { Route } from '../common/Router';
 import { Theme } from './Glass';
 import {
@@ -47,6 +48,7 @@ export struct DockHdsNative {
   onSelect: (id: number) => void = () => {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
+  @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
   onOpen: (route: Route) => void = () => {
   };
   onEditingChange: (editing: boolean) => void = () => {
@@ -194,7 +196,12 @@ export struct DockHdsNative {
     .padding({ bottom: Math.max(this.bottomIndicatorHeight, 0) })
     .barMode(BarMode.Fixed)
     .barFloatingStyle(this.floatingStyle())
-    .barBackgroundBlurStyle(BlurStyle.COMPONENT_THICK, { adaptiveColor: AdaptiveColor.DEFAULT })
+    // 官方 HdsTabs 模糊档位透传（API 26 SDK barBackgroundBlurStyle 公开支持）；不额外叠加手绘遮罩，
+    // 悬浮材质由系统 barFloatingStyle/systemMaterialEffect 托管。
+    .barBackgroundBlurStyle(dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)), {
+      adaptiveColor: AdaptiveColor.DEFAULT,
+      scale: dockBlurScale(normalizeDockBlurMode(this.dockBlurMode)),
+    })
     .animationDuration(Motion.TAB_SLIDER_MS)
     .onTabBarClick((index: number) => {
       this.onTabBarClick(index);

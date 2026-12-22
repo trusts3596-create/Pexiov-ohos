@@ -3,6 +3,7 @@ import { Radius } from '../common/Radius';
 import { Haptics } from '../common/Haptics';
 import { Motion } from '../common/Motion';
 import { DockMotion } from '../common/DockMotion';
+import { dockBlurFactor, dockBlurScale, dockBlurStyle, dockScrimFor, normalizeDockBlurMode } from '../common/DockBlur';
 import { Theme } from './Glass';
 import {
   Icon,
@@ -51,6 +52,7 @@ export struct DockGlassCustom {
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @StorageProp('ambientLevel') ambientLevel: number = 1;
   @StorageProp('ambientDock') ambientDock: number = 1;
+  @StorageProp('dockBlurMode') dockBlurMode: string = 'balanced';
   @StorageProp('dockMotion') @Watch('onDockMotion') dockMotion: number = 0;
   @State dockWidth: number = 0;
   @State dockTabWidth: number = 0;
@@ -222,17 +224,7 @@ export struct DockGlassCustom {
   }
 
   private dockScrim(): string {
-    if (this.ambientDock === 0) {
-      return Theme.dockScrim;
-    }
-    const hex = Theme.isLight() ? 'FFFFFF' : '000000';
-    if (this.ambientLevel === 2) {
-      return (Theme.isLight() ? '#B3' : '#80') + hex;
-    }
-    if (this.ambientLevel === 0) {
-      return (Theme.isLight() ? '#73' : '#4D') + hex;
-    }
-    return Theme.dockScrim;
+    return dockScrimFor(normalizeDockBlurMode(this.dockBlurMode), Theme.isLight(), this.ambientDock !== 0, this.ambientLevel);
   }
 
   build() {
@@ -244,7 +236,7 @@ export struct DockGlassCustom {
         .height(DOCK_HEIGHT)
         .borderRadius(Radius.large)
         .clip(true)
-        .backdropBlur(this.dockBlur)
+        .backdropBlur(this.dockBlur * dockBlurFactor(normalizeDockBlurMode(this.dockBlurMode)))
         .hitTestBehavior(HitTestMode.None)
 
       Stack({ alignContent: Alignment.TopStart }) {
@@ -319,7 +311,10 @@ export struct DockGlassCustom {
       .constraintSize({ maxWidth: 560 })
       .height(DOCK_HEIGHT)
       .borderRadius(Radius.large)
-      .backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })
+      .backgroundBlurStyle(dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)), {
+        adaptiveColor: AdaptiveColor.DEFAULT,
+        scale: dockBlurScale(normalizeDockBlurMode(this.dockBlurMode)),
+      })
       .backgroundColor(this.dockScrim())
       .shadow({ radius: 24, color: Theme.dockShadow, offsetX: 0, offsetY: 6 })
       .clip(true)

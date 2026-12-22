@@ -19,6 +19,7 @@ import { HeroAnchor } from '../common/Hero';
 import { Motion } from '../common/Motion';
 import { AmbientLight } from '../common/AmbientLight';
 import { Prefs } from '../common/Prefs';
+import { normalizeDockBlurMode } from '../common/DockBlur';
 import { DownloadManager } from '../services/DownloadManager';
 import { AuthService } from '../services/AuthService';
 import { GlassBackground, Theme } from '../components/Glass';
@@ -138,6 +139,8 @@ struct Index {
       await AppState.get().init(this.context);
       const ambientOn = await Prefs.getBool('ambient_dock', true);
       AppStorage.setOrCreate('ambientDock', ambientOn ? 1 : 0);
+      const blurMode = normalizeDockBlurMode(await Prefs.getString('dock_blur_mode', 'balanced'));
+      AppStorage.setOrCreate('dockBlurMode', blurMode);
       if (ambientOn) {
         AmbientLight.start();
       }
