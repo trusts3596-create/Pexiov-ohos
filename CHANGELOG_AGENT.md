@@ -2,6 +2,18 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第四十八轮）— Dock 换 API 26 官方系统沉浸材质 + 真胶囊圆角 + 官方光感反射
+
+- **背景**：用户反馈「底部 dock 栏的原生悬浮效果呢、我不要这种绘制的 😭」——第 45/46 轮的 `backgroundBlurStyle + scrim + 发丝描边 + shadow` 虽全为官方属性，但属手动组装；本轮改为 **API 26 官方 `@ohos.arkui.uiMaterial` 系统沉浸材质单点接管**（用户随后续提：调整圆角与玻璃反射光）。
+- **官方 API 实查（本地 SDK）**：`@ohos.arkui.uiMaterial.d.ts`（26.0.0）：`ImmersiveMaterial` + `ImmersiveOptions{style: ULTRA_THIN/THIN/REGULAR/THICK/ULTRA_THICK 五档, materialColor, applyShadow, interactive, lightEffect}`；通用属性 `CommonMethod.systemMaterial()`（common.d.ts:24787）生效时由系统接管背景/描边/阴影（低算力档经 backgroundColor/border/shadow 链实现，高算力档经 materialFilter）；`isImmersiveMaterialSupported()` 真机 LMR-AL00 返回 true（固件已升 API 26）；`lightEffect` 为触摸光感反射（官方默认白色高光，SDK 注明仅高/中算力生效）、`interactive` 为交互形变（全算力档生效）。
+- **改动（`DockGlassCustom.ets` + `Radius.ets` 注释）**：
+  1. 新增 `systemMaterialOn()` 能力守卫 + `dockSystemMaterial()`：模糊三档映射官方厚度（off→ULTRA_THIN / frosted→THICK / balanced→REGULAR）+ `materialColor: dockScrim()` + `applyShadow` + `interactive: true` + `lightEffect{color: White}`；
+  2. 材质生效时基础链互斥降参：`backgroundBlurStyle(NONE)`、border/shadow 置零、`backgroundColor(dockScrim())` 保留——真机三轮实证：裸材质近不可见 → 仅 materialColor 仍过透 → **materialColor + scrim 同色双写才有可读玻璃底**；不支持设备自动回退第 45/46 轮 blur+scrim 旧链路（互斥不叠加）；
+  3. 圆角真胶囊化（用户续要求）：壳体/动态模糊层/发丝层 `Radius.large`(24vp)→`Radius.capsule`（60vp 高钳半圆 30vp），滑块 `Radius.group`→`Radius.capsule`（52vp 钳 26vp），全部几何语义 token、零硬编码。
+- **真机验收（16:40–16:42，竖屏）**：真胶囊悬浮 + 插画在玻璃内折射透出（`r59a_dock.png`）；拖拽 200→700px 滑块跟手吸附「搜索」页（`r59b_drag.png`/`r59c_landed.png`）；滚动收纳第 58 包已验（`r58e_dock.png`）。`lightEffect` 触摸光变为动态效果无法静态截图取证：LMR-AL00 若属低算力档该参数为官方 no-op（`interactive` 形变全档生效），如实记录、无手绘替代。
+- **构建/产物**：Clean + `assembleHap` exit 0 / **0 error / 14 warn**（`artifacts/build_r59_clean.log`；警告全部为同类「API 26.0.0 符号 vs compatibleSdkVersion 6.1.0(23)」官方兼容性提示，r58 引入 uiMaterial 起即存在，运行时 `isImmersiveMaterialSupported()` 守卫兜底，未动工程 SDK 配置）；签名 HAP 16,927,684 B / sha256 `837e13ad3582dfb098480c62669557295ec9daabe0fbd91ed0a2d5d51c79a0df`，旧包 `…-1640-r47.hap`（git 导出），Downloads 已刷新，已装真机。
+- **红线守卫**：双轨隔离（`DockSwitch`/`DockHdsNative` 未动，翻开关可切官方 HdsTabs 轨）、`COLOR_MODE_NOT_SET`、看图红圈、「我的」页契约、`NavPathStack` 路由、搜索三板块与 IDENTITY 出场、排行光标拖拽均未触碰。
+
 ## 2026-12-22（第四十七轮）— 搜索分类/排序胶囊换官方 SegmentButton（参考代码工坊示例）
 
 - **示例来源**（用户指定 GitCode `HarmonyOS_Samples/sample_in_harmonyos`，即「HarmonyOS 代码工坊」三层模块化工程 products→features→common）：挑选 `features/componentlibrary/src/main/ets/component/SegmentButtonComponent.ets`——官方 `@kit.ArkUI` 的 `SegmentButton + SegmentButtonOptions.capsule`（`$selectIndex` 双向 + `@Watch` 回调 + `$r('sys.color.*')/sys.float.*` 语义资源 + `WithTheme`），以及 `viewmodel/ComponentListState.ets`（状态类与 ViewModel 分层）。本仓库该示例是**搜索分类/排序胶囊组的官方等价控件**。

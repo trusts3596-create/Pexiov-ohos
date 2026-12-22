@@ -6,12 +6,12 @@
  * Never hardcode numeric radii in pages.
  */
 export class Radius {
-  /** 24vp (corner_radius_level12) — floating Dock shell, large user profile card. */
+  /** 24vp (corner_radius_level12) — large user profile card. */
   static get large(): Resource {
     return $r('sys.float.corner_radius_level12');
   }
 
-  /** 20vp (corner_radius_level10) — ListItemGroup container; Dock slider (24 − 4 padding). */
+  /** 20vp (corner_radius_level10) — ListItemGroup container. */
   static get group(): Resource {
     return $r('sys.float.corner_radius_level10');
   }

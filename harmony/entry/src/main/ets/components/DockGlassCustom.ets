@@ -1,9 +1,10 @@
 import { curves } from '@kit.ArkUI';
+import uiMaterial from '@ohos.arkui.uiMaterial';
 import { Radius } from '../common/Radius';
 import { Haptics } from '../common/Haptics';
 import { Motion } from '../common/Motion';
 import { DockMotion } from '../common/DockMotion';
-import { dockBlurFactor, dockBlurScale, dockBlurStyle, dockScrimFor, normalizeDockBlurMode } from '../common/DockBlur';
+import { DOCK_BLUR_FROSTED, DOCK_BLUR_OFF, dockBlurFactor, dockBlurScale, dockBlurStyle, dockScrimFor, normalizeDockBlurMode } from '../common/DockBlur';
 import { Theme } from './Glass';
 import {
   Icon,
@@ -238,6 +239,26 @@ export struct DockGlassCustom {
     return dockScrimFor(normalizeDockBlurMode(this.dockBlurMode), Theme.isLight(), this.ambientDock !== 0, this.ambientLevel, this.ambientBlend);
   }
 
+  /** API 26 系统沉浸材质能力（真机能力检测，不支持时回退 blur+scrim 旧链路）。 */
+  private systemMaterialOn(): boolean {
+    return uiMaterial.isImmersiveMaterialSupported();
+  }
+
+  /** 官方系统材质：由系统接管背景/描边/阴影，模糊档位映射五档厚度，底色沿用档位/光感 scrim token；
+   *  interactive 开启官方交互形变，lightEffect 开启触摸光感反射（官方默认白色高光）。 */
+  private dockSystemMaterial(): uiMaterial.Material {
+    const mode = normalizeDockBlurMode(this.dockBlurMode);
+    const style = mode === DOCK_BLUR_OFF ? uiMaterial.ImmersiveStyle.ULTRA_THIN :
+      (mode === DOCK_BLUR_FROSTED ? uiMaterial.ImmersiveStyle.THICK : uiMaterial.ImmersiveStyle.REGULAR);
+    return new uiMaterial.ImmersiveMaterial({
+      style: style,
+      materialColor: this.dockScrim(),
+      applyShadow: true,
+      interactive: true,
+      lightEffect: { color: Color.White },
+    });
+  }
+
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       // 动态模糊层：仅在此层插值 backdropBlur，避免 backdropBlur(0) 覆盖底座材质模糊。
@@ -245,7 +266,7 @@ export struct DockGlassCustom {
         .width('94%')
         .constraintSize({ maxWidth: 560 })
         .height(DOCK_HEIGHT)
-        .borderRadius(Radius.large)
+        .borderRadius(Radius.capsule)
         .clip(true)
         .backdropBlur(this.dockBlur * dockBlurFactor(normalizeDockBlurMode(this.dockBlurMode)))
         .hitTestBehavior(HitTestMode.None)
@@ -255,7 +276,7 @@ export struct DockGlassCustom {
           Row()
             .width(Math.max(this.dockTabWidth - DOCK_SLIDER_GAP * 2, 0))
             .height(DOCK_HEIGHT - 8)
-            .borderRadius(Radius.group)
+            .borderRadius(Radius.capsule)
             .backgroundColor(Theme.dockSlider)
             .scale({ x: this.sliderScale, y: this.sliderScale })
             .translate({ x: this.sliderX + DOCK_SLIDER_GAP, y: 4 })
@@ -310,22 +331,26 @@ export struct DockGlassCustom {
         Row()
           .width('100%')
           .height('100%')
-          .borderRadius(Radius.large)
+          .borderRadius(Radius.capsule)
           .border({ width: Theme.dockBorderWidth, color: Theme.dockBorder })
           .hitTestBehavior(HitTestMode.None)
       }
       .width('94%')
       .constraintSize({ maxWidth: 560 })
       .height(DOCK_HEIGHT)
-      .borderRadius(Radius.large)
-      .backgroundBlurStyle(dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)), {
+      .borderRadius(Radius.capsule)
+      // API 26 官方系统材质优先：systemMaterial 接管背景/描边/阴影；能力不支持时回退 blur+scrim 旧链路（互斥不叠加）。
+      .backgroundBlurStyle(this.systemMaterialOn() ? BlurStyle.NONE : dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)), {
         adaptiveColor: AdaptiveColor.DEFAULT,
-        scale: dockBlurScale(normalizeDockBlurMode(this.dockBlurMode)),
+        scale: this.systemMaterialOn() ? 0 : dockBlurScale(normalizeDockBlurMode(this.dockBlurMode)),
       })
       .backgroundColor(this.dockScrim())
-      // 低频光感变化（<=1 次/秒）用 620ms 缓动过渡，避免 Dock 底色跳变断层。
+      // 低频光感/档位变化（<=1 次/秒）用 620ms 缓动过渡，避免 Dock 底色跳变断层。
       .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
-      .shadow({ radius: 24, color: Theme.dockShadow, offsetX: 0, offsetY: 6 })
+      .border(this.systemMaterialOn() ? { width: 0, color: Color.Transparent } : { width: Theme.dockBorderWidth, color: Theme.dockBorder })
+      .shadow(this.systemMaterialOn() ? { radius: 0, color: Color.Transparent, offsetX: 0, offsetY: 0 } :
+        { radius: 24, color: Theme.dockShadow, offsetX: 0, offsetY: 6 })
+      .systemMaterial(this.systemMaterialOn() ? this.dockSystemMaterial() : undefined)
       .clip(true)
       .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
         .animation({ duration: Motion.DOCK_FADE_MS, curve: Curve.EaseOut }))
