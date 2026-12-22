@@ -8,7 +8,6 @@ import { Theme } from '../components/Glass';
 import { Icon, ICON_FORWARD } from '../components/Icon';
 import { HiddenMediaStore } from 'hidden_media';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
-import { Prefs } from '../common/Prefs';
 
 const VERSION_TAPS_TO_UNLOCK: number = 7;
 
@@ -23,7 +22,6 @@ export struct SettingsPage {
   onBack: () => void = () => {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
-  @StorageProp('ambientDock') ambientDock: number = 1;
   private state: AppState = AppState.get();
 
   @State r18: boolean = false;
@@ -203,12 +201,6 @@ export struct SettingsPage {
     safeToast(this.getUIContext(), '主题：' + this.state.themeLabel());
   }
 
-  private async setAmbientDock(enabled: boolean): Promise<void> {
-    AppStorage.setOrCreate('ambientDock', enabled ? 1 : 0);
-    await Prefs.putBool('ambient_dock', enabled);
-    safeToast(this.getUIContext(), enabled ? 'Dock 光感材质已开启' : '已恢复固定 Dock 材质');
-  }
-
   private async setHiddenEnabled(enabled: boolean): Promise<void> {
     await HiddenMediaStore.get().setEnabled(enabled);
     this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
@@ -348,11 +340,6 @@ export struct SettingsPage {
         ListItem() {
           this.linkRow('主题', '点击切换：深色 → 浅色 → 跟随系统', () => {
             this.cycleTheme();
-          })
-        }
-        ListItem() {
-          this.switchRow('Dock 光感材质', '按环境光调整 Dock 底色；关闭恢复固定材质', this.ambientDock !== 0, true, (v: boolean) => {
-            this.setAmbientDock(v);
           })
         }
       }

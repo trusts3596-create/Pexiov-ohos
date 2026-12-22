@@ -103,3 +103,9 @@
 - 环境光传感器：本机 API 26 `@ohos.sensor.d.ts:317` `sensor.on(SensorId.AMBIENT_LIGHT, callback, options)`（API 9，无 `@permission` 标注）、`:1205` `sensor.off`、`:4826/:4833` `LightResponse.intensity`。已接入 `common/AmbientLight.ets`，订阅失败/无传感器 catch 降级 NORMAL，设置页可关闭并持久化；状态：**已编译，真机待补**。
 - 系统材质等级/环境光材质档位：本地 SDK `ets/api`、`ets/component` 未检索到 `materialLevel/material_level/blurLevel/blur_level/environmentLight/ambientLight` 公开符号；未硬写私有接口。Dock 继续使用公开 `COMPONENT_ULTRA_THICK` + 独立 `backdropBlur`，仅按环境光调整 scrim 透明度。
 - 真机说明：本轮检查时手机前台为 DeepSeek（用户在用），未抢占前台、未安装新包、无真机截图/hilog；`docs/round-readout.md` 已记录逐项待补。
+
+## 9. 2026-12-22 UIDesignKit 复核更正
+
+- 此前「无 @kit.UIDesignKit / HdsTabs」结论有误：本机 API 26 SDK 的 **hms** 目录包含 `@kit.UIDesignKit.d.ts`，导出 `HdsTabs`、`HdsTabsController`、`HdsTabsAttribute`、`HdsTabsFloatingStyle`、`HdsTabsBackgroundStyle`、`hdsMaterial` 等；声明见 `hms/ets/api/@hms.hds.hdsBaseComponent.d.ets`（HdsTabs since 6.0.0(20)，`barFloatingStyle`/`hdsMaterial` since 6.1.0(23)）。
+- 已接入底部导航：竖屏使用 `HdsTabs` + `BottomTabBarStyle` + `TabBarSymbol`（sys.symbol.* / sys.color.* 语义色），≥600vp 条件渲染卸载并用 Side Rail。
+- 真机 LMR-AL00 运行时缺系统图案资源 `ohos_hmos_hds_tab_pattern`，`barFloatingStyle` 悬浮样式降级为原生标准底栏（未崩溃、未回退自绘）。

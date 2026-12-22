@@ -10,6 +10,7 @@
 - 第二十轮（2026-12-22 13:10）：详情主图/卡片白底圆角——顶层描边覆盖层（容器 border 被满铺 Image 盖住的根因修复），`mediaBorder` 浅 `#33000000` 1vp，相关推荐卡片同步；返回顿挫——设置恢复原生 DEFAULT 转场、标题栏返回不再全局 `flashHeroActive`、历史写入延后至 `HERO_EXIT_MS+260`；Dock 原生光感材质——`COMPONENT_THICK` + 低透明中性 scrim + 高光/描边层 + 漫反射阴影 + 淡蓝胶囊滑块 + `Theme.accent` 选中层级，装饰层全部 `hitTestBehavior(None)`。Clean 0/0，HAP 16,739,148 B / `50f54c87…`（旧包 `…-20261222-1310.hap`）；真机视觉/回归待补。
 - 第二十一轮（2026-12-22 13:17）：详情返回退场单路径——`heroFallback` 清空 `geometryTransition` 绑定（fallback 淡出不再与共享元素叠加），hero pop 镜像/visibleTick 延后 `HERO_EXIT_MS+20`，移除退场 `flashHeroActive`，重复返回吞并；Clean 0/0，HAP 16,742,361 B / `6bbcaec5…` 已装真机并完成首屏/划走后/看图后三组返回实测（均正常回推荐）。
 - 第二十二轮（2026-12-22 13:25）：止血详情主图飞脱——移除 IllustCard/DetailPage/ViewerPage 全部 `geometryTransition` 及 heroDim/Scale 状态，`Index.isHeroNav` 恒 false、二级页统一原生 NavDestination DEFAULT 转场；详情主图保留固定宽高+clip+圆角描边；Clean 0/0，HAP 16,730,087 B / `085be899…` 已装真机；复测中 3 组采样正常（主图单一封面无叠压），期间 QQ 前台用户在用已停手，5 连测待补。
+- 第二十三轮（2026-12-22 13:35）：底部导航改为官方 `@kit.UIDesignKit` `HdsTabs`（删除自绘 Dock/滑块/模糊层与旧光感设置），`BottomTabBarStyle+TabBarSymbol(对象字面量)`+`barFloatingStyle(hdsMaterial ADAPTIVE)`+`barBackgroundBlurStyle`，≥600vp 条件卸载 HdsTabs 保留 Side Rail；compatibleSdkVersion 升至 6.1.0(23)；真机 LMR-AL00 缺 `ohos_hmos_hds_tab_pattern` 资源 → 悬浮样式降级为原生标准页签栏（如实记录）；Clean 0/0，HAP 16,711,624 B / `c1b5c8aa…` 已装真机，实测切页与设置一次即进正常。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 
