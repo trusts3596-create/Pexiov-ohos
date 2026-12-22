@@ -490,12 +490,12 @@ struct Index {
     if (this.ambientDock === 0) {
       return Theme.dockScrim;
     }
-    const hex = Theme.isLight() ? 'F2F4F6' : '000000';
+    const hex = Theme.isLight() ? 'E4E7EC' : '000000';
     if (this.ambientLevel === 2) {
-      return '#E6' + hex;
+      return (Theme.isLight() ? '#F0' : '#E6') + hex;
     }
     if (this.ambientLevel === 0) {
-      return '#A6' + hex;
+      return (Theme.isLight() ? '#BF' : '#A6') + hex;
     }
     return Theme.dockScrim;
   }
@@ -995,7 +995,7 @@ struct Index {
     .borderRadius(Radius.large)
     .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
     .backgroundColor(this.dockScrim())
-    .border({ width: 0.5, color: Theme.isLight() ? '#33000000' : '#40FFFFFF' })
+    .border({ width: Theme.dockBorderWidth, color: Theme.dockBorder })
     .clip(true)
     .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 24 }))
       .animation({ duration: Motion.DOCK_FADE_MS, curve: Curve.EaseOut }))

@@ -649,6 +649,7 @@ export struct DetailPage {
           .width(this.coverWidth() > 0 ? this.coverWidth() : '100%')
           .height(this.coverHeight() > 0 ? this.coverHeight() : 260)
           .borderRadius(Radius.medium)
+          .border({ width: Theme.mediaBorderWidth, color: Theme.mediaBorder })
           .clip(true)
           .geometryTransition(this.geoId(), { follow: true })
           .opacity(this.heroDim)
@@ -821,6 +822,7 @@ export struct DetailPage {
                 .width('48%')
                 .margin({ right: '2%', bottom: 8 })
                 .borderRadius(Radius.medium)
+                .border({ width: Theme.mediaBorderWidth, color: Theme.mediaBorder })
                 .backgroundColor(Theme.glass)
                 .alignItems(HorizontalAlign.Start)
                 .onClick(() => {
@@ -831,7 +833,7 @@ export struct DetailPage {
             .width('100%')
           }
         }
-        .padding({ left: 16, right: 16, bottom: 72 + Math.max(this.bottomIndicatorHeight, 16) })
+        .padding({ left: 16, right: 16, top: 8, bottom: 72 + Math.max(this.bottomIndicatorHeight, 16) })
         .width('100%')
       }
       .layoutWeight(1)

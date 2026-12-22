@@ -2,6 +2,13 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第十八轮）— 浅色白底图圆角描边 / 浅色 Dock 对比度 / 详情相关推荐与首屏留白
+
+- **白底/浅底图圆角可读性**（`Glass.ets`、`DetailPage.ets`）：新增 `Theme.mediaBorder`（浅色 `#24000000`，暗色透明）与 `Theme.mediaBorderWidth`（浅色 1vp，暗色 0），给 `IllustCard` 封面圆角 Stack 与详情主图圆角容器补极轻描边，描边与 `clip(true)` 同一外层壳层，白底插画不再与浅色页面融合致圆角“消失”；暗色零变化。
+- **浅色 Dock 对比度与层次**（`Glass.ets`、`Index.ets`）：`Theme.dockScrim` 浅色 `#BFF2F4F6`(75%) → `#E6E4E7EC`(90% 中性灰)，新增 `Theme.dockBorder`/`dockBorderWidth`（浅色 1vp `#40000000`，暗色保持 0.5vp `#40FFFFFF`）；`Index.dockScrim()` 光感档位浅色同步改用 `E4E7EC`（强光 `#F0`/正常 `#E6`/弱光 `#BF`），暗色 `#E6/#BF/#A6 + 000000` 不变。防透字、Dock 居中、滑块几何与 ≥600vp Side Rail 未动；底部列表避让仍统一 `dockContentInset()`（Dock 60 + 间距 `max(ind-8,12)` + 12 呼吸间隙），四个列表页一致。
+- **详情页核对**（`DetailPage.ets`）：相关推荐当前为纯文字卡片（无缩略图），补 `mediaBorder` 描边与既有 `Radius.medium` 统一；首屏滚动列补 `top: 8` 留白，封面不再紧贴标题栏。看图页顶栏/红圈区域未触碰；`COLOR_MODE_NOT_SET` 与既有 `$r('sys.color.*')/$r('sys.float.*')/SymbolGlyph` 未改。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r28.log`）；新签名 HAP `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap` 16,725,885 B / sha256 `5a795fb7b26dec36b17a10c9ab054b2d1aa5e20acfafdc78dd0ae8b80775e6b5`，旧包归档 `…-20261222-1238.hap`，Downloads 副本同哈希。**自检状态：已编译 + 代码级核对；真机浅/暗色视觉复测待补**（12:57 检测到 QQ 前台持续触屏，按共享设备红线未安装/未抢前台）。
+
 ## 2026-12-22（第十七轮·GLM 分工轮）— B1 横竖切状态保持 / B2 看图翻页修复 / B3 Dock 残留复位 / B5 光感 scrim
 
 > 依据 `docs/handoff-round-2026-12-22.md` 与 `WORK_DISPATCH.md`（G1→G5）；执行角色 GLM（写码+构建），真机验收留给 Kimi。派发前取证结论见 `WORK_DISPATCH.md` 取证表，B5 SDK 能力探测见 `docs/material-probe.md`。

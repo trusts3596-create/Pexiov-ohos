@@ -112,14 +112,32 @@ export class Theme {
     return Theme.light ? '#66000000' : '#99000000';
   }
 
-  /** Dock 防透字中性底色：半透明底 + COMPONENT_ULTRA_THICK 材质散射，深浅色同透明度。 */
+  /** Dock 防透字中性底色：浅色下加深中性灰并提高不透明度，避免在白色页面上过淡发飘。 */
   static get dockScrim(): string {
-    return Theme.light ? '#BFF2F4F6' : '#BF000000';
+    return Theme.light ? '#E6E4E7EC' : '#BF000000';
+  }
+
+  /** Dock 边缘边界：浅色 1vp 中灰描边区分白色背景，暗色保持 0.5vp 半透白边。 */
+  static get dockBorder(): string {
+    return Theme.light ? '#40000000' : '#40FFFFFF';
+  }
+
+  static get dockBorderWidth(): number {
+    return Theme.light ? 1 : 0.5;
   }
 
   /** 浅色卡片底板极淡描边（强化在浅色背景上的分层；暗色透明不生效）。 */
   static get cardBorder(): string {
     return Theme.light ? '#1A000000' : '#00000000';
+  }
+
+  /** 插画圆角容器极轻描边：浅色下 1vp 防止白底插画与浅底融合导致圆角“消失”，暗色透明。 */
+  static get mediaBorder(): string {
+    return Theme.light ? '#24000000' : '#00000000';
+  }
+
+  static get mediaBorderWidth(): number {
+    return Theme.light ? 1 : 0;
   }
 
   static get panel(): Resource {
@@ -308,6 +326,7 @@ export struct IllustCard {
       // 重新解析，使 Image 在横屏被 Contain 式内缩露出两侧灰底）。
       .aspectRatio(this.coverRatio())
       .borderRadius(Radius.medium)
+      .border({ width: Theme.mediaBorderWidth, color: Theme.mediaBorder })
       .clip(true)
       .geometryTransition(this.geoId())
 
