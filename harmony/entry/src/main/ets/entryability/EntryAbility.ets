@@ -51,6 +51,7 @@ export default class EntryAbility extends UIAbility {
         hilog.warn(DOMAIN, 'testTag', 'Failed to set full screen layout: %{public}s', JSON.stringify(err));
       });
       this.trackBottomIndicator(mainWindow);
+      this.trackLandscapeIndicator(mainWindow);
     } catch (err) {
       hilog.error(DOMAIN, 'testTag', 'Failed to get main window. Cause: %{public}s', JSON.stringify(err));
     }
@@ -118,6 +119,28 @@ export default class EntryAbility extends UIAbility {
       });
     } catch (err) {
       hilog.warn(DOMAIN, 'testTag', 'Failed to track navigation indicator: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  /**
+   * 横屏（>=600vp）隐藏系统手势指示条（页面最底缘那条浅色残条是系统导航指示条，不是 Dock 占位），
+   * 竖屏恢复显示；只用官方 setSpecificSystemBarEnabled，失败仅记录日志不影响界面。
+   */
+  private trackLandscapeIndicator(win: window.Window): void {
+    try {
+      const density = display.getDefaultDisplaySync().densityPixels;
+      const apply = (widthPx: number): void => {
+        const landscape = density > 0 ? widthPx / density >= 600 : widthPx >= 600;
+        win.setSpecificSystemBarEnabled('navigationIndicator', !landscape).catch((err: Error) => {
+          hilog.warn(DOMAIN, 'testTag', 'navigationIndicator toggle failed: %{public}s', JSON.stringify(err));
+        });
+      };
+      apply(win.getWindowProperties().windowRect.width);
+      win.on('windowSizeChange', (size: window.Size) => {
+        apply(size.width);
+      });
+    } catch (err) {
+      hilog.warn(DOMAIN, 'testTag', 'Failed to track landscape indicator: %{public}s', JSON.stringify(err));
     }
   }
 }

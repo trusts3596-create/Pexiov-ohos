@@ -254,11 +254,15 @@ export struct SettingsPage {
 
   @Builder
   switchRow(title: string, subtitle: string, value: boolean, enabled: boolean, onChange: (v: boolean) => void) {
-    Row() {
+    Row({ space: 10 }) {
       Column({ space: 2 }) {
         Text(title).fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor(Theme.textPrimary)
         if (subtitle.length > 0) {
-          Text(subtitle).fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textMuted)
+          Text(subtitle)
+            .fontSize($r('sys.float.ohos_id_text_size_body3'))
+            .fontColor(Theme.textSecondary)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -280,7 +284,7 @@ export struct SettingsPage {
       Column({ space: 2 }) {
         Text(title).fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor(Theme.textPrimary)
         if (subtitle.length > 0) {
-          Text(subtitle).fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textMuted)
+          Text(subtitle).fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textSecondary)
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -415,7 +419,7 @@ export struct SettingsPage {
           })
         }
         ListItem() {
-          this.switchRow('显示「星标」入口', '在「我的」页显示星标入口与数量角标；关闭后隐藏（本地数据保留）', this.showMineFavorites !== 0, true, (v: boolean) => {
+          this.switchRow('显示「星标」入口', '在「我的」页显示星标入口与角标；关闭后隐藏该入口（本地数据保留）', this.showMineFavorites !== 0, true, (v: boolean) => {
             this.setShowMineFavorites(v);
           })
         }

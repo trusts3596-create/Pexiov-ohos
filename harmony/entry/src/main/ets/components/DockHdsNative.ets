@@ -44,14 +44,19 @@ const HDS_TABS: HdsTabItem[] = [
 const HDS_BAR_HEIGHT: number = 58;
 
 /**
- * 悬浮胶囊宽度（vp，HdsTabs 官方按容器宽度分档）：426vp 竖屏取 smallWidth=296vp，
- * 左右各留 ~65vp 呼吸位，胶囊明显收窄、居中悬浮（原默认 ~322vp）。
+ * 悬浮胶囊宽度（vp，HdsTabs 官方按容器宽度分档）：426vp 竖屏取 smallWidth=360vp，
+ * 左右各留 ~33vp（原 296vp / ~65vp），4 槽位 ≈90vp 等分、居中悬浮。
  */
 const HDS_BAR_WIDTH: HdsBarWidthRangeOptions = {
-  smallWidth: 296,
-  mediumWidth: 360,
+  smallWidth: 360,
+  mediumWidth: 384,
   largeWidth: 420,
 };
+
+/** 横屏（>=600vp）悬浮侧栏胶囊背板：宽 68vp、高 216vp（上下各留 ~104vp 安全边距）、居中于 96vp 原生纵向栏内。 */
+const HDS_SIDE_RAIL_WIDTH: number = 96;
+const HDS_SIDE_CAPSULE_WIDTH: number = 68;
+const HDS_SIDE_CAPSULE_HEIGHT: number = 216;
 
 /**
  * 官方 @kit.UIDesignKit HdsTabs 导航壳层（悬浮轨）。
@@ -150,7 +155,36 @@ export struct DockHdsNative {
     }
   }
 
+  /**
+   * 横屏（>=600vp）纵向悬浮胶囊背板：HdsTabs 原生纵向栏（vertical + BarPosition.Start）负责图标/标签/原生选中态，
+   * 本层只在它后面垫官方 backgroundBlurStyle 模糊胶囊 + 语义底 + 0.5vp 发丝描边（无渐变/手绘光圈）。
+   * 竖屏 opacity 0 且不拦点击（悬浮胶囊 Dock 由 barFloatingStyle 提供），始终保留节点避免旋转时子节点位移重建页面。
+   */
+  @Builder
+  sideCapsuleBackdrop() {
+    Column() {
+      Column()
+        .width(HDS_SIDE_CAPSULE_WIDTH)
+        .height(HDS_SIDE_CAPSULE_HEIGHT)
+        .borderRadius(HDS_SIDE_CAPSULE_WIDTH / 2)
+        .backgroundColor($r('sys.color.ohos_id_color_component_normal'))
+        .backgroundBlurStyle(dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)), {
+          adaptiveColor: AdaptiveColor.DEFAULT,
+          scale: dockBlurScale(normalizeDockBlurMode(this.dockBlurMode)),
+        })
+        .border({ width: 0.5, color: $r('sys.color.ohos_id_color_list_separator') })
+    }
+    .width(HDS_SIDE_RAIL_WIDTH)
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+    .opacity(this.isLandscape() ? 1 : 0)
+    .hitTestBehavior(HitTestMode.None)
+  }
+
   build() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      this.sideCapsuleBackdrop()
     HdsTabs({ controller: this.controller, index: this.activeTab }) {
       TabContent() {
         if (this.visited.indexOf(0) >= 0) {
@@ -236,9 +270,9 @@ export struct DockHdsNative {
     // 不改 barWidth：横屏用 HdsTabs 侧栏默认宽（~90vp），竖屏保持悬浮胶囊档位宽不被覆盖。
     .barOverlap(!this.isLandscape())
     .barFloatingStyle(this.isLandscape() ? undefined : this.floatingStyle())
-    .barBackgroundBlurStyle(this.isLandscape() ? dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)) : BlurStyle.NONE, {
+    .barBackgroundBlurStyle(BlurStyle.NONE, {
       adaptiveColor: AdaptiveColor.DEFAULT,
-      scale: this.isLandscape() ? dockBlurScale(normalizeDockBlurMode(this.dockBlurMode)) : 1,
+      scale: 1,
     })
     .blurStrategy(normalizeDockBlurMode(this.dockBlurMode) === 'off' ? BlurStrategy.DISABLE :
       (normalizeDockBlurMode(this.dockBlurMode) === 'frosted' ? BlurStrategy.ENABLE : BlurStrategy.ADAPTIVE))
@@ -249,5 +283,8 @@ export struct DockHdsNative {
     .onChange((index: number) => {
       this.onSelect(index);
     })
+    }
+    .width('100%')
+    .height('100%')
   }
 }

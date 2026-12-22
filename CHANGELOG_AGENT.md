@@ -2,6 +2,19 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第五十二轮）— 小收尾：竖屏悬浮胶囊收窄外边距 + 横屏纵向悬浮胶囊侧栏 + 设置页副标题防挤压/对比度
+
+- **竖屏悬浮 Dock（<600vp，`components/DockHdsNative.ets`）**：`barFloatingStyle.barWidth` 竖屏档 `smallWidth 296→360`、`mediumWidth 360→384`（426vp 竖屏左右外边距 ~65→~33vp，4 槽位 ≈90vp 等分、居中；`barHeight(58)` 保持 56–60vp，IMMERSIVE 材质/语义色/官方光效不变；未加 `.barWidth()` 属性，避免再触第 51 轮「覆写竖屏胶囊宽度」坑）。
+- **横屏悬浮 Side Rail（>=600vp，同文件）**：
+  - 实测否定直接方案：HdsTabs 官方 `barFloatingStyle` 纵向不生成胶囊背板——`r70a_land`（纵向 floating + `barBackgroundBlurStyle(NONE)`）只剩透明悬浮图标列，`r71a_land`（纵向 floating + 官方 blur）退回整条矩形灰带（已验证两版均已废弃）。
+  - 最终：`build()` 外包 `Stack`，首子节点新增 `@Builder sideCapsuleBackdrop()`——68×216vp 全圆角（34vp）胶囊居中于 HdsTabs 纵向栏 96vp 槽内，上下各留 ~104vp 安全边距；`backgroundBlurStyle(dockBlurStyle(mode), scale)` 沿用 off/balanced/frosted 官方材质档位 + 语义底 `sys.color.ohos_id_color_component_normal` + 0.5vp 发丝 `sys.color.ohos_id_color_list_separator`（无渐变/手绘光圈/贴边实色带）。
+  - 图标/标签/选中态仍由 HdsTabs 原生纵向栏（`vertical` + `BarPosition.Start`，`icon_emphasize`/`font_primary`/填充符号）渲染 → 原生选中态与对比度不丢；`barBackgroundBlurStyle(NONE)` + `.barOverlap(!isLandscape())` 保持 → 内容区仍按 96vp 侧栏避让（r70a 实测内容左缘 118vp、推荐/排行/搜索/我的 零裁切），底部无 Dock 组件（横竖互斥不变）；竖屏背板 opacity 0 + hitTest None，节点常驻避免旋转重建页面。
+  - **最底缘浅色残条 = 系统手势指示条**（非 Dock 占位）：`entryability/EntryAbility.ets` 新增 `trackLandscapeIndicator()`，官方 `window.setSpecificSystemBarEnabled('navigationIndicator', !landscape)` 横屏隐藏、竖屏恢复（`windowSizeChange` 驱动，try/catch + promise catch 兜底）。
+- **设置页副标题（`pages/SettingsPage.ets`）**：`switchRow` 改 `Row({ space: 10 })`（防副标题顶到 Toggle）；副标题 `Theme.textMuted→Theme.textSecondary`（`text_tertiary`→`text_secondary`，提升深浅色对比度）+ `maxLines(2)` + `TextOverflow.Ellipsis`（防挤压）；`linkRow` 副标题同步 textSecondary；「显示「星标」入口」副标题精简为「在「我的」页显示星标入口与角标；关闭后隐藏该入口（本地数据保留）」（`showMineFavorites` 显隐逻辑零改动）。
+- **红线守卫**：`COLOR_MODE_NOT_SET` 与 API 26 语义资源、`DockHdsNative/DockGlassCustom` 双轨隔离与横竖屏互斥、搜索页动画/转场（未触碰）、看图红圈、`showMineFavorites`、四入口单点直达、`NavPathStack` 与业务请求均未改；「我的」及星标/下载队列/设置/浏览历史 的 `List`/`ListItemGroup`/`divider`/`SymbolGlyph`(Icon)/`stateStyles` 第 50–51 轮已就位，本轮复核无缺。
+- **构建/产物**：clean + assembleHap 0 error / 14 warn（全部为既有 `DockGlassCustom` API26-vs-compat23 提示；`artifacts/build_r73_clean.log`、`build_r73.log`、`build_r74.log`）。最终 HAP 16,965,027 B（`artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap`，旧 r67 包回存 `…-20261222-1845-r51.hap`）已 `hdc install -r` 装机。
+- **真机验收（如实）**：r70a/r71a 实验版已实测（纵向栏透明、图标中心 47.3vp = 96vp 槽中心、内容避让 96vp 零裁切）；之后 19:05 设备进入锁屏（开发者模式下 `aa start` → 10106102 screen locked，`power-shell wakeup` / `uitest` 上滑无法解锁），**最终 r74 包的横屏胶囊背板目视、手势条隐藏、竖屏 360 档宽度未能在真机截屏复验**，待用户解锁后按复测步骤人工确认。
+
 ## 2026-12-22（第五十一轮）— 「我的」页 + 全部二级界面对齐官方 ArkUI（官方字号体系 / 分组卡片 / 按压反馈）+ 横屏 >=600vp 侧栏遮挡根因修复
 
 - **背景**：按用户下发的「我的 + 二级界面全面对齐官方 ArkUI」专项任务做最小增量；随后按用户 4 张横屏实拍追加侧栏遮挡根因修复。
