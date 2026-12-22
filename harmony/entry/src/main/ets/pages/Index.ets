@@ -456,9 +456,39 @@ struct Index {
     return names.length > 0 ? names[names.length - 1] : '';
   }
 
+  /**
+   * 用真实 NavPathStack 校正 routes 镜像：系统返回/标题栏返回时 push 的 onPop 回调可能滞后或未触发，
+   * 残留同名路由会导致 open() 去重误拦（首次点击设置/星标被静默吞掉）。
+   */
+  private reconcileRoutesMirror(): void {
+    const names = this.navStack.getAllPathName();
+    if (names.length === this.routes.length) {
+      return;
+    }
+    if (names.length < this.routes.length) {
+      // 系统/标题栏返回后镜像残留未弹出的条目：按真实栈深度截断并核对页面名。
+      const next: Route[] = [];
+      for (let i = 0; i < names.length; i++) {
+        if (i < this.routes.length && this.routes[i].name === names[i]) {
+          next.push(this.routes[i]);
+        }
+      }
+      const hadOpen = this.routes.length > 0;
+      this.routes = next.length === names.length ? next : this.routes.slice(0, names.length);
+      if (hadOpen && this.routes.length === 0) {
+        this.visibleTick++;
+      }
+      if (this.routes.length === 0 && this.popFinalizeTimer >= 0) {
+        clearTimeout(this.popFinalizeTimer);
+        this.popFinalizeTimer = -1;
+      }
+    }
+  }
+
   private open(route: Route): void {
     // 上一次 hero 退场收尾尚未执行完就再次打开：先同步收尾，避免定时器误删新入栈路由。
     this.flushPendingPop();
+    this.reconcileRoutesMirror();
     const top = this.routes.length > 0 ? this.routes[this.routes.length - 1] : undefined;
     if (top !== undefined && routeIdentity(top) === routeIdentity(route)) {
       return;
@@ -531,6 +561,7 @@ struct Index {
     if (this.popFinalizeTimer >= 0 || this.fallbackTimer >= 0) {
       return true;
     }
+    this.reconcileRoutesMirror();
     if (this.routes.length === 0) {
       return false;
     }
@@ -618,6 +649,7 @@ struct Index {
       return true;
     }
     // 3. Secondary pages: hidden-media sub-pages, route interceptors, then pop.
+    this.reconcileRoutesMirror();
     if (this.routes.length > 0) {
       const top = this.routes[this.routes.length - 1];
       if (top.name === ROUTE_HIDDEN && this.hiddenBackHandler !== undefined) {

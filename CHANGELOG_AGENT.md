@@ -2,6 +2,14 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-22（第三十四轮）— 修复「我的」入口偶发吞点击（routes 镜像残留）
+
+- **根因**：`Index.open()` 首先用 `this.routes` 镜像判断栈顶同名去重，而该镜像依赖 `pushPathByName` 的 onPop 回调；真机上通过系统返回/标题栏返回后 onPop 回调可能滞后或未触发，镜像残留 `favorites`/`settings`。之后单次点击「星标」或「设置」命中镜像去重被直接 `return`，表现即首次点击无反应（第 32 轮日志复现：InputKeyFlow `CLK RACC Row` 已接受但页面未入栈）。
+- **修复**（`Index.ets`）：新增 `reconcileRoutesMirror()`，用真实 `navPathStack.getAllPathName()` 深度/名称校正镜像：`names.length < routes.length` 时按真实栈深度截断并核对页面名，归零时同步 `visibleTick++` 并清理 `popFinalizeTimer`；在 `open()`、`onBackPress()` 步骤 3、`popRoute()` 开头统一调用。真实栈顶同名去重仍保留，不改变退场动画、双轨 Dock 互斥与导航生命周期。
+- **防劣化契约对应**：显隐仍仅由 `showMineFavorites` 控制；「星标」「设置」继续整行热区 `hitTestBehavior(Block)` + 单次点击直达；导航锁/超时/真实栈顶去重逻辑未变；不触碰 `COLOR_MODE_NOT_SET`、NavPathStack 转场、双轨 Dock。
+- 构建/产物：Clean + `assembleHap` 0 error 0 warning（`artifacts/build_r44.log`）；新签名 HAP 16,847,841 B / sha256 `4f14998848e4460d7e89d09ab2e0d913e0954eaa6cc8364f938625e8347af34b`，旧包归档 `…-20261222-1500.hap`，已装真机。
+- 真机自检：新包已安装启动，进入「我的」页确认「星标」入口含角标 `2`（`round44_profile.json`）；随后设备被切至 QQ 聊天前台（用户在用），按共享设备红线停止自动化，单次点击循环、开关显隐无空白占位与 3 次横竖互切驻留待设备空闲补测。
+
 ## 2026-12-22（第三十三轮）— 星标迁出 Dock/Side Rail，独立为「我的」页入口 + 设置开关
 
 - **设置项**：`SettingsPage.ets` 外观组新增 `显示「星标」入口` switchRow，写 `AppStorage('showMineFavorites')`（1/0）与 `Prefs('show_mine_favorites', bool)`，默认 `true`；`Index.aboutToAppear` 启动读取并发布 `showMineFavorites`。
