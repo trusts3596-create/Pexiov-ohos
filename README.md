@@ -1,5 +1,7 @@
 # Pexiov · HarmonyOS NEXT 原生重构移植版（OHOS）
 
+> 📦 **本仓库已归档（只读）**：此账号暂被「大肥鱼」吃掉了！项目暂停更新，源码与 Release 产物仍可查看与下载。
+
 非官方 **HarmonyOS NEXT（API 26 / ArkTS / ArkUI）** pixiv 客户端，基于上游 [Rinrroy/Pexiov](https://github.com/Rinrroy/Pexiov) v1.6.119 的**原生重构移植版**：界面与平台能力在 ArkTS/ArkUI 中原生重构（非 Compose 搬运），业务逻辑复用上游 Kotlin KMP 共享模块（`shared/` → `libkn.so`）；Android 端 `app/` 与上游历史原样保留未改动，鸿蒙实现位于 `harmony/` + `shared/`。
 
 - **维护者**：`trusts3596-create`（GitHub 账号邮箱提交）；上游 Android 实现版权归 **Rinrroy 与 Pexiov 贡献者** 所有（AGPL-3.0，见 [LICENSE](LICENSE) / [NOTICE](NOTICE)）。
