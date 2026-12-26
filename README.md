@@ -11,20 +11,21 @@
 
 ## 下载安装包（HAP）
 
-> **Release 页**：https://github.com/trusts3596-create/Pexiov-ohos/releases/tag/ohos-v1.6.119 （下表直链即 Release 资产；仓库内 `artifacts/` 也保留归档副本）
+> **最新 Release（推荐）**：https://github.com/trusts3596-create/Pexiov-ohos/releases/tag/ohos-v1.6.119-debug-1222 —— 2026-12-22 · debug-1222（ArkUI 原生重构），下表直链即该 Release 资产。旧构建 `ohos-v1.6.119` 保留作归档。
 > **在线主页（GitHub Pages）**：https://trusts3596-create.github.io/Pexiov-ohos/ —— 单页落地页：ArkUI 重构后截图、特性速览与 HAP 下载引导。
 
 | 产物 | 大小 | SHA-256 |
 | --- | --- | --- |
-| [Pexiov-1.6.119-harmony-arm64-debug-signed.hap](https://github.com/trusts3596-create/Pexiov-ohos/releases/download/ohos-v1.6.119/Pexiov-1.6.119-harmony-arm64-debug-signed.hap) | 16,707,044 B | `a6fa7f7c3c60024f38da8ddca8a405575b30519ebaf969eb300f508b275e93ee` |
-| [Pexiov-1.6.119-harmony-arm64-debug-unsigned.hap](https://github.com/trusts3596-create/Pexiov-ohos/releases/download/ohos-v1.6.119/Pexiov-1.6.119-harmony-arm64-debug-unsigned.hap) | — | 未签名调试包 |
+| [Pexiov-1.6.119-debug-1222-harmony-arm64-debug-signed.hap](https://github.com/trusts3596-create/Pexiov-ohos/releases/download/ohos-v1.6.119-debug-1222/Pexiov-1.6.119-debug-1222-harmony-arm64-debug-signed.hap) | 16,965,027 B | `cd6728e4e34bd3da938010fd03d62b4d657a583dfdb78bd68ea8b9e3cad36072` |
+| [Pexiov-1.6.119-harmony-arm64-debug-signed.hap](https://github.com/trusts3596-create/Pexiov-ohos/releases/download/ohos-v1.6.119/Pexiov-1.6.119-harmony-arm64-debug-signed.hap)（旧归档） | 16,707,044 B | `a6fa7f7c3c60024f38da8ddca8a405575b30519ebaf969eb300f508b275e93ee` |
+| [Pexiov-1.6.119-harmony-arm64-debug-unsigned.hap](https://github.com/trusts3596-create/Pexiov-ohos/releases/download/ohos-v1.6.119/Pexiov-1.6.119-harmony-arm64-debug-unsigned.hap)（旧归档） | — | 未签名调试包 |
 
 - 平台：HarmonyOS NEXT API 26（HarmonyOS 6.x 真机），ABI `arm64-v8a`；当前为 **Debug 签名**包，可直接侧载调试，不可上架。
 - 有线安装：
   ```bash
-  hdc install -r artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap
+  hdc install -r artifacts/Pexiov-1.6.119-debug-1222-harmony-arm64-debug-signed.hap
   ```
-- 历史版本归档见 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed-*.hap`。
+- 仓库内 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed.hap` 与 debug-1222 包字节一致（同一 SHA-256），旧文件名保留兼容；历史版本归档见 `artifacts/Pexiov-1.6.119-harmony-arm64-debug-signed-*.hap`。
 
 ## 截图
 

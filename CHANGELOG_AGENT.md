@@ -2,6 +2,10 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-26（第五十六轮）— README 下载入口切到 debug-1222
+
+- `README.md` 下载段：主推荐改为最新 Release `ohos-v1.6.119-debug-1222`（2026-12-22 · ArkUI 原生重构），主下载行改为 `Pexiov-1.6.119-debug-1222-harmony-arm64-debug-signed.hap`（16,965,027 B / `cd6728e4…`，直链指向该 Release 资产）；旧 Release `ohos-v1.6.119` 的签名/未签名两行标注「旧归档」保留；`hdc install -r` 命令改用 debug-1222 文件名，并注明仓库内原名包与 debug-1222 字节一致。仅文档，无代码 / HAP 改动。
+
 ## 2026-12-22（第五十五轮）— Release 说明规范化
 
 - 重写 Release `ohos-v1.6.119-debug-1222` 说明为标准结构：安装包与 SHA-256 校验表、更新内容（界面 ArkUI 对齐 / 悬浮胶囊 Dock 与 Side Rail / 搜索与设置细节）、已知问题、校验与文档链接；标题补注「ArkUI 原生重构」。资产与 tag 不变。
