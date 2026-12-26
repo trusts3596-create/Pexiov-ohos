@@ -42,3 +42,6 @@ __pycache__/
 /docs/screenshots/profile.png
 /docs/screenshots/ranking.png
 /docs/screenshots/recommend.png
+
+# Agent skills (本地参考，不入库)
+.agents/

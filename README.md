@@ -31,7 +31,7 @@
 
 ### ArkUI 原生重构后界面（1.6.119 · 2026-12-22）
 
-「推荐 / 排行 / 搜索 / 我的」及其二级页（星标、下载队列、设置、浏览历史）已整体按官方 ArkUI 规范原生重构：`List` / `ListItemGroup` 分组卡片 + 标准 `divider`、`SymbolGlyph` + `$r('sys.symbol.*')` 图标、`$r('sys.color.*')` / `$r('sys.float.*')` 语义色与字号、`stateStyles` / `clickEffect` 轻量按压反馈；竖屏为底部悬浮胶囊 Dock（`<600vp`、官方 `backgroundBlurStyle` 透底），`>=600vp` 换为左侧竖向悬浮胶囊 Side Rail 并彻底卸载底栏。
+「推荐 / 排行 / 搜索 / 我的」及其二级页（星标、下载队列、设置、浏览历史）已整体按官方 ArkUI 规范原生重构：`List` / `ListItemGroup` 分组卡片 + 标准 `divider`、`SymbolGlyph` + `$r('sys.symbol.*')` 图标、`$r('sys.color.*')` / `$r('sys.float.*')` 语义色与字号、`stateStyles` / `clickEffect` 轻量按压反馈；底部为悬浮胶囊 Dock（官方 `backgroundBlurStyle` 透底 + 0.5vp 发丝描边）。当前版本**仅支持竖屏**（`module.json5` 锁定 `portrait`），横屏/侧栏已移除。
 
 | | | | |
 | --- | --- | --- | --- |
@@ -40,14 +40,14 @@
 | <img src="docs/assets/ohos/arkui_portrait_search_focus.jpg" width="180"> | <img src="docs/assets/ohos/arkui_portrait_settings.jpg" width="180"> | <img src="docs/assets/ohos/arkui_portrait_history.jpg" width="180"> | |
 | 搜索输入（历史标签） | 设置（分组卡片） | 浏览历史（List + divider） | |
 
-横屏 `>=600vp`（左侧竖向悬浮胶囊 Side Rail，内容区自动避让、无底栏）：
+历史截图 · 横屏 Side Rail（2026-12-22 版本，**当前版本已移除横竖屏切换**，仅作留档）：
 
 | | |
 | --- | --- |
 | <img src="docs/assets/ohos/arkui_land_recommend.jpg" width="620"> | <img src="docs/assets/ohos/arkui_land_profile.jpg" width="620"> |
 | 推荐（4 列 + 胶囊侧栏选中态） | 我的（分组入口） |
 
-### 早期迭代 · 横屏（左侧 72vp Side Rail，4–6 列自适应）
+### 早期迭代 · 横屏（已移除，仅留档）
 
 | | | |
 | --- | --- | --- |
@@ -73,7 +73,10 @@
 
 - **五板块**：推荐 / 排行 / 搜索 / 星标 / 我的；本地星标、浏览历史、下载队列、分类/收藏/屏蔽、AI 翻译配置等与上游对齐。
 - **界面整体 ArkUI 原生重构（2026-12-22）**：「我的」页与星标 / 下载队列 / 设置 / 浏览历史 等二级页统一 `List` + `ListItemGroup` 分组卡片、`divider`、`SymbolGlyph` 语义图标、官方语义色/字号与 `stateStyles` / `clickEffect` 按压反馈，且全部保持单次点击直达。
-- **自适应形态**：竖屏底部悬浮胶囊 Dock（`<600vp`，高 56–60vp、宽 360/384vp、4 槽等分居中、官方 `backgroundBlurStyle` 透底 + 0.5vp 发丝描边）；窗口宽 `>=600vp` 切换左侧竖向悬浮胶囊 Side Rail（68×216vp 胶囊背板、原生纵向栏选中态，底部 Dock 彻底卸载，内容区左侧避让零裁切）；网格按容器宽度自适应 3–6 列（竖屏 2 列），页边距/间距 16/24/32vp 档位，超宽内容限宽 1280vp 居中。
+- **形态（仅竖屏）**：底部悬浮胶囊 Dock（高 56–60vp、宽 360/384vp，4 槽等分居中，官方 `backgroundBlurStyle` 透底 + 0.5vp 发丝描边）；应用锁定竖屏，横竖屏切换与左侧 Side Rail 已移除。网格按容器宽度自适应（竖屏默认 2 列，可在设置中调整），页边距/间距 16/24/32vp 档位。
+- **多语言**：界面文案跟随系统语言（简体中文 / English），词条见 `resources/{base,zh_CN,en_US}/element/string.json`，由 `common/I18n.ets` 统一解析，缺失时回退中文原文。
+- **智感握持高亮（可选）**：支持设备上启用 `holdingHandChanged` 时，握持状态仅用于推荐页顶栏的辅助高亮；不支持/无权限时自动降级为默认态，不影响点击。
+- **本地预填**：搜索页的占位与候选词条经 `common/Prefill.ets` 做白名单/长度/占位符一致性校验后预填，已有内容与用户编辑不被覆盖。
 - **共享元素一镜到底**：`hero_<tab>_<id>` 锚点，卡片封面 → 详情封面 → 看图主图 `geometryTransition` 联动；源卡片被回收/不在视口时原地淡出+微缩放兜底；详情/设置转场不走默认侧滑。
 - **看图页**：双指缩放、多图翻页、下滑退场、系统分享（JPEG 文件，回退作品链接）、下载入队、页码持久化恢复、单页隐藏翻页键。
 - **原生语义资源**：`SymbolGlyph + $r('sys.symbol.*')`、`$r('sys.color.*')`、`$r('sys.float.*')` 圆角官方 Token；`COLOR_MODE_NOT_SET` 跟随系统 + 应用内 深色/浅色/跟随系统 切换；浅色状态栏沉浸（根容器与窗口底色取官方背景实际值）。
@@ -111,12 +114,11 @@ hdc install -r entry/build/default/outputs/default/entry-default-signed.hap
 
 1. 动画衔接、稳定性不高，但不影响使用（这个不一定优化，作者自嘲：太难了/(ㄒoㄒ)/~~）。
 2. 进入「看图」的二级页面，概率打不开或需要多次点击才能打开图片。
-3. 处于横屏状态时，切换到竖屏会导致「推荐」页面刷新。
 
 ## 已知限制（如实说明）
 
 - 仅产出 **arm64-v8a Debug 签名** HAP；DevEco 模拟器均为 x86_64，当前工具链（akinterop 1.2.0）不含 `ohos_x64` 变体，无法装入模拟器（安装报 9568347）。解锁配方（Kotlin 2.4.21-0.2.0-05 + akinterop 1.3.0-12）曾验证编出双架构 libkn 但已回滚，见提交 `6fa7be6`／`docs/x64-unlock-handover.md`。
-- 浅色模式三项修复、共享元素转场、下滑退场、图片分享面板与横屏布局的**最终肉眼验收**仍需在真机逐项确认。
+- 浅色模式三项修复、共享元素转场、下滑退场、图片分享面板的**最终肉眼验收**仍需在真机逐项确认（横屏/侧栏功能已移除，不再适用）。
 - 详情/看图统计数字以接口返回为准，弱网下先显示列表缓存数据。
 
 ## 文档

@@ -2,6 +2,17 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-26（第五十七轮）— 竖屏单形态 + 去除隐藏媒体播放器 + 本地化 / 预填 / 智感握持
+
+- **工作区既有未提交改动汇总提交**（`387f2ce`）：`harmony/` 39 个文件，+2584 / −1591。
+- **仅竖屏**：`module.json5` 的 `orientation` 由 `auto_rotation` 改为 `portrait`；移除横竖屏切换与 Side Rail 分支，保留 4 槽底部悬浮胶囊 Dock。
+- **移除播放器**：删除 `HiddenPlayerPage.ets`、`HiddenPlayerController.ets`（AVPlayer 封装）；`hidden_media` HAR 仅保留本地资源库、媒体源管理与隔离存储；索引导出同步清理。
+- **本地化**：新增 `common/I18n.ets`（跟随系统语言，缺失回退中文原文）+ `resources/{base,zh_CN,en_US}/element/string.json` 各 355 条；全部页面/组件/服务文案接入 `I18n.t/tf`，启动与系统语言变化时刷新。
+- **本地预填**：新增 `common/Prefill.ets`（白名单、长度、占位符一致性、语言匹配、锁定字段不覆盖），搜索页接入占位/候选预填。
+- **智感握持**：新增 `common/AdaptiveHand.ets`（`MultimodalAwarenessKit` holdingHandChanged 探测，不支持自动降级）；`Index` 启停、`RecommendPage` 顶栏辅助高亮；`module.json5` 增 `ohos.permission.DETECT_GESTURE`。
+- **验证（如实）**：Debug 构建 `BUILD SUCCESSFUL`（`hvigorw assembleHap`）；新包 `entry-default-signed.hap` 16,998,341 B 已装模拟器 LMR-AL00，启动/推荐页/Dock/设置页英文本地化截图核对正常。因应用已锁竖屏，横屏项不再复测。
+- 文档：README 移除横屏/侧栏为当前特性表述（截图标注留档）、已知问题去掉横屏刷新项、特性补多语言/预填/智感握持/仅竖屏。
+
 ## 2026-12-26（第五十六轮）— README 下载入口切到 debug-1222
 
 - `README.md` 下载段：主推荐改为最新 Release `ohos-v1.6.119-debug-1222`（2026-12-22 · ArkUI 原生重构），主下载行改为 `Pexiov-1.6.119-debug-1222-harmony-arm64-debug-signed.hap`（16,965,027 B / `cd6728e4…`，直链指向该 Release 资产）；旧 Release `ohos-v1.6.119` 的签名/未签名两行标注「旧归档」保留；`hdc install -r` 命令改用 debug-1222 文件名，并注明仓库内原名包与 debug-1222 字节一致。仅文档，无代码 / HAP 改动。
