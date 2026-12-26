@@ -9,6 +9,7 @@ import { GRID_MAX_WIDTH, GlassBackground, GlassHeader, gridMargin, IllustGrid, S
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
+import { I18n } from '../common/I18n';
 
 /**
  * 星标页：本地星标与 pixiv 账号收藏相互独立（与上游一致：轻点星标先存本地，已登录时另行同步）。
@@ -37,18 +38,18 @@ export struct FavoritesPage {
     Column() {
       Row() {
         if (!this.asRoute) {
-          Text('星标')
+          Text(I18n.t('favorites_title', '星标'))
             .fontSize($r('sys.float.ohos_id_text_size_headline7'))
             .fontWeight(FontWeight.Bold)
             .fontColor(Theme.textPrimary)
         } else {
-          Text(this.favorites.length > 0 ? '共 ' + this.favorites.length + ' 条 · 长按卡片可移除' : '共 ' + this.favorites.length + ' 条')
+          Text(this.favorites.length > 0 ? I18n.tf('favorites_summary_count', '共 %d 条 · 长按卡片可移除', this.favorites.length) : I18n.tf('favorites_summary_count_only', '共 %d 条', this.favorites.length))
             .fontSize($r('sys.float.ohos_id_text_size_body3'))
             .fontColor(Theme.textSecondary)
         }
         Blank()
         if (this.loggedIn) {
-          Text(this.syncing ? '同步中…' : '同步公开收藏')
+          Text(this.syncing ? I18n.t('favorites_syncing', '同步中…') : I18n.t('favorites_sync_public', '同步公开收藏'))
             .fontSize($r('sys.float.ohos_id_text_size_body3'))
             .fontColor(Theme.accent)
             .padding({ left: 12, top: 4, bottom: 4 })
@@ -64,7 +65,7 @@ export struct FavoritesPage {
       .padding({ left: gridMargin(), right: gridMargin(), top: this.asRoute ? 8 : 14, bottom: this.asRoute ? 6 : 4 })
 
       if (!this.asRoute) {
-        Text('本地星标（长按卡片可移除）· 共 ' + this.favorites.length + ' 条')
+        Text(I18n.tf('favorites_summary', '本地星标（长按卡片可移除）· 共 %d 条', this.favorites.length))
           .fontSize($r('sys.float.ohos_id_text_size_body3'))
           .fontColor(Theme.textMuted)
           .width('100%')
@@ -92,17 +93,17 @@ export struct FavoritesPage {
   private async syncPublicBookmarks(): Promise<void> {
     const token = await AuthService.ensureAccessToken();
     if (token.length === 0) {
-      safeToast(this.getUIContext(), '请先登录');
+      safeToast(this.getUIContext(), I18n.t('error_need_login', '请先登录'));
       return;
     }
     this.syncing = true;
     try {
       const list = await PixivService.bookmarks(AuthService.userId, token);
       if (list.length === 0) {
-        safeToast(this.getUIContext(), '未拉取到公开收藏');
+        safeToast(this.getUIContext(), I18n.t('favorites_sync_empty', '未拉取到公开收藏'));
       } else {
         const added = await AppState.get().mergeFavorites(list);
-        safeToast(this.getUIContext(), '已同步 ' + list.length + ' 条公开收藏，新增 ' + added + ' 条');
+        safeToast(this.getUIContext(), I18n.tf('favorites_sync_done', '已同步 %d 条公开收藏，新增 %d 条', list.length, added));
         this.reload();
       }
     } finally {
@@ -112,15 +113,15 @@ export struct FavoritesPage {
 
   private confirmRemove(illust: Illust): void {
     safeAlert(this.getUIContext(), {
-      title: '移除本地星标',
-      message: '仅移除本地星标，不会取消 pixiv 账号收藏。',
+      title: I18n.t('favorites_remove_title', '移除本地星标'),
+      message: I18n.t('favorites_remove_message', '仅移除本地星标，不会取消 pixiv 账号收藏。'),
       primaryButton: {
-        value: '取消',
+        value: I18n.t('common_cancel', '取消'),
         action: () => {
         },
       },
       secondaryButton: {
-        value: '移除',
+        value: I18n.t('favorites_remove_confirm', '移除'),
         fontColor: Theme.danger,
         action: async () => {
           Haptics.light();
@@ -140,7 +141,7 @@ export struct FavoritesPage {
           this.headerBar()
         }
         if (this.favorites.length === 0) {
-          StatusHint({ text: '还没有星标作品。\n在作品详情点「收藏」即可加入本地星标。', loading: false })
+          StatusHint({ text: I18n.t('favorites_empty', '还没有星标作品。\n在作品详情点「收藏」即可加入本地星标。'), loading: false })
         } else {
           Scroll() {
             Column() {

@@ -10,7 +10,8 @@ import {
   parseTagInfo,
   parseUsers,
 } from '../common/Bridge';
-import { executeRequest } from '../common/Http';
+import { executeRequest, executeRequestWithRetry } from '../common/Http';
+import { I18n } from '../common/I18n';
 import {
   HttpRequestSpec,
   Illust,
@@ -57,7 +58,8 @@ async function runSpec(specJson: string, op: string, argsJson: string = '{}', ti
     return 'null';
   }
   const spec = JSON.parse(specJson) as HttpRequestSpec;
-  const response = await executeRequest(spec, timeoutMs);
+  // GET 走带弱网保护的执行器（短暂失败退避重试一次）；POST 仍直接执行，避免重复提交。
+  const response = await executeRequestWithRetry(spec, timeoutMs);
   if (!response.ok) {
     return 'ERR:' + (response.status > 0 ? 'HTTP ' + response.status : response.error);
   }
@@ -82,7 +84,7 @@ export class PixivService {
     if (isR18) {
       const token = await AuthService.ensureAccessToken();
       if (token.length === 0) {
-        PixivService.lastError = 'R18 排行需要先登录';
+        PixivService.lastError = I18n.t('ranking_r18_need_login', '成人排行需要登录并在「设置 → 内容过滤」中手动开启 R-18 显示');
         return [];
       }
       specJson = core().rankingR18Request(mode, page, date.length > 0 ? date : '', token);
@@ -101,7 +103,7 @@ export class PixivService {
     PixivService.lastError = '';
     const token = await AuthService.ensureAccessToken();
     if (token.length === 0) {
-      PixivService.lastError = '推荐需要登录后使用';
+      PixivService.lastError = I18n.t('recommend_need_login', '登录后可查看个性化推荐');
       return emptyBatch();
     }
     const specJson = core().recommendedRequest(nextUrl, token);
@@ -226,7 +228,7 @@ export class PixivService {
     PixivService.lastError = '';
     const token = await AuthService.ensureAccessToken();
     if (token.length === 0) {
-      PixivService.lastError = '画师搜索需要先登录 pixiv 账号';
+      PixivService.lastError = I18n.t('search_users_need_login', '画师搜索需要先登录 pixiv 账号');
       return [];
     }
     const specJson = core().searchUsersRequest(query, token);
@@ -370,7 +372,7 @@ export class PixivService {
   static async setFollow(userId: number, follow: boolean): Promise<boolean> {
     const token = await AuthService.ensureAccessToken();
     if (token.length === 0) {
-      PixivService.lastError = '请先登录';
+      PixivService.lastError = I18n.t('error_need_login', '请先登录');
       return false;
     }
     const specJson = core().followChangeRequest(userId, follow, token);
@@ -400,7 +402,7 @@ export class PixivService {
   static async changeBookmark(illustId: number, visibility: string, tags: string): Promise<BookmarkChangeResult> {
     const token = await AuthService.ensureAccessToken();
     if (token.length === 0) {
-      return { ok: false, message: '未登录' };
+      return { ok: false, message: I18n.t('profile_not_logged_in', '未登录') };
     }
     const specJson = core().bookmarkChangeRequest(illustId, token, visibility, tags);
     const spec = JSON.parse(specJson) as HttpRequestSpec;
@@ -411,12 +413,12 @@ export class PixivService {
     // Read back to verify the server actually stored the requested state (mirrors upstream applyChange).
     const verify = await PixivService.bookmarkDetail(illustId);
     if (verify === undefined) {
-      return { ok: false, message: '写入后校验失败' };
+      return { ok: false, message: I18n.t('detail_bookmark_verify_failed', '写入后校验失败') };
     }
     const expected = visibility.length > 0;
     if (verify.isBookmarked !== expected) {
-      return { ok: false, message: '服务端状态与请求不一致' };
+      return { ok: false, message: I18n.t('detail_bookmark_state_mismatch', '服务端状态与请求不一致') };
     }
-    return { ok: true, message: expected ? '已同步到 pixiv' : '已从 pixiv 移除' };
+    return { ok: true, message: expected ? I18n.t('detail_bookmark_synced', '已同步到 pixiv') : I18n.t('detail_bookmark_removed', '已从 pixiv 移除') };
   }
 }

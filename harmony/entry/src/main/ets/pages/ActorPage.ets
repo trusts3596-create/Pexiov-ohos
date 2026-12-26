@@ -8,6 +8,7 @@ import { AuthService } from '../services/AuthService';
 import { ImageLoader } from '../common/ImageLoader';
 import { GRID_MAX_WIDTH, GlassBackground, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
+import { I18n } from '../common/I18n';
 
 /** 画师主页：资料、关注/取关（需登录）、公开作品列表。 */
 @Component
@@ -64,7 +65,7 @@ export struct ActorPage {
 
   private async toggleFollow(): Promise<void> {
     if (!AuthService.loggedIn) {
-      safeToast(this.getUIContext(), '请先登录后再关注');
+      safeToast(this.getUIContext(), I18n.t('actor_follow_need_login', '请先登录后再关注'));
       return;
     }
     this.followBusy = true;
@@ -73,9 +74,9 @@ export struct ActorPage {
     this.followBusy = false;
     if (ok) {
       this.followed = target;
-      safeToast(this.getUIContext(), target ? '已关注' : '已取消关注');
+      safeToast(this.getUIContext(), target ? I18n.t('actor_followed', '已关注') : I18n.t('actor_unfollowed', '已取消关注'));
     } else {
-      safeToast(this.getUIContext(), '操作失败：' + PixivService.lastError);
+      safeToast(this.getUIContext(), I18n.tf('actor_action_failed', '操作失败：%s', PixivService.lastError));
     }
   }
 
@@ -84,10 +85,10 @@ export struct ActorPage {
       GlassBackground()
       Column() {
         if (this.loading && this.profile === undefined) {
-          StatusHint({ text: '正在加载画师资料…', loading: true })
+          StatusHint({ text: I18n.t('actor_loading', '正在加载画师资料…'), loading: true })
         } else if (this.profile === undefined) {
           StatusHint({
-            text: this.error.length > 0 ? this.error : '无法读取画师资料',
+            text: this.error.length > 0 ? this.error : I18n.t('actor_profile_failed', '无法读取画师资料'),
             loading: false,
             onRetry: () => {
               this.load();
@@ -108,7 +109,7 @@ export struct ActorPage {
                     .fontSize(18)
                     .fontWeight(FontWeight.Bold)
                     .fontColor(Theme.textPrimary)
-                  Text('UID ' + this.profile!.userId + ' · 作品 ' + this.works.length)
+                  Text(I18n.tf('works_count', 'UID %d · 作品 %d', this.profile!.userId, this.works.length))
                     .fontSize(12)
                     .fontColor(Theme.textSecondary)
                   if (this.profile!.comment.length > 0) {
@@ -125,7 +126,7 @@ export struct ActorPage {
               .width('100%')
 
               Row({ space: 8 }) {
-                Button(this.followBusy ? '处理中…' : (this.followed ? '已关注（点按取关）' : '关注'))
+                Button(this.followBusy ? I18n.t('actor_follow_busy', '处理中…') : (this.followed ? I18n.t('actor_followed_tap', '已关注（点按取关）') : I18n.t('actor_follow', '关注')))
                   .fontSize(13)
                   .layoutWeight(1)
                   .backgroundColor(this.followed ? Theme.glassStrong : Theme.accentStrong)
@@ -134,19 +135,19 @@ export struct ActorPage {
                   .onClick(() => {
                     this.toggleFollow();
                   })
-                Button(AppState.get().isMuted('user', '' + this.userId) ? '已屏蔽' : '屏蔽画师')
+                Button(AppState.get().isMuted('user', '' + this.userId) ? I18n.t('actor_muted', '已屏蔽') : I18n.t('detail_mute_artist', '屏蔽画师'))
                   .fontSize(13)
                   .backgroundColor(Theme.glass)
                   .fontColor(Theme.textPrimary)
                   .onClick(async () => {
                     await AppState.get().toggleMute('user', '' + this.userId, this.profile!.name);
-                    safeToast(this.getUIContext(), '已更新屏蔽设置');
+                    safeToast(this.getUIContext(), I18n.t('actor_mute_updated', '已更新屏蔽设置'));
                   })
               }
               .width('100%')
 
               if (this.works.length === 0) {
-                Text('没有可显示的公开作品（部分作品可能被内容过滤或屏蔽规则隐藏）')
+                Text(I18n.t('actor_no_works', '没有可显示的公开作品（部分作品可能被内容过滤或屏蔽规则隐藏）'))
                   .fontSize(12)
                   .fontColor(Theme.textMuted)
                   .width('100%')

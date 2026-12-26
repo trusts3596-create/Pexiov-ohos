@@ -163,7 +163,7 @@ export struct HiddenSourcesPage {
     const input = this.parseInput.trim().length > 0 ? this.parseInput : source.baseUrl;
     const items: MediaItem[] = await MediaSourceRegistry.parse(source.kind, input, source);
     if (items.length === 0) {
-      safeToast(this.getUIContext(), '未解析出可播放条目，请检查地址格式与状态码');
+      safeToast(this.getUIContext(), '未解析出可用媒体条目，请检查地址格式与状态码');
       return;
     }
     const added = await this.store.addItems(items);
@@ -283,7 +283,7 @@ export struct HiddenSourcesPage {
             .width('100%')
 
           if (this.sources.length === 0) {
-            Text('还没有媒体源。添加后即可解析并加入本地媒体库。\n播放器仅播放本地文件或你合法授权访问的地址，不提供任何抓取/绕过能力。')
+            Text('还没有媒体源。添加后即可解析并加入本地媒体库。\n仅支持本地文件或你合法授权访问的地址，不提供任何抓取/绕过能力。')
               .fontSize(13)
               .fontColor(HiddenTheme.textSecondary)
               .width('100%')

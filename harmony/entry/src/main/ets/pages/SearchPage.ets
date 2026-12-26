@@ -23,6 +23,8 @@ import {
   ICON_FORWARD,
 } from '../components/Icon';
 import { ImageLoader } from '../common/ImageLoader';
+import { I18n } from '../common/I18n';
+import { Prefill, PrefillItem } from '../common/Prefill';
 import { image } from '@kit.ImageKit';
 
 const CATEGORIES: string[] = ['works', 'users', 'novels'];
@@ -112,7 +114,7 @@ struct NovelRow {
       if (this.cover !== undefined) {
         Image(this.cover).width(56).height(76).borderRadius(Radius.small).objectFit(ImageFit.Cover)
       } else {
-        Column() { Text('小说').fontSize(11).fontColor(Theme.textSecondary) }
+        Column() { Text(I18n.t('search_category_novels', '小说')).fontSize(11).fontColor(Theme.textSecondary) }
           .width(56).height(76).borderRadius(Radius.small).backgroundColor(Theme.glassStrong).justifyContent(FlexAlign.Center)
       }
       Column({ space: 3 }) {
@@ -241,19 +243,21 @@ export struct SearchPage {
   // 选中默认色即 $r('sys.color.ohos_id_color_emphasize')，selectedIndexes 走 @Link 双向。
   @State categoryIndex: number[] = [0];
   @State sortIndex: number[] = [0];
+  // 分段按钮文案走 I18n 词条（AppState.init 已先于页面构造完成语言解析）；
+  // 英文长词由 SegmentButton 胶囊内部单行省略兜底。
   @State categoryOptions: SegmentButtonOptions = SegmentButtonOptions.capsule({
     buttons: [
-      { text: '作品' },
-      { text: '画师' },
-      { text: '小说' },
+      { text: I18n.t('search_category_works', '作品') },
+      { text: I18n.t('search_category_users', '画师') },
+      { text: I18n.t('search_category_novels', '小说') },
     ] as ItemRestriction<SegmentButtonTextItem>,
     multiply: false,
   });
   @State sortOptions: SegmentButtonOptions = SegmentButtonOptions.capsule({
     buttons: [
-      { text: '热门' },
-      { text: '最新' },
-      { text: '最早' },
+      { text: I18n.t('search_sort_popular', '热门') },
+      { text: I18n.t('search_sort_newest', '最新') },
+      { text: I18n.t('search_sort_oldest', '最早') },
     ] as ItemRestriction<SegmentButtonTextItem>,
     multiply: false,
   });
@@ -285,8 +289,11 @@ export struct SearchPage {
   private tagsGuardTimer: number = -1;
   private searchToken: number = 0;
   private suggestCache: Map<string, string[]> = new Map<string, string[]>();
+  /** 预填候选（仅填补缺失词条，不覆盖用户输入；校验失败回退既有 I18n 文案）。 */
+  @State prefillPlaceholder: string = '';
 
   aboutToAppear(): void {
+    this.applyPrefill();
     this.history = AppState.get().searchHistory.slice();
     this.minBookmarks = AppState.get().minBookmarks;
     this.minViews = AppState.get().minViews;
@@ -359,7 +366,7 @@ export struct SearchPage {
       this.query = value;
     }
     if (this.query.trim().length === 0) {
-      safeToast(this.getUIContext(), '请输入关键词，或用 #标签 搜索');
+      safeToast(this.getUIContext(), I18n.t('search_input_required', '请输入关键词，或用 #标签 搜索'));
       return;
     }
     this.setEditing(false);
@@ -442,13 +449,13 @@ export struct SearchPage {
     }
     const out: SuggestionItem[] = [];
     if (this.mode === 'users') {
-      const only: SuggestionItem = { label: '搜索画师「' + kw + '」', query: kw, hint: '画师' };
+      const only: SuggestionItem = { label: I18n.tf('search_suggestion_artist', '搜索画师「%s」', kw), query: kw, hint: I18n.t('search_category_users', '画师') };
       out.push(only);
       return out;
     }
     const low = kw.toLowerCase();
     this.realSuggestions.forEach((tag: string) => {
-      const item: SuggestionItem = { label: '#' + tag, query: '#' + tag, hint: '相关标签' };
+      const item: SuggestionItem = { label: '#' + tag, query: '#' + tag, hint: I18n.t('search_related_tags', '相关标签') };
       out.push(item);
     });
     this.tags.forEach((t: RecommendedTagItem) => {
@@ -462,12 +469,12 @@ export struct SearchPage {
           }
         });
         if (!exists) {
-          const item: SuggestionItem = { label: q, query: q, hint: '标签' };
+          const item: SuggestionItem = { label: q, query: q, hint: I18n.t('search_tag_token', '标签') };
           out.push(item);
         }
       }
     });
-    const direct: SuggestionItem = { label: '搜索「' + kw + '」', query: kw, hint: '搜索' };
+    const direct: SuggestionItem = { label: I18n.tf('search_suggestion_direct', '搜索「%s」', kw), query: kw, hint: I18n.t('search_action', '搜索') };
     out.push(direct);
     return out.slice(0, 9);
   }
@@ -482,10 +489,34 @@ export struct SearchPage {
   private async clearHistory(): Promise<void> {
     await AppState.get().clearSearchHistory();
     this.history = [];
-    safeToast(this.getUIContext(), '已清空搜索历史');
+    safeToast(this.getUIContext(), I18n.t('search_clear_history_done', '已清空搜索历史'));
   }
 
   // ---------- tag wall ----------
+
+  /**
+   * 预填接入（Search 场景）：候选词条来自本地候选表（按语种），经 Prefill 本地约束校验/合并/降级。
+   * 只填补「没有值」的词条；已被用户编辑/锁定（lockedKeys）或校验失败 → 保持既有 I18n 文案。
+   */
+  private applyPrefill(): void {
+    const lang = I18n.language();
+    const allowed: Array<string> = ['search_placeholder', 'search_hint'];
+    const base: Record<string, string> = {
+      'search_placeholder': '搜索作品、画师或小说',
+      'search_hint': '输入关键词，或用 #标签 精确搜索，例如：#猫 #女の子',
+    };
+    const existing: Record<string, string> = {
+      'search_placeholder': I18n.t('search_placeholder', '搜索作品、画师或小说'),
+      'search_hint': I18n.t('search_hint', '输入关键词，或用 #标签 精确搜索，例如：#猫 #女の子'),
+    };
+    const locked: Array<string> = ['search_hint'];
+    const candidates: Array<PrefillItem> = [];
+    const c1: PrefillItem = { key: 'search_placeholder', lang: lang, value: I18n.t('search_placeholder', '搜索作品、画师或小说'), priority: 1 };
+    candidates.push(c1);
+    const result = Prefill.apply('search', candidates, existing, locked, allowed, base);
+    const v = result.values['search_placeholder'];
+    this.prefillPlaceholder = v !== undefined && v.length > 0 ? v : existing['search_placeholder'];
+  }
 
   private visibleTags(): RecommendedTagItem[] {
     return this.tags.slice(0, this.tagsExpanded ? TAGS_EXPANDED : TAGS_COLLAPSED);
@@ -556,19 +587,20 @@ export struct SearchPage {
 
   private bookmarkLabel(level: number): string {
     if (level <= 0) {
-      return '不限';
+      return I18n.t('search_filter_any', '不限');
     }
     if (level % 10000 === 0) {
-      return Math.floor(level / 10000) + '万+';
+      // 英文没有「万」：整万用 k 表示（10000 → 10k+），中文保持原格式。
+      return I18n.isEnglish() ? (level / 1000) + 'k+' : Math.floor(level / 10000) + '万+';
     }
     if (level >= 10000) {
-      return Math.floor(level / 1000) + '千+';
+      return I18n.isEnglish() ? Math.floor(level / 1000) + 'k+' : Math.floor(level / 1000) + '千+';
     }
     return level + '+';
   }
 
   private viewLabel(level: number): string {
-    return level <= 0 ? '不限' : level + '+';
+    return level <= 0 ? I18n.t('search_filter_any', '不限') : level + '+';
   }
 
   private async applyFilters(): Promise<void> {
@@ -665,7 +697,7 @@ export struct SearchPage {
       }
     } catch (e) {
       if (token === this.searchToken) {
-        this.error = '搜索失败，请检查网络后重试';
+        this.error = I18n.t('search_failed', '搜索失败，请检查网络后重试');
         if (modeAt === 'works') {
           this.items = [];
         } else if (modeAt === 'users') {
@@ -702,14 +734,14 @@ export struct SearchPage {
     Column({ space: 10 }) {
       if (this.tags.length > 0) {
         Row() {
-          Text('热门标签')
+          Text(I18n.t('search_hot_tags', '热门标签'))
             .fontSize(14)
             .fontWeight(FontWeight.Medium)
             .fontColor(Theme.textPrimary)
           Blank()
           if (this.tags.length > TAGS_COLLAPSED) {
             Row({ space: 2 }) {
-              Text(this.tagsExpanded ? '收起' : '展开')
+              Text(this.tagsExpanded ? I18n.t('common_collapse', '收起') : I18n.t('common_expand', '展开'))
                 .fontSize(12)
                 .fontColor(Theme.accent)
               Icon({ name: this.tagsExpanded ? ICON_EXPAND_LESS : ICON_EXPAND_MORE, iconSize: 14, color: Theme.accent })
@@ -736,17 +768,17 @@ export struct SearchPage {
       } else if (this.tagsLoading) {
         Row({ space: 8 }) {
           LoadingProgress().width(18).height(18).color(Theme.accent)
-          Text('正在准备热门标签…').fontSize(12).fontColor(Theme.textMuted)
+          Text(I18n.t('search_tags_preparing', '正在准备热门标签…')).fontSize(12).fontColor(Theme.textMuted)
         }
         .width('100%')
       }
-      Text('输入关键词，或用 #标签 精确搜索，例如：#猫 #女の子')
+      Text(I18n.t('search_hint', '输入关键词，或用 #标签 精确搜索，例如：#猫 #女の子'))
         .fontSize(12)
         .fontColor(Theme.textMuted)
         .width('100%')
         .margin({ top: 2 })
       if (this.history.length > 0) {
-        Text('搜索历史（长按可删除）')
+        Text(I18n.t('search_history_hint', '搜索历史（长按可删除）'))
           .fontSize(12)
           .fontColor(Theme.textSecondary)
           .width('100%')
@@ -786,13 +818,13 @@ export struct SearchPage {
   editingArea() {
     Column({ space: 10 }) {
       Row() {
-        Text('搜索历史')
+        Text(I18n.t('search_history_title', '搜索历史'))
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
           .fontColor(Theme.textPrimary)
         Blank()
         if (this.history.length > 0) {
-          Text('清空')
+          Text(I18n.t('common_clear', '清空'))
             .fontSize(12)
             .fontColor(Theme.danger)
             .padding({ left: 10, right: 4, top: 4, bottom: 4 })
@@ -804,7 +836,7 @@ export struct SearchPage {
       .width('100%')
 
       if (this.history.length === 0) {
-        Text('暂无搜索历史')
+        Text(I18n.t('search_history_empty', '暂无搜索历史'))
           .fontSize(12)
           .fontColor(Theme.textMuted)
           .width('100%')
@@ -815,6 +847,10 @@ export struct SearchPage {
               Text(kw)
                 .fontSize(12)
                 .fontColor(Theme.textPrimary)
+                // 长词（如 #PUKEY_GODDESS_SHOT_TRICK）单行省略，不把胶囊撑到换行。
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .constraintSize({ maxWidth: 220 })
                 .padding({ top: 6, bottom: 6 })
                 .onClick(() => {
                   this.query = kw;
@@ -824,6 +860,9 @@ export struct SearchPage {
                 Icon({ name: ICON_CLOSE, iconSize: 12, color: Theme.textMuted })
               }
               .padding({ left: 6, right: 2, top: 4, bottom: 4 })
+              // 删除键热区 ≥ 24vp，无障碍标签走 i18n（× 与 Clear 状态同步）。
+              .constraintSize({ minWidth: 24, minHeight: 24 })
+              .accessibilityText(I18n.tf('search_history_delete_a11y', '删除 %s', kw))
               .onClick(() => {
                 this.removeHistory(kw);
               })
@@ -840,12 +879,12 @@ export struct SearchPage {
 
       if (this.query.trim().length > 0) {
         Row() {
-          Text('搜索建议')
+          Text(I18n.t('search_suggestions', '搜索建议'))
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor(Theme.textPrimary)
           Blank()
-          Text(this.mode === 'users' ? '画师暂无在线联想' : (this.realSuggestions.length > 0 ? '含 pixiv 相关标签' : '按回车直接搜索'))
+          Text(this.mode === 'users' ? I18n.t('search_users_no_suggest', '画师暂无在线联想') : (this.realSuggestions.length > 0 ? I18n.t('search_suggestion_from_pixiv', '含 pixiv 相关标签') : I18n.t('search_suggestion_enter', '按回车直接搜索')))
             .fontSize(11)
             .fontColor(Theme.textMuted)
         }
@@ -909,7 +948,7 @@ export struct SearchPage {
   @Builder
   resultsArea() {
     if (this.loading && !this.hasVisibleResults()) {
-      StatusHint({ text: '正在搜索…', loading: true })
+      StatusHint({ text: I18n.t('search_loading', '正在搜索…'), loading: true })
     } else if (this.error.length > 0 && !this.hasVisibleResults()) {
       StatusHint({
         text: this.error,
@@ -920,7 +959,7 @@ export struct SearchPage {
       })
     } else if (this.mode === 'works') {
       if (this.items.length === 0) {
-        StatusHint({ text: '没有找到相关作品，换个关键词试试', loading: false })
+        StatusHint({ text: I18n.t('search_empty_works', '没有找到相关作品，换个关键词试试'), loading: false })
       } else {
         Column({ space: 10 }) {
           IllustGrid({
@@ -932,7 +971,7 @@ export struct SearchPage {
             },
           })
           if (!this.endReached) {
-            Button(this.loadingMore ? '加载中…' : '加载更多')
+            Button(this.loadingMore ? I18n.t('common_loading_more', '加载中…') : I18n.t('common_load_more', '加载更多'))
               .fontSize(13)
               .backgroundColor(Theme.glassStrong)
               .fontColor(Theme.textPrimary)
@@ -944,13 +983,13 @@ export struct SearchPage {
                 });
               })
           } else {
-            Text('已经到底了').fontSize(12).fontColor(Theme.textMuted)
+            Text(I18n.t('common_end_reached', '已经到底了')).fontSize(12).fontColor(Theme.textMuted)
           }
         }
       }
     } else if (this.mode === 'users') {
       if (this.users.length === 0) {
-        StatusHint({ text: '没有找到相关画师', loading: false })
+        StatusHint({ text: I18n.t('search_empty_users', '没有找到相关画师'), loading: false })
       } else {
         Column({ space: 8 }) {
           ForEach(this.users, (user: PixivUser) => {
@@ -965,7 +1004,7 @@ export struct SearchPage {
       }
     } else {
       if (this.novels.length === 0) {
-        StatusHint({ text: '没有找到相关小说', loading: false })
+        StatusHint({ text: I18n.t('search_empty_novels', '没有找到相关小说'), loading: false })
       } else {
         Column({ space: 8 }) {
           ForEach(this.novels, (novel: Novel) => {
@@ -976,7 +1015,7 @@ export struct SearchPage {
               },
             })
           }, (novel: Novel) => '' + novel.id)
-          Button('加载下一页')
+          Button(I18n.t('common_load_more', '加载更多'))
             .fontSize(13)
             .backgroundColor(Theme.glassStrong)
             .fontColor(Theme.textPrimary)
@@ -1008,14 +1047,15 @@ export struct SearchPage {
   }
 
   build() {
-    Stack() {
+    // Stack 子项默认居中：加深色背景铺满后，内容列按 maxWidth 居中。
+    Stack({ alignContent: Alignment.Top }) {
       GlassBackground()
       Column() {
         // 顶栏容器仅承载布局；材质拆分到搜索框/分类组/排序组独立板块。
         Column() {
         if (!this.editing) {
           Row() {
-            Text('搜索')
+            Text(I18n.t('search_title', '搜索'))
               .fontSize(30)
               .fontWeight(FontWeight.Bold)
               .fontColor(Theme.textPrimary)
@@ -1032,7 +1072,7 @@ export struct SearchPage {
 
         // HarmonyOS native Search bar
         Row({ space: 6 }) {
-          Search({ value: $$this.query, placeholder: '搜索作品、画师或小说', controller: this.searchController })
+          Search({ value: $$this.query, placeholder: this.prefillPlaceholder.length > 0 ? this.prefillPlaceholder : I18n.t('search_placeholder', '搜索作品、画师或小说'), controller: this.searchController })
             .layoutWeight(1)
             .height(44)
             .backgroundColor(this.fieldScrim())
@@ -1047,7 +1087,9 @@ export struct SearchPage {
             .caretStyle({ color: Theme.accent, width: 2 })
             .searchIcon({ size: 18, color: this.editing ? Theme.accent : Theme.textSecondary })
             .cancelButton({ style: CancelButtonStyle.INPUT, icon: { size: 16, color: Theme.textSecondary } })
-            .searchButton(this.loading ? '搜索中' : '搜索', { fontSize: 14, fontColor: this.loading ? Theme.textMuted : Theme.accent })
+            // 编辑态：搜索框内不再保留文字搜索按钮（避免与框外「取消」双重挤压输入框），
+            // 只保留系统清除 X；提交仍可走键盘「搜索」键（enterKeyType=Search）与 onSubmit。
+            .searchButton(this.editing ? '' : (this.loading ? I18n.t('search_action_busy', '搜索中') : I18n.t('search_action', '搜索')), { fontSize: 14, fontColor: this.loading ? Theme.textMuted : Theme.accent })
             .enterKeyType(EnterKeyType.Search)
             .enableKeyboardOnFocus(true)
             .overlay(this.fieldHalo(), { align: Alignment.Center })
@@ -1070,9 +1112,12 @@ export struct SearchPage {
               this.submitSearch(value);
             })
           if (this.editing) {
-            Text('取消')
+            Text(I18n.t('common_cancel', '取消'))
               .fontSize(14)
               .fontColor(Theme.accent)
+              // 编辑态：框外「取消」单行省略，避免长词（Cancel）被挤压换行撑爆 44vp 行高。
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
               .padding({ left: 12, right: 12, top: 9, bottom: 9 })
               .borderRadius(Radius.capsule)
               .backgroundColor(Theme.bgElevated)
@@ -1100,6 +1145,9 @@ export struct SearchPage {
 
         // Category switch (works / users / novels), sort only in browse/results mode.
         // 分类组与排序组为独立玻璃板块，内部使用官方 SegmentButton（系统胶囊分段控件，语义默认色）。
+        // 双分段行：防超屏（窄屏 426vp 下 200+216+8+padding 会溢出右缘）——
+        // 外层 clip(true) 裁掉溢出，两栏 flexShrink(1) 允许等比压缩，最大宽度受父宽约束；
+        // 排序栏改用 visibility/opacity + 过渡平滑显隐，不再用 if 直接卸载（避免收起瞬间跳变）。
         Row({ space: 8 }) {
           Row({ space: 4 }) {
             SegmentButton({
@@ -1111,7 +1159,10 @@ export struct SearchPage {
             })
               .width('100%')
           }
-          .layoutWeight(1)
+          // 分类分段栏：横屏下封顶 280vp（3 枚等分），竖屏与排序并排时按比例收缩，不再推出右缘。
+          .width(this.mode === 'works' && !this.editing ? '48%' : '100%')
+          .constraintSize({ maxWidth: 280 })
+          .flexShrink(1)
           .padding({ left: 4, right: 4, top: 3, bottom: 3 })
           .borderRadius(Radius.capsule)
           .border({ width: 1, color: Theme.cardBorder })
@@ -1119,35 +1170,43 @@ export struct SearchPage {
           .backgroundColor(this.headerScrim())
           .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
 
-          if (this.mode === 'works' && !this.editing) {
-            Row({ space: 4 }) {
-              SegmentButton({
-                options: this.sortOptions,
-                selectedIndexes: $sortIndex,
-                onItemClicked: (index: number) => {
-                  if (this.sort === index) {
-                    return;
-                  }
-                  this.sort = index;
-                  if (this.searched) {
-                    this.doSearch(true);
-                  }
-                },
-              })
-                .width('100%')
-            }
-            .width(216)
-            .flexShrink(0)
-            .padding({ left: 4, right: 4, top: 3, bottom: 3 })
-            .borderRadius(Radius.capsule)
-            .border({ width: 1, color: Theme.cardBorder })
-            .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
-            .backgroundColor(this.headerScrim())
-            .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
+          // 排序分段栏常驻节点，仅显隐（透明度/平移过渡），避免收起/展开时布局跳变。
+          Row({ space: 4 }) {
+            SegmentButton({
+              options: this.sortOptions,
+              selectedIndexes: $sortIndex,
+              onItemClicked: (index: number) => {
+                if (this.sort === index) {
+                  return;
+                }
+                this.sort = index;
+                if (this.searched) {
+                  this.doSearch(true);
+                }
+              },
+            })
+              .width('100%')
           }
+          // 仅 works 浏览态占宽（48% 封顶 216vp）；其余形态宽 0 + Hidden，分类栏可用满整行。
+          .width(this.mode === 'works' && !this.editing ? '48%' : 0)
+          .constraintSize({ maxWidth: 216 })
+          .flexShrink(1)
+          .padding({ left: 4, right: 4, top: 3, bottom: 3 })
+          .borderRadius(Radius.capsule)
+          .border({ width: 1, color: Theme.cardBorder })
+          .backgroundBlurStyle(this.headerBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.headerBlurScale() })
+          .backgroundColor(this.headerScrim())
+          .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
+          .opacity(this.mode === 'works' && !this.editing ? 1 : 0)
+          .translate({ x: this.mode === 'works' && !this.editing ? 0 : 12 })
+          .visibility(this.mode === 'works' && !this.editing ? Visibility.Visible : Visibility.Hidden)
+          .hitTestBehavior(this.mode === 'works' && !this.editing ? HitTestMode.Default : HitTestMode.None)
         }
         .padding({ left: gridMargin(), right: gridMargin(), bottom: 10 })
         .width('100%')
+        .clip(true)
+        // 分段栏整体左对齐，右侧余量留空：横屏下两组不铺满、间距不被拉散。
+        .justifyContent(FlexAlign.Start)
         }
         .width('100%')
 
@@ -1157,13 +1216,13 @@ export struct SearchPage {
               Row({ space: 8 }) {
                 Row({ space: 4 }) {
                   Icon({ name: ICON_FILTER, iconSize: 14, color: Theme.textPrimary })
-                  Text('筛选').fontSize(12).fontColor(Theme.textPrimary)
+                  Text(I18n.t('search_filter', '筛选')).fontSize(12).fontColor(Theme.textPrimary)
                 }
-                Text('收藏 ' + this.bookmarkLabel(this.minBookmarks) + ' · 浏览 ' + this.viewLabel(this.minViews))
+                Text(I18n.t('search_filter_bookmarks_label', '收藏 ') + this.bookmarkLabel(this.minBookmarks) + I18n.t('search_filter_views_label', ' · 浏览 ') + this.viewLabel(this.minViews))
                   .fontSize(12)
                   .fontColor(this.minBookmarks > 0 || this.minViews > 0 ? Theme.accent : Theme.textMuted)
                   .layoutWeight(1)
-                Text(this.showFilter ? '收起' : '调整')
+                Text(this.showFilter ? I18n.t('common_collapse', '收起') : I18n.t('search_filter_adjust', '调整'))
                   .fontSize(12)
                   .fontColor(Theme.accent)
                   .onClick(() => {
@@ -1173,7 +1232,7 @@ export struct SearchPage {
               .width('100%')
 
               if (this.showFilter) {
-                Text('收藏门槛（登录后生效）').fontSize(11).fontColor(Theme.textMuted).width('100%')
+                Text(I18n.t('search_filter_bookmarks_threshold', '收藏门槛（登录后生效）')).fontSize(11).fontColor(Theme.textMuted).width('100%')
                 Flex({ wrap: FlexWrap.Wrap }) {
                   ForEach(BOOKMARK_LEVELS, (lv: number) => {
                     Text(this.bookmarkLabel(lv))
@@ -1191,7 +1250,7 @@ export struct SearchPage {
                 }
                 .width('100%')
 
-                Text('浏览量门槛（登录后生效）').fontSize(11).fontColor(Theme.textMuted).width('100%')
+                Text(I18n.t('search_filter_views_threshold', '浏览量门槛（登录后生效）')).fontSize(11).fontColor(Theme.textMuted).width('100%')
                 Flex({ wrap: FlexWrap.Wrap }) {
                   ForEach(VIEW_LEVELS, (lv: number) => {
                     Text(this.viewLabel(lv))
@@ -1209,7 +1268,7 @@ export struct SearchPage {
                 }
                 .width('100%')
 
-                Text('筛选结果不足时会自动往后翻页（最多 10 页）；混合关键词 + #标签时标签会逐条过滤。')
+                Text(I18n.t('search_filter_note', '筛选结果不足时会自动往后翻页（最多 10 页）；混合关键词 + #标签时标签会逐条过滤。'))
                   .fontSize(10)
                   .fontColor(Theme.textMuted)
                   .width('100%')
@@ -1245,6 +1304,8 @@ export struct SearchPage {
           DockMotion.revealDock();
         })
       }
+      // 横屏/超宽屏：整页内容（标题 / 搜索框 / 分段栏 / 筛选 / 结果）同一最大宽度并居中，左缘不对齐只出现在竖屏。
+      .constraintSize({ maxWidth: GRID_MAX_WIDTH })
       .width('100%')
       .height('100%')
     }

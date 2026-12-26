@@ -5,6 +5,7 @@ import { fileIo as fs, fileUri } from '@kit.CoreFileKit';
 import { emptyIllust } from '../common/Defaults';
 import { Illust } from '../common/Types';
 import { ImageLoader } from '../common/ImageLoader';
+import { I18n } from '../common/I18n';
 import { DownloadManager } from '../services/DownloadManager';
 import { Radius } from '../common/Radius';
 import { Prefs } from '../common/Prefs';
@@ -179,7 +180,7 @@ export struct ViewerPage {
         // 失败态防抖：弱网下延迟 260ms 再显示错误，若期间已换页/成功则忽略。
         setTimeout(() => {
           if (token === this.errorToken && !this.disposed && this.pixel === undefined) {
-            this.imageError = '图片加载失败（可能需要重试或当前网络无法访问 i.pximg.net）';
+            this.imageError = I18n.t('viewer_image_failed', '图片加载失败（可能需要重试或当前网络无法访问 i.pximg.net）');
           }
         }, 260);
       }
@@ -190,9 +191,16 @@ export struct ViewerPage {
     }
   }
 
-  /** 静默预取下一页：命中缓存后翻页零等待；失败静默不提示。 */
+  /**
+   * 静默预取下一页：命中缓存后翻页零等待；失败静默不提示。
+   * 节流：只在当前页已经成功上屏（pixel 已就绪）且页面未销毁时预取，快速连续翻页时
+   * 旧页的预取被 errorToken 变化丢弃，不会在切换过程中持续打网。
+   */
   private prefetchNext(index: number): void {
-    if (index + 1 >= this.pageCount()) {
+    if (index + 1 >= this.pageCount() || this.disposed) {
+      return;
+    }
+    if (this.pixel === undefined) {
       return;
     }
     ImageLoader.load(this.pageUrl(index + 1));
@@ -206,7 +214,7 @@ export struct ViewerPage {
     this.saving = true;
     try {
       const added = await DownloadManager.enqueueIllust(this.illust, [this.index]);
-      safeToast(this.getUIContext(), added > 0 ? '已加入下载队列（原图候选会自动回退）' : '该页已在队列中');
+      safeToast(this.getUIContext(), added > 0 ? I18n.t('viewer_download_queued', '已加入下载队列（原图候选会自动回退）') : I18n.t('viewer_download_exists', '该页已在队列中'));
     } finally {
       this.saving = false;
     }
@@ -239,7 +247,7 @@ export struct ViewerPage {
   private async shareCurrent(): Promise<void> {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const title = this.illust.title.length > 0 ? this.illust.title : 'Pixiv 作品';
+      const title = this.illust.title.length > 0 ? this.illust.title : I18n.t('viewer_untitled', 'Pixiv 作品');
       const uri = await this.packShareImage(ctx);
       if (uri.length > 0) {
         try {
@@ -261,7 +269,7 @@ export struct ViewerPage {
         selectionMode: systemShare.SelectionMode.SINGLE,
       });
     } catch (e) {
-      safeToast(this.getUIContext(), '无法调起系统分享');
+      safeToast(this.getUIContext(), I18n.t('viewer_share_failed', '无法调起系统分享'));
     }
   }
 
@@ -296,7 +304,7 @@ export struct ViewerPage {
         Blank()
         Row({ space: 4 }) {
           Icon({ name: ICON_DOWNLOAD, iconSize: 15, color: Theme.accent })
-          Text(this.saving ? '入队中…' : '下载本页')
+          Text(this.saving ? I18n.t('viewer_downloading', '入队中…') : I18n.t('viewer_download_page', '下载本页'))
             .fontSize(13)
             .fontColor(Theme.accent)
         }
@@ -338,7 +346,7 @@ export struct ViewerPage {
           Column({ space: 10 }) {
             LoadingProgress().width(32).height(32).color(Theme.accent)
             if (this.illust.isUgoira) {
-              Text('动图逐帧播放暂未启用，当前显示首帧').fontSize(11).fontColor(Theme.textMuted)
+              Text(I18n.t('viewer_ugoira_note', '动图逐帧播放暂未启用，当前显示首帧')).fontSize(11).fontColor(Theme.textMuted)
             }
           }
         } else {
@@ -347,7 +355,7 @@ export struct ViewerPage {
               .fontSize(13)
               .fontColor(Theme.textSecondary)
               .textAlign(TextAlign.Center)
-            Button('重试')
+            Button(I18n.t('common_retry', '重试'))
               .fontSize(13)
               .backgroundColor(Theme.accentStrong)
               .onClick(() => {
@@ -358,7 +366,7 @@ export struct ViewerPage {
         }
         // 分享入口悬浮在看图区右下角，不改动顶栏页码与下载入口布局。
         Row() {
-          Text('分享')
+          Text(I18n.t('common_share', '分享'))
             .fontSize(13)
             .fontColor(Color.White)
             .padding({ left: 14, right: 14, top: 7, bottom: 7 })
@@ -418,7 +426,7 @@ export struct ViewerPage {
 
       Row({ space: 12 }) {
         if (this.pageCount() > 1) {
-          Button('上一页')
+          Button(I18n.t('viewer_page_prev', '上一页'))
             .fontSize(13)
             .layoutWeight(1)
             .backgroundColor(Theme.glassStrong)
@@ -430,7 +438,7 @@ export struct ViewerPage {
               }
             })
         }
-        Button(this.zoom > 1.0 ? '还原缩放' : '双指可缩放')
+        Button(this.zoom > 1.0 ? I18n.t('viewer_zoom_reset', '还原缩放') : I18n.t('viewer_zoom_hint', '双指可缩放'))
           .fontSize(12)
           .layoutWeight(1)
           .backgroundColor(this.pageCount() > 1 ? Theme.glass : Theme.glassStrong)
@@ -440,7 +448,7 @@ export struct ViewerPage {
             this.baseScale = 1.0;
           })
         if (this.pageCount() > 1) {
-          Button('下一页')
+          Button(I18n.t('viewer_page_next', '下一页'))
             .fontSize(13)
             .layoutWeight(1)
             .backgroundColor(Theme.accentStrong)

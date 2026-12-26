@@ -10,6 +10,7 @@ import { GRID_MAX_WIDTH, GlassBackground, GlassHeader, gridMargin, IllustGrid, S
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { Icon, ICON_REFRESH } from '../components/Icon';
+import { I18n } from '../common/I18n';
 
 /** 首页推荐（对应上游推荐页：登录后按账号口味推荐，支持游标翻页）。 */
 @Component
@@ -26,6 +27,8 @@ export struct RecommendPage {
   @State loggedIn: boolean = false;
   @State headerH: number = 56;
   @Prop @Watch('onActiveTick') activeTick: number = 0;
+  /** 鸿蒙 7 智感握持：0 未握持 / 1 左手 / 2 右手 / 3 双手（辅助高亮，不支持时保持 0）。 */
+  @StorageProp('holdingHand') holdingHand: number = 0;
   private loadedOnce: boolean = false;
 
   /** 断点切换后重置顶栏实测高度，等待新宽度下 GlassHeader 重新测量，清除横屏残留留白。 */
@@ -36,19 +39,26 @@ export struct RecommendPage {
   @Builder
   headerBar() {
     Row() {
-      Text('推荐')
+      Text(I18n.t('recommend_title', '推荐'))
         .fontSize(24)
         .fontWeight(FontWeight.Bold)
         .fontColor(Theme.textPrimary)
       Blank()
       if (this.loggedIn) {
-        Row({ space: 4 }) {
-          Icon({ name: ICON_REFRESH, iconSize: 14, color: Theme.accent })
-          Text('刷新')
-            .fontSize(13)
-            .fontColor(Theme.accent)
+        // 无文字悬浮图标（与放大镜同一描边线宽 / 圆角风格）：仅保留形状与图标语义，文字走无障碍标签。
+        // 智感握持仅做「辅助高亮」：握持时描边加重、底色加深一档；未握持/不支持时保持默认可点。
+        Row() {
+          Icon({ name: ICON_REFRESH, iconSize: 16, color: Theme.accent })
         }
-        .padding({ left: 6, top: 4, bottom: 4 })
+        .width(40)
+        .height(40)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(VerticalAlign.Center)
+        .borderRadius(Radius.capsule)
+        .border({ width: 1, color: this.holdingHand > 0 ? Theme.accent : Theme.cardBorder })
+        .backgroundColor(this.holdingHand > 0 ? Theme.bgControl : Theme.glass)
+
+        .accessibilityText(I18n.t('recommend_refresh_a11y', '刷新推荐'))
         .onClick(() => {
           Haptics.light();
           this.reload();
@@ -56,6 +66,8 @@ export struct RecommendPage {
       }
     }
     .width('100%')
+    // 与下方网格同一最大宽度并居中：横屏/超宽屏时标题左缘与网格左缘严格对齐。
+    .constraintSize({ maxWidth: GRID_MAX_WIDTH })
     .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 8 })
   }
 
@@ -123,14 +135,14 @@ export struct RecommendPage {
       Column() {
         if (!this.loggedIn) {
           Column({ space: 12 }) {
-            Text('登录后可查看个性化推荐')
+            Text(I18n.t('recommend_need_login', '登录后可查看个性化推荐'))
               .fontSize(15)
               .fontColor(Theme.textPrimary)
-            Text('推荐接口需要 pixiv 登录态。你也可以直接在「排行」「搜索」「星标」浏览公开内容。')
+            Text(I18n.t('recommend_need_login_desc', '推荐接口需要 pixiv 登录态。你也可以直接在「排行」「搜索」「星标」浏览公开内容。'))
               .fontSize(12)
               .fontColor(Theme.textSecondary)
               .textAlign(TextAlign.Center)
-            Button('去登录')
+            Button(I18n.t('recommend_go_login', '去登录'))
               .fontSize(14)
               .backgroundColor(Theme.accentStrong)
               .onClick(() => {
@@ -144,7 +156,7 @@ export struct RecommendPage {
           .backgroundColor(Theme.glass)
           .border({ width: 1, color: Theme.glassBorder })
         } else if (this.loading) {
-          StatusHint({ text: '正在加载推荐…', loading: true })
+          StatusHint({ text: I18n.t('recommend_loading', '正在加载推荐…'), loading: true })
         } else if (this.error.length > 0 && this.items.length === 0) {
           StatusHint({
             text: this.error,
@@ -155,7 +167,7 @@ export struct RecommendPage {
           })
         } else if (this.items.length === 0) {
           StatusHint({
-            text: '暂无推荐内容',
+            text: I18n.t('recommend_empty', '暂无推荐内容'),
             loading: false,
             onRetry: () => {
               this.reload();
@@ -163,7 +175,10 @@ export struct RecommendPage {
           })
         } else {
           Scroll() {
-            Column({ space: 10 }) {
+            // 内容超 GRID_MAX_WIDTH 时包裹一层居中容器：横屏/超宽屏下网格相对可见区居中，左右留白对称；
+            // 窄屏（内容未达上限）时外层 100% 与内层同宽，行为不变。
+            Column() {
+              Column({ space: 10 }) {
               IllustGrid({
                 items: this.items,
                 columns: AppState.get().columns,
@@ -173,7 +188,7 @@ export struct RecommendPage {
                 },
               })
               if (this.nextUrl.length > 0) {
-                Button(this.loadingMore ? '加载中…' : '加载更多')
+                Button(this.loadingMore ? I18n.t('common_loading_more', '加载中…') : I18n.t('common_load_more', '加载更多'))
                   .fontSize(13)
                   .backgroundColor(Theme.glassStrong)
                   .fontColor(Theme.textPrimary)
@@ -182,15 +197,18 @@ export struct RecommendPage {
                     this.loadMore();
                   })
               } else {
-                Text('已经到底了')
+                Text(I18n.t('common_end_reached', '已经到底了'))
                   .fontSize(12)
                   .fontColor(Theme.textMuted)
                   .margin({ top: 4, bottom: 8 })
               }
+              }
+              .padding({ left: gridMargin(), right: gridMargin(), top: this.headerH + 10, bottom: dockContentInset(this.bottomIndicatorHeight) })
+              .width('100%')
+              .constraintSize({ maxWidth: GRID_MAX_WIDTH })
             }
-            .padding({ left: gridMargin(), right: gridMargin(), top: this.headerH + 10, bottom: dockContentInset(this.bottomIndicatorHeight) })
             .width('100%')
-            .constraintSize({ maxWidth: GRID_MAX_WIDTH })
+            .alignItems(HorizontalAlign.Center)
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)
@@ -211,7 +229,11 @@ export struct RecommendPage {
         this.headerH = h;
       },
     }) {
-      this.headerBar()
+      Column() {
+        this.headerBar()
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Center)
     }
   }
   .width('100%')

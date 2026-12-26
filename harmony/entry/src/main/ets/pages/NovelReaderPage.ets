@@ -6,6 +6,7 @@ import { PixivService } from '../services/PixivService';
 import { Theme } from '../components/Glass';
 import { Icon, ICON_DOWNLOAD } from '../components/Icon';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
+import { I18n } from '../common/I18n';
 
 /** 小说阅读页：详情加载、字号调节、段落阅读、进度保存与续读。 */
 @Component
@@ -52,7 +53,7 @@ export struct NovelReaderPage {
           }, 300);
         }
       } else {
-        this.error = PixivService.lastError.length > 0 ? PixivService.lastError : '无法加载小说正文';
+        this.error = PixivService.lastError.length > 0 ? PixivService.lastError : I18n.t('novel_load_failed', '无法加载小说正文');
       }
     } finally {
       this.loading = false;
@@ -67,12 +68,12 @@ export struct NovelReaderPage {
   /** Export the novel as a TXT file through the system document picker (no storage permission needed). */
   private async exportTxt(): Promise<void> {
     if (this.novel.content.length === 0) {
-      safeToast(this.getUIContext(), '正文还没加载好');
+      safeToast(this.getUIContext(), I18n.t('novel_not_ready', '正文还没加载好'));
       return;
     }
     const lines: string[] = [this.novel.title, this.novel.userName];
     if (this.novel.seriesTitle.length > 0) {
-      lines.push('系列：' + this.novel.seriesTitle);
+      lines.push(I18n.tf('novel_series_line', '系列：%s', this.novel.seriesTitle));
     }
     lines.push('PID ' + this.novel.id);
     const text = lines.join('\n') + '\n\n' + this.novel.content;
@@ -91,9 +92,9 @@ export struct NovelReaderPage {
       } finally {
         fs.closeSync(file);
       }
-      safeToast(this.getUIContext(), '已导出 ' + fileName);
+      safeToast(this.getUIContext(), I18n.tf('novel_export_ok', '已导出 %s', fileName));
     } catch (e) {
-      safeToast(this.getUIContext(), '导出失败：' + JSON.stringify(e));
+      safeToast(this.getUIContext(), I18n.tf('novel_export_failed', '导出失败：%s', JSON.stringify(e)));
     }
   }
 
@@ -117,7 +118,7 @@ export struct NovelReaderPage {
             this.fontSize = Math.min(26, this.fontSize + 1);
             this.lineHeight = this.fontSize + 13;
           })
-        Text('续读')
+        Text(I18n.t('novel_resume', '续读'))
           .fontSize(13)
           .fontColor(Theme.accent)
           .padding({ left: 8 })
@@ -127,14 +128,14 @@ export struct NovelReaderPage {
                 this.scroller.scrollToIndex(this.savedIndex);
               } catch (e) {
               }
-              safeToast(this.getUIContext(), '已跳转到上次阅读位置（第 ' + (this.savedIndex + 1) + ' 段）');
+              safeToast(this.getUIContext(), I18n.tf('novel_resume_to', '已跳转到上次阅读位置（第 %d 段）', this.savedIndex + 1));
             } else {
-              safeToast(this.getUIContext(), '暂无阅读进度');
+              safeToast(this.getUIContext(), I18n.t('novel_no_progress', '暂无阅读进度'));
             }
           })
         Row({ space: 3 }) {
           Icon({ name: ICON_DOWNLOAD, iconSize: 14, color: Theme.accent })
-          Text('导出TXT')
+          Text(I18n.t('novel_export_txt', '导出TXT'))
             .fontSize(13)
             .fontColor(Theme.accent)
         }
@@ -149,14 +150,14 @@ export struct NovelReaderPage {
       if (this.loading) {
         Column({ space: 10 }) {
           LoadingProgress().width(30).height(30).color(Theme.accent)
-          Text('正在加载小说…').fontSize(12).fontColor(Theme.textSecondary)
+          Text(I18n.t('novel_loading', '正在加载小说…')).fontSize(12).fontColor(Theme.textSecondary)
         }
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
       } else if (this.error.length > 0) {
         Column({ space: 10 }) {
           Text(this.error).fontSize(13).fontColor(Theme.textSecondary)
-          Button('重试')
+          Button(I18n.t('common_retry', '重试'))
             .fontSize(13)
             .backgroundColor(Theme.accentStrong)
             .onClick(() => {
@@ -172,7 +173,7 @@ export struct NovelReaderPage {
             .fontWeight(FontWeight.Bold)
             .fontColor(Theme.textPrimary)
             .width('100%')
-          Text(this.novel.userName + ' · ' + this.novel.charLabel + ' · 约 ' + this.novel.readMinutes + ' 分钟')
+          Text(I18n.tf('novel_meta', '%s · %s · 约 %d 分钟', this.novel.userName, this.novel.charLabel, this.novel.readMinutes))
             .fontSize(12)
             .fontColor(Theme.textSecondary)
             .width('100%')
@@ -209,16 +210,16 @@ export struct NovelReaderPage {
         })
 
         Row() {
-          Text('进度：第 ' + (this.currentIndex + 1) + ' / ' + this.paragraphs.length + ' 段')
+          Text(I18n.tf('novel_progress', '进度：第 %d / %d 段', this.currentIndex + 1, this.paragraphs.length))
             .fontSize(11)
             .fontColor(Theme.textMuted)
           Blank()
-          Text('保存进度')
+          Text(I18n.t('novel_save_progress', '保存进度'))
             .fontSize(12)
             .fontColor(Theme.accent)
             .onClick(() => {
               this.saveProgress();
-              safeToast(this.getUIContext(), '已保存阅读进度');
+              safeToast(this.getUIContext(), I18n.t('novel_progress_saved', '已保存阅读进度'));
             })
         }
         .width('100%')

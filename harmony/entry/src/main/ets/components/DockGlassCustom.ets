@@ -6,6 +6,7 @@ import { Motion } from '../common/Motion';
 import { DockMotion } from '../common/DockMotion';
 import { DOCK_BLUR_FROSTED, DOCK_BLUR_OFF, dockBlurFactor, dockBlurScale, dockBlurStyle, dockScrimFor, normalizeDockBlurMode } from '../common/DockBlur';
 import { Theme } from './Glass';
+import { I18n } from '../common/I18n';
 import {
   Icon,
   ICON_PROFILE,
@@ -24,12 +25,26 @@ interface DockTabItem {
   label: string;
 }
 
+// labelField = 多语言 key；tabLabelZh 为简体中文回退（I18n 缺译文时使用，不裸露 key）。
 const DOCK_TABS: DockTabItem[] = [
-  { id: 0, icon: ICON_RECOMMEND, iconSelected: ICON_RECOMMEND_FILL, label: '推荐' },
-  { id: 1, icon: ICON_RANKING, iconSelected: ICON_RANKING_FILL, label: '排行' },
-  { id: 2, icon: ICON_SEARCH, iconSelected: ICON_SEARCH, label: '搜索' },
-  { id: 3, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
+  { id: 0, icon: ICON_RECOMMEND, iconSelected: ICON_RECOMMEND_FILL, label: 'tab_recommend' },
+  { id: 1, icon: ICON_RANKING, iconSelected: ICON_RANKING_FILL, label: 'tab_ranking' },
+  { id: 2, icon: ICON_SEARCH, iconSelected: ICON_SEARCH, label: 'tab_search' },
+  { id: 3, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: 'tab_profile' },
 ];
+
+function dockLabelZh(id: number): string {
+  if (id === 0) {
+    return '推荐';
+  }
+  if (id === 1) {
+    return '排行';
+  }
+  if (id === 2) {
+    return '搜索';
+  }
+  return '我的';
+}
 
 const DOCK_HEIGHT: number = 60;
 const DOCK_PAD: number = 4;
@@ -289,10 +304,14 @@ export struct DockGlassCustom {
                   iconSize: 21,
                   color: this.highlightTab() === item.id ? Theme.accent : Theme.textSecondary,
                 })
-                Text(item.label)
+                Text(I18n.t(item.label, dockLabelZh(item.id)))
                   .fontSize(10)
                   .fontWeight(this.highlightTab() === item.id ? FontWeight.Medium : FontWeight.Regular)
                   .fontColor(this.highlightTab() === item.id ? Theme.accent : Theme.textSecondary)
+                  // 英文/长词兜底：4 槽位等分，单行省略不挤出胶囊。
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .textAlign(TextAlign.Center)
               }
               .layoutWeight(1)
               .height(DOCK_HEIGHT)

@@ -5,6 +5,7 @@ import { core, parseJson } from '../common/Bridge';
 import { fetchBytesWithStatus } from '../common/Http';
 import { Prefs } from '../common/Prefs';
 import { AppState } from '../common/AppState';
+import { I18n } from '../common/I18n';
 import { DownloadPageInfo, DownloadRequestItem, HttpRequestSpec, Illust } from '../common/Types';
 
 const KEY_DOWNLOAD_STATE: string = 'download_state_json';
@@ -220,7 +221,7 @@ export class DownloadManager {
         const infoText = core().downloadPageInfo(DownloadManager.stateJson, key);
         const info = parseJson<DownloadPageInfo>(infoText, { key: '', url: '', dir: '', base: '', index: 0 });
         if (info.url.length === 0) {
-          await DownloadManager.markPage(key, false, '任务信息缺失');
+          await DownloadManager.markPage(key, false, I18n.t('downloads_task_missing', '任务信息缺失'));
           continue;
         }
         const workDir = DownloadManager.context.filesDir + '/Downloads/' + info.dir;
@@ -235,7 +236,7 @@ export class DownloadManager {
           candidates = [info.url];
         }
         let saved = false;
-        let lastFailure = '没有可用的原图地址';
+        let lastFailure = I18n.t('downloads_no_original_url', '没有可用的原图地址');
         for (let i = 0; i < candidates.length; i++) {
           const candidate = candidates[i];
           const fileName = info.base + '.' + DownloadManager.extensionOf(candidate);
@@ -249,15 +250,15 @@ export class DownloadManager {
           const outcome = await fetchBytesWithStatus(candidate, headers, 90000);
           if (outcome.bytes !== undefined && outcome.bytes.byteLength > 0) {
             if (!DownloadManager.writeFile(path, outcome.bytes)) {
-              lastFailure = '写入沙箱失败';
+              lastFailure = I18n.t('downloads_sandbox_write_failed', '写入沙箱失败');
               break;
             }
             const uri = await DownloadManager.exportToAlbum(path, fileName);
-            await DownloadManager.markPage(key, true, uri.length > 0 ? '' : '已存沙箱，未能写入相册');
+            await DownloadManager.markPage(key, true, uri.length > 0 ? '' : I18n.t('downloads_saved_sandbox_only', '已存沙箱，未能写入相册'));
             saved = true;
             break;
           }
-          lastFailure = outcome.status > 0 ? 'HTTP ' + outcome.status : (outcome.error.length > 0 ? outcome.error : '网络失败或地址不可达');
+          lastFailure = outcome.status > 0 ? 'HTTP ' + outcome.status : (outcome.error.length > 0 ? outcome.error : I18n.t('downloads_network_failed', '网络失败或地址不可达'));
           if (outcome.status !== 403 && outcome.status !== 404) {
             break;
           }

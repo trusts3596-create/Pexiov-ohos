@@ -11,6 +11,7 @@ import {
 } from '@kit.UIDesignKit';
 import { dockBlurScale, dockBlurStyle, normalizeDockBlurMode } from '../common/DockBlur';
 import { Route } from '../common/Router';
+import { I18n } from '../common/I18n';
 import {
   symbolOf,
   ICON_PROFILE,
@@ -33,12 +34,26 @@ interface HdsTabItem {
   label: string;
 }
 
+// label = 多语言 key；hdsLabelZh 为简体中文回退（I18n 缺译文时使用）。
 const HDS_TABS: HdsTabItem[] = [
-  { id: 0, icon: ICON_RECOMMEND, iconSelected: ICON_RECOMMEND_FILL, label: '推荐' },
-  { id: 1, icon: ICON_RANKING, iconSelected: ICON_RANKING_FILL, label: '排行' },
-  { id: 2, icon: ICON_SEARCH, iconSelected: ICON_SEARCH, label: '搜索' },
-  { id: 3, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: '我的' },
+  { id: 0, icon: ICON_RECOMMEND, iconSelected: ICON_RECOMMEND_FILL, label: 'tab_recommend' },
+  { id: 1, icon: ICON_RANKING, iconSelected: ICON_RANKING_FILL, label: 'tab_ranking' },
+  { id: 2, icon: ICON_SEARCH, iconSelected: ICON_SEARCH, label: 'tab_search' },
+  { id: 3, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: 'tab_profile' },
 ];
+
+function hdsLabelZh(id: number): string {
+  if (id === 0) {
+    return '推荐';
+  }
+  if (id === 1) {
+    return '排行';
+  }
+  if (id === 2) {
+    return '搜索';
+  }
+  return '我的';
+}
 
 /** 竖屏悬浮胶囊高度（vp）：收进官方紧凑区间 56–60vp（原 56 + 手势条 = 89vp）。 */
 const HDS_BAR_HEIGHT: number = 58;
@@ -53,17 +68,12 @@ const HDS_BAR_WIDTH: HdsBarWidthRangeOptions = {
   largeWidth: 420,
 };
 
-/** 横屏（>=600vp）悬浮侧栏胶囊背板：宽 68vp、高 216vp（上下各留 ~104vp 安全边距）、居中于 96vp 原生纵向栏内。 */
-const HDS_SIDE_RAIL_WIDTH: number = 96;
-const HDS_SIDE_CAPSULE_WIDTH: number = 68;
-const HDS_SIDE_CAPSULE_HEIGHT: number = 216;
-
 /**
- * 官方 @kit.UIDesignKit HdsTabs 导航壳层（悬浮轨）。
+ * 官方 @kit.UIDesignKit HdsTabs 导航壳层（竖屏单态）。
  * 照抄官方样例 sample_in_harmonyos（HomeView / TabBuilder）：
  *   HdsTabs + BottomTabBarStyle（系统符号单色渲染 + 语义色）
  *   + barOverlap(true) + barFloatingStyle(IMMERSIVE 系统材质 + GENTLE/EXQUISITE 档 + adaptToHandedness)
- * 竖屏（<600vp）：底部悬浮胶囊栏；横屏（>=600vp）：官方侧栏（vertical + barPosition Start + barHeight 100%）。
+ * 仅保留竖屏底部悬浮胶囊栏；横屏适配（Side Rail）已下线。
  */
 @Component
 export struct DockHdsNative {
@@ -71,7 +81,6 @@ export struct DockHdsNative {
   onSelect: (id: number) => void = () => {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
-  @StorageProp('windowWidthVp') windowWidthVp: number = 0;
   @StorageProp('dockBlurMode') @Watch('onDockBlurModeChanged') dockBlurMode: string = 'balanced';
   @StorageProp('dockHidden') @Watch('onDockHiddenChanged') dockHidden: number = 0;
   onOpen: (route: Route) => void = () => {
@@ -81,9 +90,6 @@ export struct DockHdsNative {
   activeTickFor: (tab: number) => number = () => 0;
   @State visited: number[] = [0];
 
-  private isLandscape(): boolean {
-    return this.windowWidthVp >= 600;
-  }
   private controller: HdsTabsController = new HdsTabsController();
 
   aboutToAppear(): void {
@@ -125,7 +131,8 @@ export struct DockHdsNative {
     const selected: SymbolGlyphModifier = new SymbolGlyphModifier(symbolOf(item.iconSelected))
       .renderingStrategy(SymbolRenderingStrategy.SINGLE)
       .fontColor([$r('sys.color.icon_emphasize')]);
-    return BottomTabBarStyle.of({ normal: normal, selected: selected }, item.label)
+    // 官方 BottomTabBarStyle 文字直接走多语言词条（长词由系统胶囊栏截断）。
+    return BottomTabBarStyle.of({ normal: normal, selected: selected }, I18n.t(item.label, hdsLabelZh(item.id)))
       .labelStyle({
         unselectedColor: $r('sys.color.font_primary'),
         font: { size: 10, weight: FontWeight.Medium },
@@ -155,36 +162,8 @@ export struct DockHdsNative {
     }
   }
 
-  /**
-   * 横屏（>=600vp）纵向悬浮胶囊背板：HdsTabs 原生纵向栏（vertical + BarPosition.Start）负责图标/标签/原生选中态，
-   * 本层只在它后面垫官方 backgroundBlurStyle 模糊胶囊 + 语义底 + 0.5vp 发丝描边（无渐变/手绘光圈）。
-   * 竖屏 opacity 0 且不拦点击（悬浮胶囊 Dock 由 barFloatingStyle 提供），始终保留节点避免旋转时子节点位移重建页面。
-   */
-  @Builder
-  sideCapsuleBackdrop() {
-    Column() {
-      Column()
-        .width(HDS_SIDE_CAPSULE_WIDTH)
-        .height(HDS_SIDE_CAPSULE_HEIGHT)
-        .borderRadius(HDS_SIDE_CAPSULE_WIDTH / 2)
-        .backgroundColor($r('sys.color.ohos_id_color_component_normal'))
-        .backgroundBlurStyle(dockBlurStyle(normalizeDockBlurMode(this.dockBlurMode)), {
-          adaptiveColor: AdaptiveColor.DEFAULT,
-          scale: dockBlurScale(normalizeDockBlurMode(this.dockBlurMode)),
-        })
-        .border({ width: 0.5, color: $r('sys.color.ohos_id_color_list_separator') })
-    }
-    .width(HDS_SIDE_RAIL_WIDTH)
-    .height('100%')
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Center)
-    .opacity(this.isLandscape() ? 1 : 0)
-    .hitTestBehavior(HitTestMode.None)
-  }
-
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      this.sideCapsuleBackdrop()
     HdsTabs({ controller: this.controller, index: this.activeTab }) {
       TabContent() {
         if (this.visited.indexOf(0) >= 0) {
@@ -261,22 +240,18 @@ export struct DockHdsNative {
     }
     .width('100%')
     .height('100%')
-    // 官方横竖屏互斥：<600vp 底部悬浮栏；>=600vp 切官方侧栏（vertical + Start），悬浮配置卸载。
-    .vertical(this.isLandscape())
-    .barPosition(this.isLandscape() ? BarPosition.Start : BarPosition.End)
-    .barHeight(this.isLandscape() ? '100%' : HDS_BAR_HEIGHT)
-    // 官方互斥：竖屏悬浮胶囊才 barOverlap（叠在内容之上）；>=600vp 侧栏不叠内容，
-    // 交回 HdsTabs 布局把侧栏宽度计入内容区（TabContent 宽 = 窗宽 - 侧栏宽，治左溢裁切）；
-    // 不改 barWidth：横屏用 HdsTabs 侧栏默认宽（~90vp），竖屏保持悬浮胶囊档位宽不被覆盖。
-    .barOverlap(!this.isLandscape())
-    .barFloatingStyle(this.isLandscape() ? undefined : this.floatingStyle())
+    // 竖屏单态：仅底部悬浮胶囊栏（横屏 Side Rail 已下线）。
+    .barPosition(BarPosition.End)
+    .barHeight(HDS_BAR_HEIGHT)
+    .barOverlap(true)
+    .barFloatingStyle(this.floatingStyle())
     .barBackgroundBlurStyle(BlurStyle.NONE, {
       adaptiveColor: AdaptiveColor.DEFAULT,
       scale: 1,
     })
     .blurStrategy(normalizeDockBlurMode(this.dockBlurMode) === 'off' ? BlurStrategy.DISABLE :
       (normalizeDockBlurMode(this.dockBlurMode) === 'frosted' ? BlurStrategy.ENABLE : BlurStrategy.ADAPTIVE))
-    .divider({ mode: this.isLandscape() ? DividerMode.NONE : DividerMode.FOLLOW_SCROLL })
+    .divider({ mode: DividerMode.FOLLOW_SCROLL })
     .onTabBarClick((index: number) => {
       this.onTabBarClick(index);
     })

@@ -2,6 +2,7 @@ import { Radius } from '../common/Radius';
 import { DownloadManager, DownloadPageRow, DownloadStateView } from '../services/DownloadManager';
 import { Theme } from '../components/Glass';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
+import { I18n } from '../common/I18n';
 
 /** 下载队列：暂停/继续、单项或批量重试、清理已完成记录（保留沙箱与相册文件）。 */
 @Component
@@ -32,12 +33,12 @@ export struct DownloadsPage {
 
   private statusText(row: DownloadPageRow): string {
     if (row.saved) {
-      return row.failure !== null && row.failure !== undefined && row.failure.length > 0 ? '已保存（' + row.failure + '）' : '已完成';
+      return row.failure !== null && row.failure !== undefined && row.failure.length > 0 ? I18n.tf('downloads_saved_with_note', '已保存（%s）', row.failure) : I18n.t('downloads_done', '已完成');
     }
     if (row.failure !== null && row.failure !== undefined && row.failure.length > 0) {
-      return '失败：' + row.failure;
+      return I18n.tf('downloads_failed', '失败：%s', row.failure);
     }
-    return '等待下载';
+    return I18n.t('downloads_waiting', '等待下载');
   }
 
   private groupDivider(): ListDividerOptions {
@@ -48,11 +49,11 @@ export struct DownloadsPage {
   build() {
     Column() {
       Row() {
-        Text('等待 ' + this.view.waiting + ' · 完成 ' + this.view.savedCount + ' · 失败 ' + this.view.failedCount)
+        Text(I18n.tf('downloads_summary', '等待 %d · 完成 %d · 失败 %d', this.view.waiting, this.view.savedCount, this.view.failedCount))
           .fontSize($r('sys.float.ohos_id_text_size_body3'))
           .fontColor(Theme.textSecondary)
         Blank()
-        Text(this.view.paused ? '继续' : '暂停')
+        Text(this.view.paused ? I18n.t('downloads_resume', '继续') : I18n.t('downloads_pause', '暂停'))
           .fontSize($r('sys.float.ohos_id_text_size_body2'))
           .fontColor(Theme.accent)
           .padding({ left: 12, right: 2, top: 6, bottom: 6 })
@@ -65,7 +66,7 @@ export struct DownloadsPage {
       .padding({ left: 16, right: 14, top: 10, bottom: 6 })
 
       Row({ space: 8 }) {
-        Button('重试全部失败')
+        Button(I18n.t('downloads_retry_all', '重试全部失败'))
           .fontSize($r('sys.float.ohos_id_text_size_button3'))
           .height(32)
           .backgroundColor(Theme.bgElevated)
@@ -73,9 +74,9 @@ export struct DownloadsPage {
           .onClick(async () => {
             await DownloadManager.retryAll();
             this.refresh();
-            safeToast(this.getUIContext(), '已重试全部失败任务');
+            safeToast(this.getUIContext(), I18n.t('downloads_retry_all_done', '已重试全部失败任务'));
           })
-        Button('清理已完成记录')
+        Button(I18n.t('downloads_clear_done', '清理已完成记录'))
           .fontSize($r('sys.float.ohos_id_text_size_button3'))
           .height(32)
           .backgroundColor(Theme.bgElevated)
@@ -91,10 +92,10 @@ export struct DownloadsPage {
       if (this.view.pages.length === 0) {
         Column() {
           Column({ space: 4 }) {
-            Text('队列为空')
+            Text(I18n.t('downloads_empty', '队列为空'))
               .fontSize($r('sys.float.ohos_id_text_size_body1'))
               .fontColor(Theme.textPrimary)
-            Text('在作品详情或看图页点「下载」即可加入队列。文件保存在应用沙箱 Downloads/Pexiov 并尝试写入系统相册。')
+            Text(I18n.t('downloads_empty_hint', '在作品详情或看图页点「下载」即可加入队列。文件保存在应用沙箱 Downloads/Pexiov 并尝试写入系统相册。'))
               .fontSize($r('sys.float.ohos_id_text_size_body3'))
               .fontColor(Theme.textMuted)
               .textAlign(TextAlign.Center)
@@ -120,7 +121,7 @@ export struct DownloadsPage {
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
                       .layoutWeight(1)
                     if (row.failure !== null && row.failure !== undefined && row.failure.length > 0 && !row.saved) {
-                      Text('重试')
+                      Text(I18n.t('common_retry', '重试'))
                         .fontSize($r('sys.float.ohos_id_text_size_body2'))
                         .fontColor(Theme.accent)
                         .padding({ left: 12, top: 2, bottom: 2 })

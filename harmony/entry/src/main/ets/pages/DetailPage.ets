@@ -16,6 +16,7 @@ import { Theme } from '../components/Glass';
 import { Icon, ICON_CLOSE, ICON_DOWNLOAD, ICON_FAVORITES, ICON_FAVORITES_FILL } from '../components/Icon';
 import { core } from '../common/Bridge';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
+import { I18n } from '../common/I18n';
 
 /** 作品详情：原图查看、多图浏览、本地星标 + 账号收藏同步、下载、相关推荐、屏蔽。 */
 @Component
@@ -239,7 +240,7 @@ export struct DetailPage {
     Haptics.light();
     const next = await AppState.get().toggleLocalFavorite(this.illust);
     this.favorite = next;
-    safeToast(this.getUIContext(), next ? '已加入本地星标' : '已移除本地星标');
+    safeToast(this.getUIContext(), next ? I18n.t('detail_star_added', '已加入本地星标') : I18n.t('detail_star_removed', '已移除本地星标'));
     // 已登录时同步账号收藏（新收藏默认私密，与上游一致）；失败不回退本地状态。
     if (AuthService.loggedIn) {
       this.syncing = true;
@@ -248,7 +249,7 @@ export struct DetailPage {
         const existing = await PixivService.bookmarkDetail(this.illust.id);
         if (existing !== undefined && existing.isBookmarked) {
           this.syncing = false;
-          safeToast(this.getUIContext(), '账号收藏已存在，可在「收藏设置」中修改');
+          safeToast(this.getUIContext(), I18n.t('detail_bookmark_exists', '账号收藏已存在，可在「收藏设置」中修改'));
           return;
         }
       } else {
@@ -256,13 +257,13 @@ export struct DetailPage {
         const existing = await PixivService.bookmarkDetail(this.illust.id);
         if (existing !== undefined && existing.isBookmarked) {
           this.syncing = false;
-          safeToast(this.getUIContext(), '已移除本地星标；账号收藏保留，可在「收藏设置」中删除');
+          safeToast(this.getUIContext(), I18n.t('detail_star_removed_account_kept', '已移除本地星标；账号收藏保留，可在「收藏设置」中删除'));
           return;
         }
       }
       const result = await PixivService.changeBookmark(this.illust.id, next ? 'private' : '', '');
       this.syncing = false;
-      safeToast(this.getUIContext(), result.ok ? (next ? '已同步为私密收藏' : '已从账号收藏移除') : '账号同步失败：' + result.message);
+      safeToast(this.getUIContext(), result.ok ? (next ? I18n.t('detail_synced_private', '已同步为私密收藏') : I18n.t('detail_account_removed', '已从账号收藏移除')) : I18n.tf('detail_account_sync_failed', '账号同步失败：%s', result.message));
     }
   }
 
@@ -275,7 +276,7 @@ export struct DetailPage {
 
   private async openBookmarkEditor(): Promise<void> {
     if (!AuthService.loggedIn) {
-      safeToast(this.getUIContext(), '请先登录 pixiv 账号');
+      safeToast(this.getUIContext(), I18n.t('detail_need_login_pixiv', '请先登录 pixiv 账号'));
       return;
     }
     this.beOpen = true;
@@ -291,7 +292,7 @@ export struct DetailPage {
     const detail = await PixivService.bookmarkDetail(this.illust.id);
     this.beLoading = false;
     if (detail === undefined) {
-      this.beError = '无法读取收藏详情，请稍后重试';
+      this.beError = I18n.t('detail_bookmark_load_failed', '无法读取收藏详情，请稍后重试');
       return;
     }
     this.beSaved = detail.isBookmarked;
@@ -360,11 +361,11 @@ export struct DetailPage {
     const result = await PixivService.changeBookmark(this.illust.id, this.beVisibility, merged.join(' '));
     this.beSaving = false;
     if (!result.ok) {
-      safeToast(this.getUIContext(), '保存失败：' + result.message);
+      safeToast(this.getUIContext(), I18n.tf('detail_save_failed', '保存失败：%s', result.message));
       return;
     }
     this.closeBookmarkEditor();
-    safeToast(this.getUIContext(), this.beVisibility === 'public' ? '已保存为公开收藏' : '已保存为私密收藏');
+    safeToast(this.getUIContext(), this.beVisibility === 'public' ? I18n.t('detail_saved_public', '已保存为公开收藏') : I18n.t('detail_saved_private', '已保存为私密收藏'));
   }
 
   private async deleteAccountBookmark(): Promise<void> {
@@ -375,11 +376,11 @@ export struct DetailPage {
     const result = await PixivService.changeBookmark(this.illust.id, '', '');
     this.beSaving = false;
     if (!result.ok) {
-      safeToast(this.getUIContext(), '删除失败：' + result.message);
+      safeToast(this.getUIContext(), I18n.tf('detail_delete_failed', '删除失败：%s', result.message));
       return;
     }
     this.closeBookmarkEditor();
-    safeToast(this.getUIContext(), '已从 pixiv 删除收藏');
+    safeToast(this.getUIContext(), I18n.t('detail_bookmark_deleted', '已从 pixiv 删除收藏'));
   }
 
   private async downloadAll(): Promise<void> {
@@ -391,12 +392,12 @@ export struct DetailPage {
     }
     const added = await DownloadManager.enqueueIllust(this.illust, pages);
     this.downloading = false;
-    safeToast(this.getUIContext(), added > 0 ? '已加入下载队列 ' + added + ' 项' : '已在队列中');
+    safeToast(this.getUIContext(), added > 0 ? I18n.tf('detail_download_queued', '已加入下载队列 %d 项', added) : I18n.t('detail_download_exists', '已在队列中'));
   }
 
   private async mute(kind: string, value: string, label: string): Promise<void> {
     await AppState.get().toggleMute(kind, value, label);
-    safeToast(this.getUIContext(), AppState.get().isMuted(kind, kind === 'tag' ? value.trim().toLowerCase() : value.trim()) ? '已屏蔽，可到设置中解除' : '已取消屏蔽');
+    safeToast(this.getUIContext(), AppState.get().isMuted(kind, kind === 'tag' ? value.trim().toLowerCase() : value.trim()) ? I18n.t('detail_muted', '已屏蔽，可到设置中解除') : I18n.t('detail_unmuted', '已取消屏蔽'));
   }
 
   @Builder
@@ -413,7 +414,7 @@ export struct DetailPage {
         })
       Scroll() {
         Column({ space: 10 }) {
-          Text('pixiv 收藏设置')
+          Text(I18n.t('detail_bookmark_settings', 'pixiv 收藏设置'))
             .fontSize(17)
             .fontWeight(FontWeight.Bold)
             .fontColor(Theme.textPrimary)
@@ -427,13 +428,13 @@ export struct DetailPage {
           if (this.beLoading) {
             Column({ space: 8 }) {
               LoadingProgress().width(26).height(26).color(Theme.accent)
-              Text('正在读取收藏详情…').fontSize(12).fontColor(Theme.textSecondary)
+              Text(I18n.t('detail_bookmark_loading', '正在读取收藏详情…')).fontSize(12).fontColor(Theme.textSecondary)
             }
             .width('100%')
             .padding({ top: 16, bottom: 16 })
           } else if (this.beError.length > 0) {
             Text(this.beError).fontSize(12).fontColor(Theme.danger).width('100%')
-            Button('重试')
+            Button(I18n.t('common_retry', '重试'))
               .fontSize(12)
               .width('100%')
               .backgroundColor(Theme.glassStrong)
@@ -443,7 +444,7 @@ export struct DetailPage {
               })
           } else {
             Row({ space: 8 }) {
-              Text('私密')
+              Text(I18n.t('detail_bookmark_private', '私密'))
                 .fontSize(13)
                 .fontColor(this.beVisibility === 'private' ? Theme.textContrary : Theme.textSecondary)
                 .backgroundColor(this.beVisibility === 'private' ? Theme.accentStrong : Theme.glass)
@@ -452,7 +453,7 @@ export struct DetailPage {
                 .onClick(() => {
                   this.beVisibility = 'private';
                 })
-              Text('公开')
+              Text(I18n.t('detail_bookmark_public', '公开'))
                 .fontSize(13)
                 .fontColor(this.beVisibility === 'public' ? Theme.textContrary : Theme.textSecondary)
                 .backgroundColor(this.beVisibility === 'public' ? Theme.accentStrong : Theme.glass)
@@ -461,7 +462,7 @@ export struct DetailPage {
                 .onClick(() => {
                   this.beVisibility = 'public';
                 })
-              Text(this.beVisibility === 'public' ? '其他人可看到这条收藏' : '仅自己可见')
+              Text(this.beVisibility === 'public' ? I18n.t('detail_visibility_public_hint', '其他人可看到这条收藏') : I18n.t('detail_visibility_private_hint', '仅自己可见'))
                 .fontSize(11)
                 .fontColor(Theme.textMuted)
                 .layoutWeight(1)
@@ -470,7 +471,7 @@ export struct DetailPage {
             .margin({ top: 4 })
 
             Row({ space: 8 }) {
-              TextInput({ placeholder: '收藏标签（空格分隔）', text: this.beDraft })
+              TextInput({ placeholder: I18n.t('detail_bookmark_tags_placeholder', '收藏标签（空格分隔）'), text: this.beDraft })
                 .layoutWeight(1)
                 .height(38)
                 .backgroundColor(Theme.glass)
@@ -478,7 +479,7 @@ export struct DetailPage {
                 .onChange((value: string) => {
                   this.beDraft = value;
                 })
-              Button('添加')
+              Button(I18n.t('detail_add_tag', '添加'))
                 .fontSize(12)
                 .height(38)
                 .backgroundColor(Theme.glassStrong)
@@ -490,7 +491,7 @@ export struct DetailPage {
             .width('100%')
 
             if (this.beTags.length > 0) {
-              Text('已选标签（点击移除）').fontSize(11).fontColor(Theme.textMuted).width('100%')
+              Text(I18n.t('detail_bookmark_selected_tags', '已选标签（点击移除）')).fontSize(11).fontColor(Theme.textMuted).width('100%')
               Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(this.beTags, (tag: string) => {
                   Row({ space: 4 }) {
@@ -512,7 +513,7 @@ export struct DetailPage {
             }
 
             if (this.suggestedTags().length > 0) {
-              Text('作品标签（点击添加）').fontSize(11).fontColor(Theme.textMuted).width('100%')
+              Text(I18n.t('detail_bookmark_suggested_tags', '作品标签（点击添加）')).fontSize(11).fontColor(Theme.textMuted).width('100%')
               Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(this.suggestedTags(), (tag: string) => {
                   Text(this.beTags.indexOf(tag) >= 0 ? tag + ' ✓' : '+ ' + tag)
@@ -531,12 +532,12 @@ export struct DetailPage {
             }
 
             if (this.beConfirmDelete) {
-              Text('确定从 pixiv 删除这条收藏及其标签？')
+              Text(I18n.t('detail_bookmark_delete_confirm', '确定从 pixiv 删除这条收藏及其标签？'))
                 .fontSize(12)
                 .fontColor(Theme.danger)
                 .width('100%')
               Row({ space: 8 }) {
-                Button(this.beSaving ? '删除中…' : '确认删除')
+                Button(this.beSaving ? I18n.t('detail_deleting', '删除中…') : I18n.t('detail_confirm_delete', '确认删除'))
                   .fontSize(13)
                   .layoutWeight(1)
                   .backgroundColor(Theme.danger)
@@ -545,7 +546,7 @@ export struct DetailPage {
                   .onClick(() => {
                     this.deleteAccountBookmark();
                   })
-                Button('返回')
+                Button(I18n.t('common_back', '返回'))
                   .fontSize(13)
                   .layoutWeight(1)
                   .backgroundColor(Theme.glass)
@@ -556,7 +557,7 @@ export struct DetailPage {
               }
               .width('100%')
             } else {
-              Button(this.beSaving ? '保存中…' : (this.beVisibility === 'public' ? '保存为公开收藏' : '保存为私密收藏'))
+              Button(this.beSaving ? I18n.t('detail_saving', '保存中…') : (this.beVisibility === 'public' ? I18n.t('detail_save_public_bookmark', '保存为公开收藏') : I18n.t('detail_save_private_bookmark', '保存为私密收藏')))
                 .fontSize(13)
                 .width('100%')
                 .backgroundColor(Theme.accentStrong)
@@ -565,7 +566,7 @@ export struct DetailPage {
                   this.saveBookmarkEditor();
                 })
               if (this.beSaved) {
-                Button('删除账号收藏')
+                Button(I18n.t('detail_delete_account_bookmark', '删除账号收藏'))
                   .fontSize(13)
                   .width('100%')
                   .backgroundColor(Theme.glass)
@@ -576,7 +577,7 @@ export struct DetailPage {
                   })
               }
             }
-            Button('取消')
+            Button(I18n.t('common_cancel', '取消'))
               .fontSize(13)
               .width('100%')
               .backgroundColor(Theme.glass)
@@ -621,9 +622,19 @@ export struct DetailPage {
                 if (this.loading || this.coverLoading || !this.coverFailed) {
                   LoadingProgress().width(32).height(32).color(Theme.accent)
                 } else {
-                  Text(this.error.length > 0 ? this.error : '封面加载失败，点「看图」重试')
-                    .fontSize(12)
-                    .fontColor(Theme.textSecondary)
+                  // 失败态：文案走多语言 + 占位区点一下直接重试（不必再去找「看图」）。
+                  Column({ space: 6 }) {
+                    Text(this.error.length > 0 ? this.error : I18n.t('error_image_load', '图片加载失败'))
+                      .fontSize(12)
+                      .fontColor(Theme.textSecondary)
+                    Text(I18n.t('error_image_retry', '点击重试'))
+                      .fontSize(11)
+                      .fontColor(Theme.accent)
+                  }
+                  .onClick(() => {
+                    this.coverFailed = false;
+                    this.loadCover(this.illust);
+                  })
                 }
               }
               .width('100%')
@@ -657,14 +668,14 @@ export struct DetailPage {
           .borderRadius(Radius.medium)
           .clip(true)
 
-          Text(this.illust.title.length > 0 ? this.illust.title : '未命名作品')
+          Text(this.illust.title.length > 0 ? this.illust.title : I18n.t('detail_untitled', '未命名作品'))
             .fontSize(19)
             .fontWeight(FontWeight.Bold)
             .fontColor(Theme.textPrimary)
             .width('100%')
 
           Row({ space: 8 }) {
-            Text(this.illust.userName.length > 0 ? this.illust.userName : '未知画师')
+            Text(this.illust.userName.length > 0 ? this.illust.userName : I18n.t('detail_unknown_artist', '未知画师'))
               .fontSize(13)
               .fontColor(Theme.accent)
               .onClick(() => {
@@ -673,7 +684,7 @@ export struct DetailPage {
                 }
               })
             if (this.illust.userId > 0) {
-              Text('屏蔽画师')
+              Text(I18n.t('detail_mute_artist', '屏蔽画师'))
                 .fontSize(11)
                 .fontColor(Theme.textMuted)
                 .onClick(() => {
@@ -691,8 +702,8 @@ export struct DetailPage {
           .width('100%')
 
           Row({ space: 14 }) {
-            Text('浏览 ' + this.illust.viewCount).fontSize(12).fontColor(Theme.textSecondary)
-            Text('点赞 ' + this.illust.likeCount).fontSize(12).fontColor(Theme.textSecondary)
+            Text(I18n.tf('detail_views', '浏览 %d', this.illust.viewCount)).fontSize(12).fontColor(Theme.textSecondary)
+            Text(I18n.tf('detail_likes', '点赞 %d', this.illust.likeCount)).fontSize(12).fontColor(Theme.textSecondary)
             Text(this.illust.createDateLabel).fontSize(12).fontColor(Theme.textSecondary)
           }
           .width('100%')
@@ -717,7 +728,7 @@ export struct DetailPage {
 
           // Actions
           Row({ space: 8 }) {
-            Button('看图 / 多图')
+            Button(I18n.t('detail_viewer_multi', '看图 / 多图'))
               .fontSize(13)
               .layoutWeight(1)
               .backgroundColor(Theme.accentStrong)
@@ -731,7 +742,7 @@ export struct DetailPage {
                   iconSize: 14,
                   color: this.favorite ? Theme.accent : Theme.textPrimary,
                 })
-                Text(this.syncing ? '同步中…' : (this.favorite ? '已收藏' : '收藏'))
+                Text(this.syncing ? I18n.t('detail_syncing', '同步中…') : (this.favorite ? I18n.t('detail_saved', '已收藏') : I18n.t('detail_save', '收藏')))
                   .fontSize(13)
                   .fontColor(this.favorite ? Theme.accent : Theme.textPrimary)
               }
@@ -747,7 +758,7 @@ export struct DetailPage {
             Button() {
               Row({ space: 4 }) {
                 Icon({ name: ICON_DOWNLOAD, iconSize: 14, color: Theme.textPrimary })
-                Text(this.downloading ? '入队中…' : '下载')
+                Text(this.downloading ? I18n.t('detail_queuing', '入队中…') : I18n.t('detail_download', '下载'))
                   .fontSize(13)
                   .fontColor(Theme.textPrimary)
               }
@@ -763,7 +774,7 @@ export struct DetailPage {
           }
           .width('100%')
 
-          Button('收藏设置（公开 / 私密 · 标签）')
+          Button(I18n.t('detail_bookmark_editor', '收藏设置（公开 / 私密 · 标签）'))
             .fontSize(12)
             .width('100%')
             .backgroundColor(Theme.glass)
@@ -773,13 +784,13 @@ export struct DetailPage {
             })
 
           if (this.illust.isUgoira) {
-            Text('动图为多帧播放：当前 HarmonyOS 版本以封面/首帧展示，逐帧 AVPlayer 播放排在后续阶段（见迁移记录）。')
+            Text(I18n.t('detail_ugoira_note', '动图为多帧：当前 HarmonyOS 版本以封面/首帧展示，逐帧播放排在后续阶段（见迁移记录）。'))
               .fontSize(11)
               .fontColor(Theme.textMuted)
               .width('100%')
           }
           if (this.illust.isManga) {
-            Text('漫画可在「看图 / 多图」中左右翻页阅读，支持双指缩放。')
+            Text(I18n.t('detail_manga_note', '漫画可在「看图 / 多图」中左右翻页阅读，支持双指缩放。'))
               .fontSize(11)
               .fontColor(Theme.textMuted)
               .width('100%')
@@ -792,7 +803,7 @@ export struct DetailPage {
           }
 
           if (this.related.length > 0) {
-            Text('相关推荐')
+            Text(I18n.t('detail_related', '相关推荐'))
               .fontSize(15)
               .fontWeight(FontWeight.Medium)
               .fontColor(Theme.textPrimary)

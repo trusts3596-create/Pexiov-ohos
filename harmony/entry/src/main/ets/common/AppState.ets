@@ -2,6 +2,8 @@ import { common } from '@kit.AbilityKit';
 import { ConfigurationConstant } from '@kit.AbilityKit';
 import { core, parseContentSettings, parseIllusts, parseJson } from './Bridge';
 import { Prefs } from './Prefs';
+import { I18n } from './I18n';
+import { ImageLoader } from './ImageLoader';
 import { ContentSettings, Illust, MuteEntryJson } from './Types';
 import { AuthService } from '../services/AuthService';
 import { Theme } from '../components/Glass';
@@ -80,6 +82,8 @@ export class AppState {
     }
     this.initialized = true;
     this.appContext = context;
+    I18n.init(context);
+    ImageLoader.init(context);
     await Prefs.init(context);
     await AuthService.init();
     this.r18 = await Prefs.getBool(KEY_R18, false);
@@ -220,12 +224,12 @@ export class AppState {
 
   themeLabel(): string {
     if (this.theme === 'light') {
-      return '浅色';
+      return I18n.t('settings_theme_light', '浅色');
     }
     if (this.theme === 'system') {
-      return '跟随系统';
+      return I18n.t('settings_theme_system', '跟随系统');
     }
-    return '深色';
+    return I18n.t('settings_theme_dark', '深色');
   }
 
   /** Called when the system configuration changes (e.g. system dark mode toggled). */

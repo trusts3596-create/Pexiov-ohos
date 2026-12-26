@@ -1,6 +1,7 @@
 import { image } from '@kit.ImageKit';
 import { Radius } from '../common/Radius';
 import { ImageLoader } from '../common/ImageLoader';
+import { I18n } from '../common/I18n';
 import { Illust } from '../common/Types';
 import { Icon, ICON_FAVORITES, ICON_PLAY } from './Icon';
 import { HeroAnchor, heroIdFor } from '../common/Hero';
@@ -27,6 +28,21 @@ export class Theme {
   /** Page background: sys.color.ohos_id_color_background (pure black in dark mode). */
   static get bgPrimary(): Resource {
     return $r('sys.color.ohos_id_color_background');
+  }
+
+  /** 分组页面底色：sys.color.background_secondary（浅色灰白 / 深色黑），与圆角卡片分层。 */
+  static get bgPage(): Resource {
+    return $r('sys.color.background_secondary');
+  }
+
+  /** 分组页面上的圆角卡片：sys.color.comp_background_primary（浅色白 / 深色 #FF202224）。 */
+  static get bgSurface(): Resource {
+    return $r('sys.color.comp_background_primary');
+  }
+
+  /** 卡片内圆形头像 / 胶囊控件底：sys.color.comp_background_secondary（浅色 10% 墨 / 深色 10% 白）。 */
+  static get bgControl(): Resource {
+    return $r('sys.color.comp_background_secondary');
   }
 
   static get bgTop(): Resource {
@@ -122,13 +138,13 @@ export class Theme {
     return Theme.light ? '#A6FFFFFF' : '#A6000000';
   }
 
-  /** Dock 边缘边界：高光渐变之外的极细轮廓线（浅色半透明深边，暗色半透明亮边）。 */
+  /** Dock 边缘边界：压卡时收一点边（避免硬边），浅色半透明深边 / 暗色半透明亮边各降一档。 */
   static get dockBorder(): string {
-    return Theme.light ? '#29000000' : '#33FFFFFF';
+    return Theme.light ? '#1F000000' : '#26FFFFFF';
   }
 
   static get dockBorderWidth(): number {
-    return Theme.light ? 0.75 : 0.5;
+    return Theme.light ? 0.5 : 0.5;
   }
 
   /** Dock 选中滑块：与 Side Rail 一致的官方语义中性高亮胶囊。 */
@@ -279,6 +295,8 @@ export struct IllustCard {
   @StorageProp('heroActive') heroActive: number = 0;
   @StorageProp('windowHeightVp') windowHeightVp: number = 800;
   @State pixelMap: image.PixelMap | undefined = undefined;
+  /** 占位稳定：区分「加载中」与「加载失败」，已缓存（peek 命中）直接上屏不闪占位。 */
+  @State coverState: string = 'loading';
   private pinnedUrl: string = '';
   private coverToken: number = 0;
 
@@ -326,18 +344,31 @@ export struct IllustCard {
     const cached = ImageLoader.peek(url);
     if (cached !== undefined) {
       this.pixelMap = cached;
+      this.coverState = 'loaded';
       this.switchPin(url);
       return;
     }
+    this.coverState = 'loading';
     ImageLoader.load(url).then((pm: image.PixelMap | undefined) => {
       if (token !== this.coverToken) {
         return;
       }
       if (pm !== undefined) {
         this.pixelMap = pm;
+        this.coverState = 'loaded';
         this.switchPin(url);
+      } else {
+        // 加载失败：占位区切到「失败态 → 点一下重试」，与加载中区分。
+        this.coverState = 'failed';
       }
     });
+  }
+
+  /** 失败态点一下重试：复用 loadCover 的同一入口（不增加请求次数上限，由 ImageLoader 退避限流兜底）。 */
+  private retryCover(): void {
+    if (this.coverState === 'failed') {
+      this.loadCover();
+    }
   }
 
   private coverRatio(): number {
@@ -350,10 +381,22 @@ export struct IllustCard {
     return 0.72;
   }
 
+  /** 占位类型文案：走 I18n（插画 / 漫画 / 动图）。 */
+  private typeLabelText(): string {
+    if (this.illust.type === 1) {
+      return I18n.t('type_manga', '漫画');
+    }
+    if (this.illust.type === 2) {
+      return I18n.t('type_ugoira', '动图');
+    }
+    return I18n.t('type_illust', '插画');
+  }
+
   private bookmarkLabel(): string {
     const n = this.illust.bookmarkCount;
     if (n >= 10000) {
-      return (Math.floor(n / 1000) / 10).toFixed(1) + '万';
+      // 英文无「万」：用 k（10万 → 100k）；中文保持「x.x万」。
+      return (Math.floor(n / 1000) / 10).toFixed(1) + (I18n.isEnglish() ? 'k' : '万');
     }
     return '' + n;
   }
@@ -366,9 +409,28 @@ export struct IllustCard {
             .width('100%')
             .height('100%')
             .objectFit(ImageFit.Cover)
+        } else if (this.coverState === 'failed') {
+          // 加载失败：与「加载中」区分的失败态；点一下重试（不跳详情，不改变卡片比例）。
+          Column({ space: 4 }) {
+            Text(I18n.t('error_image_load', '图片加载失败'))
+              .fontSize(12)
+              .fontColor(Theme.textSecondary)
+            Text(I18n.t('error_image_retry', '点击重试'))
+              .fontSize(11)
+              .fontColor(Theme.accent)
+          }
+          .width('100%')
+          .height('100%')
+          .justifyContent(FlexAlign.Center)
+          .backgroundColor(Theme.placeholder)
+          .onClick(() => {
+            this.retryCover();
+          })
         } else {
+          // 加载中：占位稳定（按已知宽高比锁定尺寸），不提前显示失败文案。
+          // 占位文案按 type 走多语言词条（共享层 typeLabel 是中文，英文框架下不能直接用）。
           Column() {
-            Text(this.illust.typeLabel)
+            Text(this.typeLabelText())
               .fontSize(12)
               .fontColor(Theme.textMuted)
           }
@@ -493,10 +555,19 @@ export const GRID_GAP: number = 16;
 /** 超宽屏内容最大宽度：超出后网格居中留白，避免卡片被拉长变形或两侧空洞。 */
 export const GRID_MAX_WIDTH: number = 1280;
 
-/** 断点联动的页边距与网格间距：≥840vp 24vp，≥1200vp 32vp，超宽内容受 GRID_MAX_WIDTH 约束居中。 */
-export function gridMargin(): number {
+/** 内容区实际可用宽度（vp）：竖屏单态下即整窗宽（横屏 Side Rail 已下线，不再扣侧栏槽宽）。 */
+export function gridContentWidth(): number {
   const w = AppStorage.get<number>('windowWidthVp');
-  if (w === undefined) {
+  if (w === undefined || w <= 0) {
+    return 0;
+  }
+  return w;
+}
+
+/** 断点联动的页边距与网格间距：≥840vp 24vp，≥1200vp 32vp（按内容区宽度判定）。 */
+export function gridMargin(): number {
+  const w = gridContentWidth();
+  if (w <= 0) {
     return GRID_MARGIN;
   }
   if (w >= 1200) {
@@ -506,8 +577,8 @@ export function gridMargin(): number {
 }
 
 export function gridGap(): number {
-  const w = AppStorage.get<number>('windowWidthVp');
-  if (w === undefined) {
+  const w = gridContentWidth();
+  if (w <= 0) {
     return GRID_GAP;
   }
   if (w >= 1200) {
@@ -516,24 +587,14 @@ export function gridGap(): number {
   return w >= 840 ? 24 : GRID_GAP;
 }
 
-/** 横屏/宽屏断点列数：对齐官方 GridRow 默认断点 ["320vp","600vp","840vp"]（WindowSize 参考）。
- * sm(<600) 保持用户设置；md(600–840，折叠展开) ≥3 列；lg/xl(≥840) 高视口（平板）≥4 列，
- * 矮视口（手机横屏，高<500vp）保持 3 列保证可读性；上限 4。 */
+/** 竖屏单态列数：保持用户设置（设置页可调 1–5 列），不再随横屏断点展开。 */
 export function gridColumns(base: number): number {
-  const w = AppStorage.get<number>('windowWidthVp');
-  const h = AppStorage.get<number>('windowHeightVp');
-  const width = w === undefined ? 0 : w;
-  if (width <= 0 || width < 600) {
-    return base;
-  }
-  const margin = gridMargin();
-  const gap = gridGap();
-  const rail = width >= 600 ? 72 : 0;
-  const avail = Math.max(width - rail - margin * 2, 0);
-  // 目标卡片最小宽约 195vp，按容器可用宽度自适应多列；宽屏（可用宽 ≥760vp）4 列起步，上限 6。
-  const fit = Math.floor((avail + gap) / (195 + gap));
-  const floorCols = avail >= 760 ? 4 : 3;
-  return Math.max(base, floorCols, Math.min(fit, 6));
+  return base;
+}
+
+/** 纯函数版列数：保留签名供 IllustGrid 传入 @StorageProp，竖屏单态恒返回用户基准列数。 */
+export function gridColumnsFor(base: number, winWidth: number, insetLeft: number): number {
+  return base;
 }
 
 /** 网格内容底部避让单一来源：Dock 高 60 + 悬浮间距 max(ind-8,12) + 12 呼吸间隙。 */
@@ -555,9 +616,14 @@ export struct IllustGrid {
   onLongPress: (illust: Illust) => void = () => {
   };
 
-  /** 列数：始终按当前窗口宽重新解析（旋转/跨断点后不会沿用旧列数导致少条目被撑成巨图）。 */
+  /** 列数：竖屏单态下保持用户设置（1–5 列）。 */
   private effectiveColumns(): number {
-    return gridColumns(Math.max(1, this.columns));
+    return Math.max(1, this.columns);
+  }
+
+  /** 行/列间距：竖屏固定 GRID_GAP（不再按横屏/超宽屏断点展开）。 */
+  private gap(): number {
+    return GRID_GAP;
   }
 
   private rows(): Illust[][] {
@@ -596,9 +662,9 @@ export struct IllustGrid {
   }
 
   build() {
-    Column({ space: this.windowWidthVp >= 1200 ? 32 : (this.windowWidthVp >= 840 ? 24 : GRID_GAP) }) {
+    Column({ space: this.gap() }) {
       ForEach(this.rows(), (row: Illust[], rowIndex: number) => {
-        Row({ space: this.windowWidthVp >= 1200 ? 32 : (this.windowWidthVp >= 840 ? 24 : GRID_GAP) }) {
+        Row({ space: this.gap() }) {
           ForEach(row, (item: Illust) => {
             Column() {
               IllustCard({
@@ -645,7 +711,7 @@ export struct StatusHint {
         .textAlign(TextAlign.Center)
         .lineHeight(20)
       if (!this.loading && this.text.length > 0) {
-        Button('重试')
+        Button(I18n.t('common_retry', '重试'))
           .fontSize(12)
           .height(30)
           .backgroundColor(Theme.glassStrong)

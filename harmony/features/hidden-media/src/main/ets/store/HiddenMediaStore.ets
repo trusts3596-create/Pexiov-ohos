@@ -282,17 +282,4 @@ export class HiddenMediaStore {
     await this.persist();
   }
 
-  playerPrefs() {
-    return this.state.prefs;
-  }
-
-  async savePlayerPrefs(speed: number, volume: number, rememberPosition: boolean, autoPlay: boolean): Promise<void> {
-    this.state.prefs = {
-      speed: speed,
-      volume: volume,
-      rememberPosition: rememberPosition,
-      autoPlay: autoPlay,
-    };
-    await this.persist();
-  }
 }

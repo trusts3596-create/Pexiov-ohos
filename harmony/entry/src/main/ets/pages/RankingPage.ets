@@ -13,26 +13,64 @@ import { Icon, ICON_REFRESH } from '../components/Icon';
 import { SEGMENT_SCALE_IDLE, SEGMENT_SWITCH_CURVE, SEGMENT_SWITCH_MS } from '../common/SegmentMotion';
 import { Motion } from '../common/Motion';
 import { dockBlurScale, dockBlurStyle, dockScrimFor, normalizeDockBlurMode } from '../common/DockBlur';
+import { I18n } from '../common/I18n';
 
 interface RankingChip {
   value: string;
+  /** 多语言 key（I18n.t 查表，缺译文回退 RankingChip 的 zh 原文）。 */
   label: string;
   r18: boolean;
 }
 
+// 排行分段：label = 多语言 key；排名模式（daily/weekly/…）与上游一致，不随语言变化。
 const CHIPS: RankingChip[] = [
-  { value: 'daily', label: '日排行', r18: false },
-  { value: 'weekly', label: '周排行', r18: false },
-  { value: 'monthly', label: '月排行', r18: false },
-  { value: 'rookie', label: '新人', r18: false },
-  { value: 'original', label: '原创', r18: false },
-  { value: 'male', label: '男性向', r18: false },
-  { value: 'female', label: '女性向', r18: false },
-  { value: 'daily_r18', label: 'R-18 日', r18: true },
-  { value: 'weekly_r18', label: 'R-18 周', r18: true },
-  { value: 'male_r18', label: 'R-18 男性向', r18: true },
-  { value: 'female_r18', label: 'R-18 女性向', r18: true },
+  { value: 'daily', label: 'ranking_chip_daily', r18: false },
+  { value: 'weekly', label: 'ranking_chip_weekly', r18: false },
+  { value: 'monthly', label: 'ranking_chip_monthly', r18: false },
+  { value: 'rookie', label: 'ranking_chip_rookie', r18: false },
+  { value: 'original', label: 'ranking_chip_original', r18: false },
+  { value: 'male', label: 'ranking_chip_male', r18: false },
+  { value: 'female', label: 'ranking_chip_female', r18: false },
+  { value: 'daily_r18', label: 'ranking_chip_daily_r18', r18: true },
+  { value: 'weekly_r18', label: 'ranking_chip_weekly_r18', r18: true },
+  { value: 'male_r18', label: 'ranking_chip_male_r18', r18: true },
+  { value: 'female_r18', label: 'ranking_chip_female_r18', r18: true },
 ];
+
+/** 排行分段的简体中文原文（缺译文回退，不裸露 key）。 */
+function rankingChipZh(value: string): string {
+  if (value === 'daily') {
+    return '日排行';
+  }
+  if (value === 'weekly') {
+    return '周排行';
+  }
+  if (value === 'monthly') {
+    return '月排行';
+  }
+  if (value === 'rookie') {
+    return '新人';
+  }
+  if (value === 'original') {
+    return '原创';
+  }
+  if (value === 'male') {
+    return '男性向';
+  }
+  if (value === 'female') {
+    return '女性向';
+  }
+  if (value === 'daily_r18') {
+    return 'R-18 日';
+  }
+  if (value === 'weekly_r18') {
+    return 'R-18 周';
+  }
+  if (value === 'male_r18') {
+    return 'R-18 男性向';
+  }
+  return 'R-18 女性向';
+}
 
 /** 排行榜（对应上游排行页：网页排行 + 登录后的 app-api R18 排行）。 */
 @Component
@@ -209,7 +247,7 @@ export struct RankingPage {
   headerBar() {
     // 紧凑单行：标题 + 横向滚动分类条 + 刷新，压缩顶栏高度让首屏多显示一行卡片。
     Row() {
-      Text('排行')
+      Text(I18n.t('ranking_title', '排行'))
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .fontColor(Theme.textPrimary)
@@ -217,8 +255,9 @@ export struct RankingPage {
         Stack({ alignContent: Alignment.Start }) {
           Row({ space: 6 }) {
             ForEach(CHIPS, (chip: RankingChip) => {
-              Text(chip.label)
+              Text(I18n.t(chip.label, rankingChipZh(chip.value)))
                 .fontSize(12)
+                .maxLines(1)
                 .fontColor(this.mode === chip.value ? Theme.textContrary : (chip.r18 && !this.r18Allowed ? Theme.textMuted : Theme.textSecondary))
                 .backgroundColor(this.mode === chip.value ? Theme.accentStrong : Theme.glass)
                 .padding({ left: 10, right: 10, top: 4, bottom: 4 })
@@ -281,7 +320,7 @@ export struct RankingPage {
       .margin({ left: 10, right: 14 })
       Row({ space: 3 }) {
         Icon({ name: ICON_REFRESH, iconSize: 14, color: Theme.accent })
-        Text('刷新')
+        Text(I18n.t('ranking_refresh', '刷新'))
           .fontSize(12)
           .fontColor(Theme.accent)
       }
@@ -293,6 +332,8 @@ export struct RankingPage {
       })
     }
     .width('100%')
+    // 与下方网格同一最大宽度并居中：横屏/超宽屏时标题左缘与网格左缘严格对齐。
+    .constraintSize({ maxWidth: GRID_MAX_WIDTH })
     .padding({ left: gridMargin(), right: gridMargin(), top: 8, bottom: 4 })
   }
 
@@ -342,7 +383,7 @@ export struct RankingPage {
       }
     } catch (e) {
       if (token === this.loadToken) {
-        this.error = '排行加载失败，请重试';
+        this.error = I18n.t('ranking_failed', '排行加载失败，请重试');
         if (reset) {
           this.items = [];
         }
@@ -360,7 +401,7 @@ export struct RankingPage {
     }
     this.syncFlags();
     if (r18 && (!this.loggedIn || !this.r18Allowed)) {
-      this.error = '成人排行需要登录并在「设置 → 内容过滤」中手动开启 R-18 显示';
+      this.error = I18n.t('ranking_r18_need_login', '成人排行需要登录并在「设置 → 内容过滤」中手动开启 R-18 显示');
       this.items = [];
       return;
     }
@@ -374,7 +415,7 @@ export struct RankingPage {
       GlassBackground()
       Column() {
         if (this.loading && this.items.length === 0) {
-          StatusHint({ text: '正在加载排行…', loading: true })
+          StatusHint({ text: I18n.t('ranking_loading', '正在加载排行…'), loading: true })
         } else if (this.error.length > 0 && this.items.length === 0) {
           StatusHint({
             text: this.error,
@@ -385,7 +426,7 @@ export struct RankingPage {
           })
         } else if (this.items.length === 0) {
           StatusHint({
-            text: '暂无排行内容',
+            text: I18n.t('ranking_empty', '暂无排行内容'),
             loading: false,
             onRetry: () => {
               this.load(true);
@@ -393,28 +434,33 @@ export struct RankingPage {
           })
         } else {
           Scroll() {
-            Column({ space: 10 }) {
-              IllustGrid({
-                items: this.items,
-                columns: AppState.get().columns,
-                heroTab: 'ranking',
-                onTap: (illust: Illust) => {
-                  this.onOpen(new Route('detail', illust, undefined, undefined, undefined, heroIdFor('ranking', illust.id)));
-                },
-              })
-              Button(this.loading ? '加载中…' : '加载下一页（第 ' + (this.page + 1) + ' 页）')
-                .fontSize(13)
-                .backgroundColor(Theme.glassStrong)
-                .fontColor(Theme.textPrimary)
-                .enabled(!this.loading)
-                .onClick(() => {
-                  this.page++;
-                  this.load(false);
+            // 内容超 GRID_MAX_WIDTH 时包裹一层居中容器：横屏/超宽屏下网格相对可见区居中，左右留白对称。
+            Column() {
+              Column({ space: 10 }) {
+                IllustGrid({
+                  items: this.items,
+                  columns: AppState.get().columns,
+                  heroTab: 'ranking',
+                  onTap: (illust: Illust) => {
+                    this.onOpen(new Route('detail', illust, undefined, undefined, undefined, heroIdFor('ranking', illust.id)));
+                  },
                 })
+                Button(this.loading ? I18n.t('common_loading_more', '加载中…') : I18n.tf('ranking_next_page', '加载下一页（第 %d 页）', this.page + 1))
+                  .fontSize(13)
+                  .backgroundColor(Theme.glassStrong)
+                  .fontColor(Theme.textPrimary)
+                  .enabled(!this.loading)
+                  .onClick(() => {
+                    this.page++;
+                    this.load(false);
+                  })
+              }
+              .padding({ left: gridMargin(), right: gridMargin(), top: this.headerH + 10, bottom: dockContentInset(this.bottomIndicatorHeight) })
+              .width('100%')
+              .constraintSize({ maxWidth: GRID_MAX_WIDTH })
             }
-            .padding({ left: gridMargin(), right: gridMargin(), top: this.headerH + 10, bottom: dockContentInset(this.bottomIndicatorHeight) })
             .width('100%')
-            .constraintSize({ maxWidth: GRID_MAX_WIDTH })
+            .alignItems(HorizontalAlign.Center)
           }
           .layoutWeight(1)
           .scrollBar(BarState.Off)
@@ -435,7 +481,11 @@ export struct RankingPage {
         this.headerH = h;
       },
     }) {
-      this.headerBar()
+      Column() {
+        this.headerBar()
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Center)
     }
   }
   .width('100%')

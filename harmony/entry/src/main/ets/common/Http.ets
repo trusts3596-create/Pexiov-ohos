@@ -6,7 +6,13 @@ import { HttpRequestSpec, HttpResponse } from './Types';
  * HTTP execution layer on HarmonyOS (@ohos.net.http).
  * Request construction and response parsing stay in the shared Kotlin layer; this file only
  * transports requests using HarmonyOS system networking (system proxy / TLS / certificate store).
+ *
+ * 通道隔离：API（app-api.pixiv.net，`executeRequest`）与图片 CDN（i.pximg.net，`fetchBytesWithStatus`）
+ * 走不同的超时/重试策略，互不抢并发；这里不隐藏失败语义，统一用 HttpResponse.ok/status/error 表达。
  */
+
+/** API 通道：GET 的短暂失败（5xx / 超时 / 网络错误）退避后重试一次；4xx 与 POST 不重试。 */
+const API_RETRY_BACKOFF_MS: number = 500;
 export async function executeRequest(spec: HttpRequestSpec, timeoutMs: number = 20000): Promise<HttpResponse> {
   const request = http.createHttp();
   try {
@@ -46,6 +52,34 @@ export async function executeRequest(spec: HttpRequestSpec, timeoutMs: number = 
   } finally {
     request.destroy();
   }
+}
+
+/** 是否属于「可重试的短暂失败」：5xx / 429 / 无状态（网络错误或超时）。4xx 其余不重试。 */
+function isTransient(response: HttpResponse): boolean {
+  if (response.ok) {
+    return false;
+  }
+  if (response.status === 0) {
+    return true;
+  }
+  return response.status >= 500 || response.status === 429;
+}
+
+/**
+ * 带弱网保护的 API 请求：GET 遇短暂失败按 500ms 退避重试一次；POST 不重试（避免重复提交）。
+ * 重试只在同一 spec 上重放（无副作用），并把最后一次的结果原样返回给调用方。
+ */
+export async function executeRequestWithRetry(spec: HttpRequestSpec, timeoutMs: number = 20000): Promise<HttpResponse> {
+  const isGet = spec.method.toUpperCase() !== 'POST';
+  let response = await executeRequest(spec, timeoutMs);
+  if (!isGet || !isTransient(response)) {
+    return response;
+  }
+  await new Promise<void>((resolve: () => void) => {
+    setTimeout(() => resolve(), API_RETRY_BACKOFF_MS);
+  });
+  response = await executeRequest(spec, timeoutMs);
+  return response;
 }
 
 /** POST a raw JSON body (used by the AI translation service). */

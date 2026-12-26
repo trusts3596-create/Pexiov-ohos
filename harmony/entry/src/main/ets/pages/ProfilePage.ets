@@ -1,7 +1,8 @@
 import { AppState } from '../common/AppState';
 import { Route, ROUTE_DOWNLOADS, ROUTE_FAVORITES, ROUTE_HIDDEN, ROUTE_HISTORY, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
 import { AuthService } from '../services/AuthService';
-import { GlassBackground, Theme } from '../components/Glass';
+import { Theme } from '../components/Glass';
+import { I18n } from '../common/I18n';
 import { Icon, ICON_DOWNLOAD, ICON_FAVORITES_FILL, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_REFRESH, ICON_SETTINGS } from '../components/Icon';
 import { Radius } from '../common/Radius';
 import { DockMotion } from '../common/DockMotion';
@@ -27,6 +28,7 @@ export struct ProfilePage {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
   @StorageProp('showMineFavorites') showMineFavorites: number = 1;
+
   @State loggedIn: boolean = false;
   @State userName: string = '';
   @State userId: number = 0;
@@ -59,24 +61,37 @@ export struct ProfilePage {
     this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
   }
 
+  /** 分组入口行：文案全走 I18n 词条（缺译文回退简体中文原文）。 */
   private entries(): ProfileEntry[] {
     const list: ProfileEntry[] = [];
     if (this.showMineFavorites !== 0) {
       const fav: ProfileEntry = {
         icon: ICON_FAVORITES_FILL,
-        title: '星标',
-        subtitle: '本地星标作品 · 长按卡片可移除',
+        title: I18n.t('profile_entry_favorites', '星标'),
+        subtitle: I18n.t('profile_entry_favorites_sub', '本地星标作品 · 长按卡片可移除'),
         action: ROUTE_FAVORITES,
         badge: '' + this.favoriteCount,
       };
       list.push(fav);
     }
-    const download: ProfileEntry = { icon: ICON_DOWNLOAD, title: '下载队列', subtitle: '批量保存原图、暂停与重试', action: ROUTE_DOWNLOADS, badge: '' };
-    const settings: ProfileEntry = { icon: ICON_SETTINGS, title: '设置', subtitle: '内容过滤、外观、下载、AI 翻译', action: ROUTE_SETTINGS, badge: '' };
+    const download: ProfileEntry = {
+      icon: ICON_DOWNLOAD,
+      title: I18n.t('profile_entry_downloads', '下载队列'),
+      subtitle: I18n.t('profile_entry_downloads_sub', '批量保存原图、暂停与重试'),
+      action: ROUTE_DOWNLOADS,
+      badge: '',
+    };
+    const settings: ProfileEntry = {
+      icon: ICON_SETTINGS,
+      title: I18n.t('profile_entry_settings', '设置'),
+      subtitle: I18n.t('profile_entry_settings_sub', '内容过滤、外观、下载、AI 翻译'),
+      action: ROUTE_SETTINGS,
+      badge: '',
+    };
     const history: ProfileEntry = {
       icon: ICON_REFRESH,
-      title: '浏览历史',
-      subtitle: '最近浏览的作品，点击查看详情',
+      title: I18n.t('profile_entry_history', '浏览历史'),
+      subtitle: I18n.t('profile_entry_history_sub', '最近浏览的作品，点击查看详情'),
       action: ROUTE_HISTORY,
       badge: this.historyCount > 0 ? '' + this.historyCount : '',
     };
@@ -86,8 +101,8 @@ export struct ProfilePage {
     if (this.hiddenUnlocked) {
       const hidden: ProfileEntry = {
         icon: ICON_HIDE,
-        title: '隐藏媒体',
-        subtitle: this.hiddenEnabled ? '已启用 · 独立媒体库与播放器' : '已解锁但未启用',
+        title: I18n.t('profile_entry_hidden', '隐藏媒体'),
+        subtitle: this.hiddenEnabled ? I18n.t('profile_entry_hidden_on', '已启用 · 独立媒体库') : I18n.t('profile_entry_hidden_off', '已解锁但未启用'),
         action: ROUTE_HIDDEN,
         badge: '',
       };
@@ -112,20 +127,20 @@ export struct ProfilePage {
 
   private confirmLogout(): void {
     safeAlert(this.getUIContext(), {
-      title: '退出登录',
-      message: '将清除本机保存的 pixiv 令牌（本地星标与历史保留）。',
+      title: I18n.t('profile_logout_title', '退出登录'),
+      message: I18n.t('profile_logout_message', '将清除本机保存的 pixiv 令牌（本地星标与历史保留）。'),
       primaryButton: {
-        value: '取消',
+        value: I18n.t('common_cancel', '取消'),
         action: () => {
         },
       },
       secondaryButton: {
-        value: '退出',
+        value: I18n.t('common_logout', '退出'),
         fontColor: Theme.danger,
         action: async () => {
           await AuthService.logout();
           this.reload();
-          safeToast(this.getUIContext(), '已退出登录');
+          safeToast(this.getUIContext(), I18n.t('profile_logout_done', '已退出登录'));
         },
       },
     });
@@ -146,7 +161,11 @@ export struct ProfilePage {
           .fontWeight(FontWeight.Medium)
           .fontColor(Theme.textPrimary)
         if (item.subtitle.length > 0) {
-          Text(item.subtitle).fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textMuted)
+          // 副标题用 secondary（浅色不再过淡）：与设置页副标题同一可读性口径。
+          // 英文副标题更长：两行上限 + 省略号，避免把入口行撑高或挤压右侧角标。
+          Text(item.subtitle).fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textSecondary)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -174,7 +193,7 @@ export struct ProfilePage {
         .backgroundColor(Color.Transparent)
       },
       pressed: {
-        .backgroundColor(Theme.bgElevated)
+        .backgroundColor(Theme.bgControl)
       },
     })
     // 整行热区（图标/标题/副标题/箭头）统一由本 Row 接收点击，不被子节点或滚动容器吞掉。
@@ -186,13 +205,21 @@ export struct ProfilePage {
 
   build() {
     Stack() {
-      GlassBackground()
+      // 页底：sys.color.background_secondary（浅色灰白 / 深色黑），卡片才用更高的 comp_background_primary，
+      // 解决浅色模式下页底与卡片同为纯白、无法区分「页面底色 vs 圆角卡片层级」的问题。
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(Theme.bgPage)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       Column() {
-        Text('我的')
+        Text(I18n.t('profile_title', '我的'))
           .fontSize($r('sys.float.ohos_id_text_size_headline6'))
           .fontWeight(FontWeight.Bold)
           .fontColor(Theme.textPrimary)
           .width('100%')
+          // 标题与下方 680vp 居中的列表同宽同左缘：窄屏铺满，横屏随列表一起收窄居中。
+          .constraintSize({ maxWidth: 680 })
           .padding({ left: 16, right: 16, top: 12, bottom: 8 })
 
         List() {
@@ -210,31 +237,35 @@ export struct ProfilePage {
                 .width(56)
                 .height(56)
                 .borderRadius(Radius.circle)
-                .backgroundColor(Theme.bgElevated)
+                .backgroundColor(Theme.bgControl)
                 .justifyContent(FlexAlign.Center)
 
                 Column({ space: 3 }) {
-                  Text(this.loggedIn ? (this.userName.length > 0 ? this.userName : '已登录') : '未登录')
+                  Text(this.loggedIn ? (this.userName.length > 0 ? this.userName : I18n.t('profile_logged_in', '已登录')) : I18n.t('profile_not_logged_in', '未登录'))
                     .fontSize($r('sys.float.ohos_id_text_size_headline9'))
                     .fontWeight(FontWeight.Medium)
                     .fontColor(Theme.textPrimary)
-                  Text(this.loggedIn ? 'UID ' + this.userId + (this.premium ? ' · 会员' : '') : '登录后可推荐、关注、收藏同步')
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Text(this.loggedIn ? I18n.t('profile_uid', 'UID') + ' ' + this.userId + (this.premium ? ' · ' + I18n.t('profile_member', '会员') : '') : I18n.t('profile_login_hint', '登录后可推荐、关注、收藏同步'))
                     .fontSize($r('sys.float.ohos_id_text_size_body3'))
                     .fontColor(Theme.textSecondary)
+                    .maxLines(2)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
 
                 if (this.loggedIn) {
-                  Button('退出', { type: ButtonType.Capsule })
+                  Button(I18n.t('common_logout', '退出'), { type: ButtonType.Capsule })
                     .fontSize($r('sys.float.ohos_id_text_size_button2'))
                     .height(32)
                     .padding({ left: 14, right: 14 })
-                    .backgroundColor(Theme.bgElevated)
+                    .backgroundColor(Theme.bgControl)
                     .fontColor(Theme.textSecondary)
                     .onClick(() => this.confirmLogout())
                 } else {
-                  Button('登录', { type: ButtonType.Capsule })
+                  Button(I18n.t('common_login', '登录'), { type: ButtonType.Capsule })
                     .fontSize($r('sys.float.ohos_id_text_size_button2'))
                     .height(32)
                     .padding({ left: 16, right: 16 })
@@ -249,16 +280,16 @@ export struct ProfilePage {
 
               Row() {
                 Row({ space: 4 }) {
-                  Text('本地星标').fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textSecondary)
+                  Text(I18n.t('profile_local_favorites', '本地星标')).fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textSecondary)
                   Text('' + this.favoriteCount).fontSize($r('sys.float.ohos_id_text_size_sub_title3')).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
                 }
                 Row({ space: 4 }) {
-                  Text('浏览历史').fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textSecondary)
+                  Text(I18n.t('profile_history', '浏览历史')).fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textSecondary)
                   Text('' + this.historyCount).fontSize($r('sys.float.ohos_id_text_size_sub_title3')).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
                 }
                 .margin({ left: 18 })
                 Row({ space: 4 }) {
-                  Text('版本').fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textSecondary)
+                  Text(I18n.t('profile_version', '版本')).fontSize($r('sys.float.ohos_id_text_size_body3')).fontColor(Theme.textSecondary)
                   Text(this.version).fontSize($r('sys.float.ohos_id_text_size_sub_title3')).fontWeight(FontWeight.Medium).fontColor(Theme.textPrimary)
                 }
                 .margin({ left: 18 })
@@ -269,7 +300,7 @@ export struct ProfilePage {
             .width('100%')
             .padding({ left: 18, right: 18, top: 18, bottom: 16 })
             .borderRadius(Radius.large)
-            .backgroundColor(Theme.bgCard)
+            .backgroundColor(Theme.bgSurface)
           }
 
           // ---- 下载队列 + 设置 in ONE ListItemGroup (20vp shell, hairline dividers) ----
@@ -283,7 +314,7 @@ export struct ProfilePage {
           .width('100%')
           .margin({ top: 12 })
           .borderRadius(Radius.group)
-          .backgroundColor(Theme.bgCard)
+          .backgroundColor(Theme.bgSurface)
           .clip(true)
           .divider(this.groupDivider())
 
@@ -293,6 +324,8 @@ export struct ProfilePage {
         }
         .layoutWeight(1)
         .width('100%')
+        // 横屏/宽屏：资料卡与功能列表最大宽度 680vp 居中，避免头像与「退出」被拉到两端。
+        .constraintSize({ maxWidth: 680 })
         .padding({ left: 16, right: 16 })
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
@@ -304,6 +337,7 @@ export struct ProfilePage {
           DockMotion.revealDock();
         })
       }
+      .alignItems(HorizontalAlign.Center)
       .width('100%')
       .height('100%')
     }

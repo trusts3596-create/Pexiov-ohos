@@ -5,6 +5,7 @@ import { GlassBackground, gridMargin, Theme } from '../components/Glass';
 import { Icon, ICON_FORWARD } from '../components/Icon';
 import { Radius } from '../common/Radius';
 import { safeAlert } from '../common/Toast';
+import { I18n } from '../common/I18n';
 
 /** 浏览历史独立页：复用 AppState.history 数据源，支持单条直达详情与清空。 */
 @Component
@@ -24,15 +25,15 @@ export struct HistoryPage {
 
   private confirmClear(): void {
     safeAlert(this.getUIContext(), {
-      title: '清空历史',
-      message: '清空浏览历史与小说阅读进度（不影响本地星标）。',
+      title: I18n.t('history_clear_title', '清空历史'),
+      message: I18n.t('history_clear_message', '清空浏览历史与小说阅读进度（不影响本地星标）。'),
       primaryButton: {
-        value: '取消',
+        value: I18n.t('common_cancel', '取消'),
         action: () => {
         },
       },
       secondaryButton: {
-        value: '清空',
+        value: I18n.t('common_clear', '清空'),
         fontColor: Theme.danger,
         action: async () => {
           await AppState.get().clearHistory();
@@ -52,12 +53,12 @@ export struct HistoryPage {
       GlassBackground()
       Column() {
         Row() {
-          Text('浏览历史（共 ' + this.items.length + ' 条）')
+          Text(I18n.tf('history_summary', '浏览历史（共 %d 条）', this.items.length))
             .fontSize($r('sys.float.ohos_id_text_size_body3'))
             .fontColor(Theme.textMuted)
           Blank()
           if (this.items.length > 0) {
-            Text('清空')
+            Text(I18n.t('common_clear', '清空'))
               .fontSize($r('sys.float.ohos_id_text_size_body2'))
               .fontColor(Theme.danger)
               .padding({ left: 10, right: 4, top: 6, bottom: 6 })
@@ -72,10 +73,10 @@ export struct HistoryPage {
         if (this.items.length === 0) {
           Column() {
             Column({ space: 4 }) {
-              Text('暂无浏览历史')
+              Text(I18n.t('history_empty', '暂无浏览历史'))
                 .fontSize($r('sys.float.ohos_id_text_size_body1'))
                 .fontColor(Theme.textPrimary)
-              Text('浏览过的作品会出现在这里，点击可直接回到详情。')
+              Text(I18n.t('history_empty_hint', '浏览过的作品会出现在这里，点击可直接回到详情。'))
                 .fontSize($r('sys.float.ohos_id_text_size_body3'))
                 .fontColor(Theme.textMuted)
                 .textAlign(TextAlign.Center)
@@ -93,7 +94,7 @@ export struct HistoryPage {
               ForEach(this.items, (item: Illust) => {
                 ListItem() {
                   Row({ space: 10 }) {
-                    Text(item.title.length > 0 ? item.title : '未命名作品')
+                    Text(item.title.length > 0 ? item.title : I18n.t('history_untitled', '未命名作品'))
                       .fontSize($r('sys.float.ohos_id_text_size_body1'))
                       .fontWeight(FontWeight.Medium)
                       .fontColor(Theme.textPrimary)

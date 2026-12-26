@@ -5,39 +5,28 @@ import { HistoryEntry, MediaItem, MediaSourceConfig, mediaItemKey } from '../mod
 import { HiddenMediaStore } from '../store/HiddenMediaStore';
 import { registerBuiltinMediaSources } from '../source/MediaSourceRegistry';
 import { HiddenSourcesPage } from './HiddenSourcesPage';
-import { HiddenPlayerPage } from './HiddenPlayerPage';
 import { safeToast, safeAlert, safeActionSheet } from '../components/HdUi';
 
 /**
- * Hidden media extension home: isolated library, favorites, history, source management entry
- * and the AVPlayer page. Styling follows Pexiov's liquid-glass direction while living in its own
- * HAR module so it never couples with Pixiv business code.
+ * Hidden media extension home: isolated library, favorites, history and source management entry.
+ * 播放器已下线：不再提供播放页与播放控制，只保留媒体库 / 来源管理。
+ * Styling follows Pexiov's liquid-glass direction while living in its own HAR module.
  */
 @Component
 export struct HiddenMediaHome {
   onBack: () => void = () => {
   };
-  /** Lets the host shell route system back to the internal sub-page first (player/sources -> home). */
+  /** Lets the host shell route system back to the internal sub-page first (sources -> home). */
   onBackHandler: (handler: () => boolean) => void = () => {
   };
   private store: HiddenMediaStore = HiddenMediaStore.get();
-  @State mode: string = 'home'; // home | sources | player
+  @State mode: string = 'home'; // home | sources
   @State tab: number = 0; // 0 媒体库 1 收藏 2 历史
   @State library: MediaItem[] = [];
   @State favorites: MediaItem[] = [];
   @State history: HistoryEntry[] = [];
   @State sourceCount: number = 0;
   @State enabledSources: number = 0;
-  @State playingItem: MediaItem = {
-    id: '',
-    title: '',
-    sourceId: '',
-    url: '',
-    category: '',
-    coverUrl: '',
-    group: '',
-    subtitleUrl: '',
-  };
   @State keyword: string = '';
 
   aboutToAppear(): void {
@@ -72,10 +61,7 @@ export struct HiddenMediaHome {
       item.category.toLowerCase().includes(kw));
   }
 
-  private openPlayer(item: MediaItem): void {
-    this.playingItem = item;
-    this.mode = 'player';
-  }
+
 
   @Builder
   itemRow(item: MediaItem) {
@@ -136,9 +122,6 @@ export struct HiddenMediaHome {
     .borderRadius(HiddenRadius.medium)
     .backgroundColor(HiddenTheme.card)
     .border({ width: 1, color: HiddenTheme.cardBorder })
-    .onClick(() => {
-      this.openPlayer(item);
-    })
   }
 
   build() {
@@ -153,14 +136,6 @@ export struct HiddenMediaHome {
             if (count > 0) {
               safeToast(this.getUIContext(), '已新增 ' + count + ' 条媒体');
             }
-          },
-        })
-      } else if (this.mode === 'player') {
-        HiddenPlayerPage({
-          item: this.playingItem,
-          onBack: () => {
-            this.mode = 'home';
-            this.reload();
           },
         })
       } else {
@@ -183,7 +158,7 @@ export struct HiddenMediaHome {
               Text('隐藏媒体扩展尚未启用')
                 .fontSize(15)
                 .fontColor(HiddenTheme.textPrimary)
-              Text('该扩展是独立的本地媒体库与播放器，仅用于播放本地视频或你合法授权访问的在线地址；与 Pixiv 的收藏、历史、设置完全隔离。启用前请确认你已了解并遵守当地法律与内容分级要求。')
+              Text('该扩展是独立的本地媒体库，用于管理你合法授权访问的本地或在线媒体地址；与 Pixiv 的收藏、历史、设置完全隔离。启用前请确认你已了解并遵守当地法律与内容分级要求。')
                 .fontSize(12)
                 .fontColor(HiddenTheme.textSecondary)
               Button('启用隐藏媒体扩展')
@@ -242,7 +217,7 @@ export struct HiddenMediaHome {
 
             if (this.tab === 0) {
               if (this.library.length === 0) {
-                Text('媒体库为空。\n进入「媒体源」添加你合法授权的本地或在线地址，解析后即可在这里播放。')
+                Text('媒体库为空。\n进入「媒体源」添加你合法授权的本地或在线地址，解析后可加入本地媒体库。')
                   .fontSize(13)
                   .fontColor(HiddenTheme.textSecondary)
                   .padding(20)
@@ -280,7 +255,7 @@ export struct HiddenMediaHome {
               }
             } else {
               Row() {
-                Text('播放历史与进度只保存在本扩展的独立存储中')
+                Text('历史记录只保存在本扩展的独立存储中')
                   .fontSize(12)
                   .fontColor(HiddenTheme.textSecondary)
                 Blank()
@@ -296,7 +271,7 @@ export struct HiddenMediaHome {
               .padding({ left: 16, right: 16, bottom: 6 })
 
               if (this.history.length === 0) {
-                Text('暂无播放历史。')
+                Text('暂无历史记录。')
                   .fontSize(13)
                   .fontColor(HiddenTheme.textSecondary)
                   .padding(20)

@@ -6,13 +6,15 @@ export const DOCK_BLUR_FROSTED: string = 'frosted';
 export interface DockBlurOption {
   value: string;
   label: string;
+  /** 多语言 key：label 仅在缺译文时作为回退。 */
+  labelKey: string;
   hint: string;
 }
 
 export const DOCK_BLUR_OPTIONS: DockBlurOption[] = [
-  { value: DOCK_BLUR_OFF, label: '关闭', hint: '无模糊，较高兜底不透明度' },
-  { value: DOCK_BLUR_BALANCED, label: '均衡', hint: 'COMPONENT_REGULAR · 默认' },
-  { value: DOCK_BLUR_FROSTED, label: '磨砂', hint: 'COMPONENT_THICK · 强模糊' },
+  { value: DOCK_BLUR_OFF, label: '关闭', labelKey: 'settings_dock_blur_off', hint: '无模糊，较高兜底不透明度' },
+  { value: DOCK_BLUR_BALANCED, label: '均衡', labelKey: 'settings_dock_blur_balanced', hint: 'COMPONENT_REGULAR · 默认' },
+  { value: DOCK_BLUR_FROSTED, label: '磨砂', labelKey: 'settings_dock_blur_frosted', hint: 'COMPONENT_THICK · 强模糊' },
 ];
 
 export function normalizeDockBlurMode(value: string | undefined): string {

@@ -8,10 +8,10 @@ export const HM_PREFS_FILE: string = 'pexiov_hidden_media_store';
 export const HM_STATE_KEY: string = 'hidden_media_state_v1';
 
 export enum MediaSourceKind {
-  DIRECT = 'direct', // 用户提供的直链（mp4 / m3u8 等 AVPlayer 支持的格式）
+  DIRECT = 'direct', // 用户提供的直链（mp4 / m3u8 等媒体文件地址）
   LOCAL = 'local',   // 本地文件（应用沙箱 / 文件 URI）
   M3U8 = 'm3u8',     // 用户提供的 HLS 播放列表地址
-  MPD = 'mpd',       // 用户提供的 DASH 清单地址（AVPlayer 支持时可用）
+  MPD = 'mpd',       // 用户提供的 DASH 清单地址
   CUSTOM = 'custom', // 插件式媒体源，由外部 Provider 实现解析
 }
 
