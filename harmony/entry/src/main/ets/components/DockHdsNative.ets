@@ -73,7 +73,7 @@ const HDS_BAR_WIDTH: HdsBarWidthRangeOptions = {
  * 照抄官方样例 sample_in_harmonyos（HomeView / TabBuilder）：
  *   HdsTabs + BottomTabBarStyle（系统符号单色渲染 + 语义色）
  *   + barOverlap(true) + barFloatingStyle(IMMERSIVE 系统材质 + GENTLE/EXQUISITE 档 + adaptToHandedness)
- * 仅保留竖屏底部悬浮胶囊栏；横屏适配（Side Rail）已下线。
+ * 仅保留竖屏底部悬浮胶囊栏；横屏适配（Side Rail）已完全弃用（不维护、不复测）。
  */
 @Component
 export struct DockHdsNative {

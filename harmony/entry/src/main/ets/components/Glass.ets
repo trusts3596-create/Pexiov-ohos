@@ -147,7 +147,7 @@ export class Theme {
     return Theme.light ? 0.5 : 0.5;
   }
 
-  /** Dock 选中滑块：与 Side Rail 一致的官方语义中性高亮胶囊。 */
+  /** Dock 选中滑块：官方语义中性高亮胶囊（历史 Side Rail 已弃用，仅保留胶囊样式）。 */
   static get dockSlider(): ResourceColor {
     return this.navHighlight;
   }
