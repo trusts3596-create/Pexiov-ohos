@@ -1,19 +1,16 @@
 import { Radius } from '../common/Radius';
 import { AppState } from '../common/AppState';
-import { Route, ROUTE_HIDDEN } from '../common/Router';
+import { Route } from '../common/Router';
 import { postJson } from '../common/Http';
 import { core, parseEngineInfo, sharedCoreVersion } from '../common/Bridge';
 import { TranslationEngineInfo, MuteEntryJson } from '../common/Types';
 import { Theme } from '../components/Glass';
 import { Icon, ICON_FORWARD } from '../components/Icon';
-import { HiddenMediaStore } from 'hidden_media';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 import { I18n } from '../common/I18n';
 import { Prefs } from '../common/Prefs';
 import { DOCK_BLUR_OPTIONS, DockBlurOption, normalizeDockBlurMode } from '../common/DockBlur';
 import { SEGMENT_SCALE_IDLE, SEGMENT_SWITCH_CURVE, SEGMENT_SWITCH_MS } from '../common/SegmentMotion';
-
-const VERSION_TAPS_TO_UNLOCK: number = 7;
 
 /**
  * 设置页 — HarmonyOS Grouped List（ListItemGroup 20vp 圆角 + 0.5vp 缩进分割线）。
@@ -50,9 +47,6 @@ export struct SettingsPage {
   @State aiTesting: boolean = false;
   @State aiTestResult: string = '';
 
-  @State hiddenUnlocked: boolean = false;
-  @State hiddenEnabled: boolean = false;
-  @State versionTaps: number = 0;
   @State coreVersion: string = '';
   @State muteList: MuteEntryJson[] = [];
 
@@ -77,8 +71,6 @@ export struct SettingsPage {
     this.aiOllama = this.state.aiOllama;
     this.aiRulesEnabled = this.state.aiRulesEnabled;
     this.aiRules = this.state.aiRules;
-    this.hiddenUnlocked = HiddenMediaStore.get().isUnlocked();
-    this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
     this.muteList = this.state.mute.slice();
   }
 
@@ -160,44 +152,6 @@ export struct SettingsPage {
     }
   }
 
-  private async onVersionTap(): Promise<void> {
-    if (this.hiddenUnlocked) {
-      return;
-    }
-    this.versionTaps++;
-    const remain = VERSION_TAPS_TO_UNLOCK - this.versionTaps;
-    if (remain > 0) {
-      if (remain <= 3) {
-        safeToast(this.getUIContext(), I18n.tf('settings_hidden_unlock_taps', '再点击 %d 次', remain));
-      }
-      return;
-    }
-    this.versionTaps = 0;
-    await this.promptUnlockHidden();
-  }
-
-  private async promptUnlockHidden(): Promise<void> {
-    safeAlert(this.getUIContext(), {
-      title: I18n.t('settings_hidden_unlock_title', '隐藏媒体扩展'),
-      message: I18n.t('settings_hidden_unlock_message', '这是一个独立的本地媒体库扩展：\n· 与 Pixiv 的收藏、历史、设置完全隔离；\n· 仅管理本地文件或你合法授权访问的在线地址，不提供抓取或绕过能力；\n· 需要在说明页明确启用后才会出现在「我的」中。\n是否解锁？（解锁后仍需手动启用）'),
-      primaryButton: {
-        value: I18n.t('settings_hidden_unlock_cancel', '取消'),
-        action: () => {
-        },
-      },
-      secondaryButton: {
-        value: I18n.t('settings_hidden_unlock_confirm', '解锁并查看说明'),
-        action: async () => {
-          await HiddenMediaStore.get().unlock();
-          this.hiddenUnlocked = HiddenMediaStore.get().isUnlocked();
-          this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
-          safeToast(this.getUIContext(), I18n.t('settings_hidden_unlocked', '已解锁隐藏媒体，请进入后阅读说明并手动启用'));
-        },
-      },
-    });
-  }
-
-
   private async setDockBlurMode(mode: string): Promise<void> {
     const normalized = normalizeDockBlurMode(mode);
     if (normalized === normalizeDockBlurMode(this.dockBlurMode)) {
@@ -221,12 +175,6 @@ export struct SettingsPage {
     AppStorage.setOrCreate('ambientDock', enabled ? 1 : 0);
     await Prefs.putBool('ambient_dock', enabled);
     safeToast(this.getUIContext(), enabled ? I18n.t('settings_ambient_on', 'Dock 光感材质已开启') : I18n.t('settings_ambient_off', '已恢复固定 Dock 材质'));
-  }
-
-  private async setHiddenEnabled(enabled: boolean): Promise<void> {
-    await HiddenMediaStore.get().setEnabled(enabled);
-    this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
-    safeToast(this.getUIContext(), enabled ? I18n.t('settings_hidden_enabled_toast', '已启用隐藏媒体扩展') : I18n.t('settings_hidden_disabled_toast', '已关闭隐藏媒体扩展（数据保留）'));
   }
 
   private groupDivider(): ListDividerOptions {
@@ -604,54 +552,6 @@ export struct SettingsPage {
       .clip(true)
       .divider(this.groupDivider())
 
-      // ================= 隐藏媒体 =================
-      ListItem() {
-        this.sectionTitle(I18n.t('settings_section_hidden', '隐藏媒体'))
-      }
-      ListItemGroup() {
-        if (this.hiddenUnlocked) {
-          ListItem() {
-            this.switchRow(I18n.t('settings_hidden_enable', '启用隐藏媒体扩展'), I18n.t('settings_hidden_enable_sub', '独立媒体库 / 媒体源管理；数据与 Pixiv 隔离'), this.hiddenEnabled, true, (v: boolean) => {
-              this.setHiddenEnabled(v);
-            })
-          }
-          ListItem() {
-            this.linkRow(I18n.t('settings_hidden_enter', '进入隐藏媒体'), '', () => {
-              this.onOpen(new Route(ROUTE_HIDDEN));
-            })
-          }
-          ListItem() {
-            Row() {
-              Text(I18n.t('settings_hidden_disable', '关闭并保留数据'))
-                .fontSize($r('sys.float.ohos_id_text_size_body1'))
-                .fontColor(Theme.danger)
-                .width('100%')
-                .textAlign(TextAlign.Center)
-                .padding({ top: 13, bottom: 13 })
-                .onClick(async () => {
-                  await HiddenMediaStore.get().disableAndReset();
-                  this.hiddenEnabled = false;
-                  safeToast(this.getUIContext(), I18n.t('settings_hidden_off_toast', '已关闭隐藏媒体扩展'));
-                })
-            }
-            .width('100%')
-          }
-        } else {
-          ListItem() {
-            Text(I18n.tf('settings_hidden_unlock_hint', '隐藏入口：在下方「关于 → 版本」连续点击 %d 次解锁（已点击 %d 次）', VERSION_TAPS_TO_UNLOCK, this.versionTaps))
-              .fontSize($r('sys.float.ohos_id_text_size_body2'))
-              .fontColor(Theme.textMuted)
-              .width('100%')
-              .padding({ left: 16, right: 16, top: 14, bottom: 14 })
-          }
-        }
-      }
-      .width('100%')
-      .borderRadius(Radius.group)
-      .backgroundColor(Theme.bgCard)
-      .clip(true)
-      .divider(this.groupDivider())
-
       // ================= 关于 =================
       ListItem() {
         this.sectionTitle(I18n.t('settings_section_about', '关于'))
@@ -665,17 +565,6 @@ export struct SettingsPage {
           }
           .width('100%')
           .padding({ left: 16, right: 16, top: 13, bottom: 13 })
-          .stateStyles({
-            normal: {
-              .backgroundColor(Color.Transparent)
-            },
-            pressed: {
-              .backgroundColor(Theme.bgElevated)
-            },
-          })
-          .onClick(() => {
-            this.onVersionTap();
-          })
         }
         ListItem() {
           Row() {

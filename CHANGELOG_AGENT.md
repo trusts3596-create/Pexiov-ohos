@@ -533,6 +533,13 @@
 ## 2026-12-21（第一~三轮）— 审计、工程搭建、核心功能
 - 共享层 KMP（core/models/pixiv-api/repository/translation/download/ohos-bridge，`PexiovCore` FFI）；ArkTS 客户端与隐藏媒体 HAR；签名 HAP 上模拟器首页渲染；见 `docs/dependency-audit.md`、`docs/architecture.md`、`docs/migration-status.md`。
 - 横屏详情收口（`r26`）：详情主图改适配框（宽上限 760vp 居中、横屏保底高 250vp、高上限 520 或 `windowHeightVp*0.62`），Image `100%×100% ImageFit.Cover` 填充外层单次 `Radius.medium + clip`（新增 `coverRatio/coverWidth/coverHeight`，`initCoverRatio` 在 seed 与 merged 更新）；底部内容 padding 提至 `72 + max(ind,16)` 保留相关推荐与手势条间距；侧栏保持透明沉浸、底部手势条避让已含于列表 `dockContentInset` 与侧栏 bottom padding。
+## 2026-12-27（第六十一轮）— 彻底清理 Hidden media / 媒体扩展 + 状态栏/顶栏双态无缝
+
+- **Hidden media 全部移除**：删除 `harmony/features/hidden-media/` HAR 目录；`build-profile.json5` 移除该模块；`entry/oh-package.json5`/`lock` 移除 `hidden_media` 依赖；`Router.ets` 删 `ROUTE_HIDDEN`；`Index.ets` 删 import / `HiddenMediaStore.init` / `hiddenBackHandler` / `ROUTE_HIDDEN` 标题·返回·destination 分支；`ProfilePage.ets` 删 Hidden media 入口与 state；`SettingsPage.ets` 删 Hidden media 区块、解锁 7 连击（`onVersionTap`/`promptUnlockHidden`/`setHiddenEnabled`/`VERSION_TAPS_TO_UNLOCK`/`versionTaps`）；三语 string.json 各删 19 个 hidden key（335/335/335，key 集一致，en 无 CJK）。
+- **状态栏/顶栏双态无缝（根因：窗口底色仍取 `ohos_id_color_background` 而页面已用 `bgPage`；浅色顶栏 COMPONENT_REGULAR 材质自带白色调）**：`Index.windowBgColor()` 改读 `sys.color.background_secondary`（= bgPage，兜底 `#F1F3F5`/`#0D0D0F`）；`Index` 注册 `ThemeModeController.setApplier(new IndexSystemBarApplier(...))`，三态切换/冷启动/avoidAreaChange 同帧刷新 `setWindowSystemBarProperties`（栏色透明+内容色）+ `setWindowBackgroundColor`；`Theme.headerScrim/headerFade` 改 bgPage 同 RGB（浅 `#A6F2F3F5`/`#00F2F3F5`，深 `#A6000000`/`#00000000`）；`GlassHeader` 浅色 `BlurStyle.NONE`、深色保留 `COMPONENT_REGULAR`。
+- **验证**：`hvigorw assembleHap`（debug）BUILD SUCCESSFUL；模拟器像素采样：暗色 For you/Ranking/Profile/详情 跨状态栏边界均 RGB(0,0,0)，浅色 Profile/For you/Ranking 均 RGB(242,243,245)。
+- **交接**：`docs/handoff-2026-12-27-round61.md`（本轮改动与待办）。
+
 ## 2026-12-27（第六十轮）— 最小接线 MediaNetClient + 状态栏/Dock 视觉统一
 
 - **MediaNetClient → ImageLoader 最小接线**（`common/ImageLoader.ets`，+96/−64）：`init` 调 `wireMediaNet()`，注入 `ImageMediaFetcher`（复用 `ImageLoader.imageHeaders()` 并合并 MediaNetClient 的 Referer/超时）与 `ImageDiskAdapter`（复用既有 cacheDir 读写）；`loadScoped` 改为 `MediaNetClient.loadWithKey(key, true)`（内存字节 LRU → 磁盘 → in-flight 合并 → 网络，含重试/并发上限 6/熔断/`allowFallbackCache`），ImageLoader 仍负责 PixelMap 解码、pin/unpin、状态机与 `tierOf`/`normalizedKeyOf` 辅助。

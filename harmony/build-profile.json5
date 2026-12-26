@@ -38,15 +38,6 @@
                     ]
                 }
             ]
-        },
-        {
-            "name": "hidden_media",
-            "srcPath": "./features/hidden-media",
-            "targets": [
-                {
-                    "name": "default"
-                }
-            ]
         }
     ]
 }

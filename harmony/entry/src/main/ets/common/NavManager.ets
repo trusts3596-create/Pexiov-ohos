@@ -28,7 +28,7 @@ export function routeIdentity(route: Route): string {
 /**
  * Central coordinator for system back handling and page navigation state.
  * Back priority (evaluated by the @Entry Index.onBackPress): top overlay -> keyboard ->
- * visible page interceptor (search editing / search results / hidden-media sub-pages) ->
+ * visible page interceptor (search editing / search results) ->
  * route stack pop -> tab history -> system default (move task to background).
  */
 export class NavManager {

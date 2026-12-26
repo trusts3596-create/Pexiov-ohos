@@ -51,8 +51,6 @@ const KEY_MIN_VIEWS: string = 'search.minViews';
 
 /**
  * Main application state holder (settings, local favorites, history, mute rules).
- * Hidden media extension state is intentionally NOT part of this class: it lives in its own
- * isolated Preferences file inside the hidden_media HAR.
  */
 export class AppState {
   private static inst: AppState | undefined = undefined;

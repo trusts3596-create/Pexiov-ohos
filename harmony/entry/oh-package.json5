@@ -6,7 +6,6 @@
   "author": "",
   "license": "AGPL-3.0",
   "dependencies": {
-    "libentry.so": "file:./src/main/cpp/types/libentry",
-    "hidden_media": "file:../features/hidden-media"
+    "libentry.so": "file:./src/main/cpp/types/libentry"
   }
 }

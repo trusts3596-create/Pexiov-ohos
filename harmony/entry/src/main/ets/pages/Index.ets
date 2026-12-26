@@ -9,7 +9,6 @@ import {
   ROUTE_ACTOR,
   ROUTE_DETAIL,
   ROUTE_DOWNLOADS,
-  ROUTE_HIDDEN,
   ROUTE_LOGIN,
   ROUTE_NOVEL_READER,
   ROUTE_SETTINGS,
@@ -21,6 +20,7 @@ import { HeroAnchor } from '../common/Hero';
 import { Motion } from '../common/Motion';
 import { AmbientLight } from '../common/AmbientLight';
 import { GripCapabilityGuard } from '../infra/extensions/GripCapabilityGuard';
+import { ThemeModeController, ThemeApplier, ThemeMode } from '../infra/theme/ThemeModeController';
 import { Prefs } from '../common/Prefs';
 import { normalizeDockBlurMode } from '../common/DockBlur';
 import { DownloadManager } from '../services/DownloadManager';
@@ -55,7 +55,6 @@ import { NovelReaderPage } from './NovelReaderPage';
 import { DownloadsPage } from './DownloadsPage';
 import { SettingsPage } from './SettingsPage';
 import { LoginPage } from './LoginPage';
-import { HiddenMediaHome, HiddenMediaStore } from 'hidden_media';
 
 interface TabItem {
   id: number;
@@ -73,6 +72,19 @@ const TABS: TabItem[] = [
   { id: 3, icon: ICON_PROFILE, iconSelected: ICON_PROFILE_FILL, label: 'tab_profile' },
 ];
 
+/** ThemeApplier 的命名实现：ThemeModeController 变更时回调宿主页面重绘系统栏（透明栏 + 前景色 + 窗口底色）。 */
+class IndexSystemBarApplier implements ThemeApplier {
+  private readonly redraw: () => void;
+
+  constructor(redraw: () => void) {
+    this.redraw = redraw;
+  }
+
+  apply(mode: ThemeMode, isDark: boolean): void {
+    this.redraw();
+  }
+}
+
 const TAB_SEARCH: number = 2;
 
 /**
@@ -85,8 +97,8 @@ const TAB_SEARCH: number = 2;
  * - Secondary pages are real `NavDestination`s pushed onto an ArkUI `NavPathStack` through the
  *   native `Navigation` component (native back gesture / transitions); the `routes` array mirrors
  *   the stack for back-priority logic and is kept in sync by the push `onPop` callback.
- * - System back priority: overlay -> keyboard -> NavDestination (hidden sub-pages, route
- *   interceptors) -> search editing/results -> tab visit history -> system background.
+ * - System back priority: overlay -> keyboard -> NavDestination (route interceptors) ->
+ *   search editing/results -> tab visit history -> system background.
  */
 @Entry
 @Component
@@ -112,7 +124,6 @@ struct Index {
   @StorageProp('ambientDock') @Watch('onAmbientDock') ambientDock: number = 1;
   private topInsetPx: number = 0;
   private tabHistory: number[] = [];
-  private hiddenBackHandler: (() => boolean) | undefined = undefined;
   private context: common.UIAbilityContext | undefined = undefined;
   private mainWindow: window.Window | undefined = undefined;
   private navStack: NavPathStack = new NavPathStack();
@@ -134,6 +145,8 @@ struct Index {
       }
       this.setupKeyboardObserver();
       this.setupFoldObserver();
+      // 系统栏样式统一由 ThemeModeController 驱动：三态切换/冷启动恢复/系统变更同帧刷新前景色与窗口底色。
+      ThemeModeController.setApplier(new IndexSystemBarApplier(this.RedrawSystemBars));
       await AppState.get().init(this.context);
       const ambientOn = await Prefs.getBool('ambient_dock', true);
       AppStorage.setOrCreate('ambientDock', ambientOn ? 1 : 0);
@@ -148,7 +161,6 @@ struct Index {
       GripCapabilityGuard.start();
       AppState.get().applyTheme();
       await DownloadManager.init(this.context);
-      await HiddenMediaStore.get().init(this.context);
       await AuthService.init();
       // Resume waiting download tasks persisted from a previous run.
       DownloadManager.run();
@@ -220,6 +232,11 @@ struct Index {
     this.applySystemBarStyle();
   }
 
+  /** 供 ThemeModeController 调用的系统栏重绘回调（绑定本页 applySystemBarStyle）。 */
+  private RedrawSystemBars: () => void = (): void => {
+    this.applySystemBarStyle();
+  };
+
   private async applySystemBarStyle(): Promise<void> {
     if (this.mainWindow === undefined) {
       return;
@@ -240,17 +257,17 @@ struct Index {
     }
   }
 
-  /** 冷启动首帧的窗口底色取官方 sys.color 背景实际值（随应用 colorMode），与根容器同色。 */
+  /** 窗口底色与页面底色同源：sys.color.background_secondary（= Theme.bgPage），状态栏透明区域与页面无缝衔接。 */
   private windowBgColor(): string {
     try {
       if (this.context !== undefined) {
-        const res = $r('sys.color.ohos_id_color_background');
+        const res = $r('sys.color.background_secondary');
         const c = this.context.resourceManager.getColorSync(res.id);
         return '#' + (((c | 0xFF000000) >>> 0).toString(16).padStart(8, '0')).toUpperCase();
       }
     } catch (e) {
     }
-    return Theme.isLight() ? '#F1F3F5' : '#000000';
+    return Theme.isLight() ? '#F1F3F5' : '#0D0D0F';
   }
 
   private setupKeyboardObserver(): void {
@@ -404,7 +421,7 @@ struct Index {
     if (top !== undefined && routeIdentity(top) === routeIdentity(route)) {
       return;
     }
-    // 简单页（设置/下载/登录/隐藏媒体）同名已在真实 NavPathStack 栈顶时跳过重复入栈，
+    // 简单页（设置/下载/登录）同名已在真实 NavPathStack 栈顶时跳过重复入栈，
     // 镜像 routes 滞后也不会误拦或重复 push。
     if (routeIdentity(route) === route.name && this.topStackName() === route.name) {
       return;
@@ -559,20 +576,10 @@ struct Index {
       }
       return true;
     }
-    // 3. Secondary pages: hidden-media sub-pages, route interceptors, then pop.
+    // 3. Secondary pages: route interceptors, then pop.
     this.reconcileRoutesMirror();
     if (this.routes.length > 0) {
       const top = this.routes[this.routes.length - 1];
-      if (top.name === ROUTE_HIDDEN && this.hiddenBackHandler !== undefined) {
-        let handled = false;
-        try {
-          handled = this.hiddenBackHandler();
-        } catch (e) {
-        }
-        if (handled) {
-          return true;
-        }
-      }
       if (NavManager.runInterceptor('route:' + routeIdentity(top))) {
         return true;
       }
@@ -633,9 +640,6 @@ struct Index {
     if (name === ROUTE_LOGIN) {
       return I18n.t('route_login', '登录 pixiv');
     }
-    if (name === ROUTE_HIDDEN) {
-      return I18n.t('route_hidden', '隐藏媒体');
-    }
     return '';
   }
 
@@ -678,16 +682,6 @@ struct Index {
       if (this.isHeroNav(backRoute) && !this.heroAnchorUsable(backRoute)) {
         this.fallbackPop();
         return true;
-      }
-      if (name === ROUTE_HIDDEN && this.hiddenBackHandler !== undefined) {
-        let handled = false;
-        try {
-          handled = this.hiddenBackHandler();
-        } catch (e) {
-        }
-        if (handled) {
-          return true;
-        }
       }
       if (NavManager.runInterceptor('route:' + routeIdentity(this.routeOf(param)))) {
         return true;
@@ -766,15 +760,6 @@ struct Index {
       DownloadsPage({
         onBack: () => {
           this.back();
-        },
-      })
-    } else if (route.name === ROUTE_HIDDEN) {
-      HiddenMediaHome({
-        onBack: () => {
-          this.back();
-        },
-        onBackHandler: (handler: () => boolean) => {
-          this.hiddenBackHandler = handler;
         },
       })
     } else {

@@ -174,13 +174,14 @@ export class Theme {
 
   /** 顶栏材质兜底色：与页面底色同色系（浅白/暗黑）的低不透明度着色，消除顶栏与内容色差。 */
   static get headerScrim(): string {
-    // 顶栏与 Dock 同 scrim 规范：浅色白 / 深色表面族（与底部胶囊一致，消除顶/底割裂）。
-    return Theme.light ? '#A6FFFFFF' : '#A6202224';
+    // 顶栏 scrim 取页面底色（Theme.bgPage）同 RGB：浅色 #F2F3F5 / 深色 #000000，
+    // 与透明状态栏露出的窗口底色（同 bgPage）完全同色，消除状态栏与顶栏之间的色带宽度的割裂。
+    return Theme.light ? '#A6F2F3F5' : '#A6000000';
   }
 
   /** 顶栏下缘羽化渐变终点（同 RGB 全透明，实现自然渐隐过渡）。 */
   static get headerFade(): string {
-    return Theme.light ? '#00FFFFFF' : '#00000000';
+    return Theme.light ? '#00F2F3F5' : '#00000000';
   }
 
   static get panel(): Resource {
@@ -229,7 +230,9 @@ export struct GlassHeader {
         this.content()
       }
       .width('100%')
-      .backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })
+      // 浅色下 COMPONENT_REGULAR 材质自带白色调，会在灰白页底上形成一条白带；
+      // 浅色用纯 scrim（= 页底同色）保持与状态栏/页面底色无缝，深色保留实时模糊。
+      .backgroundBlurStyle(Theme.isLight() ? BlurStyle.NONE : BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })
       .backgroundColor(Theme.headerScrim)
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
       .hitTestBehavior(HitTestMode.Transparent)

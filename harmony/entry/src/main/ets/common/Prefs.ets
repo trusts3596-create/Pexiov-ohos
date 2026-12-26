@@ -1,7 +1,7 @@
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 
-/** Main-app preference files. Hidden media uses its own isolated file inside the hidden_media HAR. */
+/** Main-app preference files. */
 export const PREFS_SETTINGS: string = 'pexiov_settings';
 export const PREFS_AUTH: string = 'pexiov_auth';
 export const PREFS_LIBRARY: string = 'pexiov_library';

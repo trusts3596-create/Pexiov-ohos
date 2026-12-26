@@ -1,15 +1,14 @@
 import { AppState } from '../common/AppState';
-import { Route, ROUTE_DOWNLOADS, ROUTE_FAVORITES, ROUTE_HIDDEN, ROUTE_HISTORY, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
+import { Route, ROUTE_DOWNLOADS, ROUTE_FAVORITES, ROUTE_HISTORY, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
 import { AuthService } from '../services/AuthService';
 import { Theme } from '../components/Glass';
 import { I18n } from '../common/I18n';
-import { Icon, ICON_DOWNLOAD, ICON_FAVORITES_FILL, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_REFRESH, ICON_SETTINGS, ICON_THEME_DARK, ICON_THEME_LIGHT, ICON_THEME_SYSTEM } from '../components/Icon';
+import { Icon, ICON_DOWNLOAD, ICON_FAVORITES_FILL, ICON_FORWARD, ICON_PROFILE, ICON_REFRESH, ICON_SETTINGS, ICON_THEME_DARK, ICON_THEME_LIGHT, ICON_THEME_SYSTEM } from '../components/Icon';
 import { ThemeMode } from '../infra/theme/ThemeModeController';
 
 import { Radius } from '../common/Radius';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
-import { HiddenMediaStore } from 'hidden_media';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
 import { Haptics } from '../common/Haptics';
 
@@ -38,8 +37,6 @@ export struct ProfilePage {
   @State premium: boolean = false;
   @State favoriteCount: number = 0;
   @State historyCount: number = 0;
-  @State hiddenUnlocked: boolean = false;
-  @State hiddenEnabled: boolean = false;
   @State version: string = '1.6.119';
   @Prop @Watch('onActiveTick') activeTick: number = 0;
   @StorageProp('themeMode') themeMode: string = 'system';
@@ -79,8 +76,6 @@ export struct ProfilePage {
     this.premium = AuthService.premiumKnown && AuthService.isPremium;
     this.favoriteCount = AppState.get().favorites.length;
     this.historyCount = AppState.get().history.length;
-    this.hiddenUnlocked = HiddenMediaStore.get().isUnlocked();
-    this.hiddenEnabled = HiddenMediaStore.get().isEnabled();
   }
 
   /** 分组入口行：文案全走 I18n 词条（缺译文回退简体中文原文）。 */
@@ -120,16 +115,6 @@ export struct ProfilePage {
     list.push(download);
     list.push(settings);
     list.push(history);
-    if (this.hiddenUnlocked) {
-      const hidden: ProfileEntry = {
-        icon: ICON_HIDE,
-        title: I18n.t('profile_entry_hidden', '隐藏媒体'),
-        subtitle: this.hiddenEnabled ? I18n.t('profile_entry_hidden_on', '已启用 · 独立媒体库') : I18n.t('profile_entry_hidden_off', '已解锁但未启用'),
-        action: ROUTE_HIDDEN,
-        badge: '',
-      };
-      list.push(hidden);
-    }
     return list;
   }
 
@@ -142,8 +127,6 @@ export struct ProfilePage {
       this.onOpen(new Route(ROUTE_DOWNLOADS));
     } else if (action === ROUTE_SETTINGS) {
       this.onOpen(new Route(ROUTE_SETTINGS));
-    } else if (action === ROUTE_HIDDEN) {
-      this.onOpen(new Route(ROUTE_HIDDEN));
     }
   }
 
