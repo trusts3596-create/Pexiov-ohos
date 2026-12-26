@@ -2,6 +2,17 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-26（第五十八轮）— 审查 + 本地化填充/翻译预留下沉共享层 + 横屏弃用标记
+
+- **横屏适配：完全放弃并标记**。代码审查确认活动代码已无横屏分支（`module.json5` 锁定 `orientation: portrait`，无 `landscape`/`sideRail`/600vp 切换）；仅剩 3 处注释仍提 Side Rail，已统一改为「已弃用（不维护、不复测）」（`DockSwitch.ets`、`DockHdsNative.ets`、`Glass.ets`）。`windowWidthVp` 保留作竖屏容器宽度/网格列数用途。
+- **底层（shared/ Kotlin，KMP）新增 `translation/Prefill.kt`**：
+  - `PrefillGuard`：占位符提取（%s/%d/%f，%% 忽略）与候选校验（key 白名单 / 语言匹配 / 空值 / 200 字上限 / 控制字符 / 裸 key / 占位符一致）。
+  - `Prefill.apply(...)`：优先级合并 + 只填补缺失/未锁定字段 + 允许 key 兜底回退基准值，返回 `{scene, values, applied, skipped}` JSON（与 ArkTS `common/Prefill.ets` 同口径）。
+  - `TranslationBatch.plan(...)`：**翻译批处理底层预留接口**（去重/trim/超长/空值/批大小 24 上限规划，不发起网络请求）。
+  - 单测 `shared/translation/src/commonTest/.../PrefillTest.kt` 4 例，`:translation:jvmTest` 通过（4/4）。
+- **未完成（如实）**：把 `prefillApply/prefillPlaceholders/translationBatchPlan` 暴露到 `PexiovCore` FFI 时，akinterop 1.2.0 的 KSP 生成目录（`build/generated/ksp/ohosArm64/ohosArm64Main/kotlin/`）在本机未能进入 `compileKotlinOhosArm64`（清了 bridge build 目录后连未改动的原桥接模块也复现 `Unresolved reference 'registerKNExports'`；`libkn.so` 与 `ffi_export.d.ts` 保持 12-22 原样未变）。该新增导出未编译进 `libkn.so`，ArkTS 仍用 `common/Prefill.ets`。修复方向：在 bridge 的 Gradle 配置里把 KSP 生成源根正确注册进 ohosArm64 编译源集（不要同时镜像 java/kotlin 两份，会 conflicting overloads）。
+- 鸿蒙 `assembleHap`（debug）在改动后 `BUILD SUCCESSFUL`。
+
 ## 2026-12-26（第五十七轮）— 竖屏单形态 + 去除隐藏媒体播放器 + 本地化 / 预填 / 智感握持
 
 - **工作区既有未提交改动汇总提交**（`387f2ce`）：`harmony/` 39 个文件，+2584 / −1591。

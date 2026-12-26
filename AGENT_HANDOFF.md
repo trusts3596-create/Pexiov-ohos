@@ -44,6 +44,9 @@
 - 第五十三轮（2026-12-22，README 截图更新）：新增 9 张 ArkUI 原生重构后真机截图 `docs/assets/ohos/arkui_*.jpg`（7 竖屏 + 2 横屏胶囊侧栏），`README.md` 截图章节置顶「ArkUI 原生重构后界面」小节、旧图标注「早期迭代」，特性补记整体 UI 重构与悬浮胶囊形态。无代码 / HAP 改动。
 - 第五十四轮（2026-12-22，GitHub Pages 落地页）：新增 `docs/index.html` 单页站点（特性 / 截图 / 下载引导 + 胶囊 Dock 导航）、`docs/.nojekyll`、`docs/assets/site/icon-512.png`；新建 Release `ohos-v1.6.119-debug-1222`（含 debug-1222 HAP）；Pages 源 = `main` 的 `/docs`，站点 https://trusts3596-create.github.io/Pexiov-ohos/ ，仓库 Homepage 指向它。无代码 / HAP 改动。
 - 第五十五轮（2026-12-22，Release 说明规范化）：`gh release edit` 重写 `ohos-v1.6.119-debug-1222` 正文（安装包 + SHA-256 表、更新内容三节、已知问题、校验与文档），标题加注「ArkUI 原生重构」；未改资产与 tag，无代码 / HAP 改动。
+- 第五十六轮（2026-12-26）：README 下载入口切到 `ohos-v1.6.119-debug-1222`（`12986ce`）。
+- 第五十七轮（2026-12-26）：工作区既有改动汇总提交（`387f2ce`）——仅竖屏（orientation portrait）、移除 HiddenPlayerPage/Controller（AVPlayer）、I18n（355 词条×3 语种）、Prefill.ets、AdaptiveHand.ets + DETECT_GESTURE；文档同步 `03adfe6`、debug-1226 HAP 归档 `8e99369`。**横屏/侧栏与播放器相关验收项不再适用**。
+- 第五十八轮（2026-12-26，审查 + 底层下沉，`4c35c3f`）：活动代码无横屏分支、3 处 Side Rail 注释改「已弃用」；`shared/translation/Prefill.kt` 新增 Kotlin 底层 `PrefillGuard`/`Prefill`/`TranslationBatch`（翻译批处理预留），JVM 单测 4/4 通过；**FFI 暴露未完成**：akinterop 1.2.0 KSP 生成源集在清 bridge build 目录后无法进入编译（原始桥接同样复现），`libkn.so` 保持 12-22 版；ArkTS 侧仍用同口径 `Prefill.ets`。鸿蒙 debug 构建通过。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 下一步任务：见 E 节
 
