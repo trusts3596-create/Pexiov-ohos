@@ -239,7 +239,7 @@ export struct HiddenSourcesPage {
                 })
             }, (kind: string) => kind)
           }
-          TextInput({ placeholder: '主地址（本地路径 / 授权在线地址 / 播放列表地址）', text: this.baseUrl })
+          TextInput({ placeholder: '主地址（本地路径 / 授权在线地址 / HLS 地址）', text: this.baseUrl })
             .onChange((value: string) => {
               this.baseUrl = value;
             })

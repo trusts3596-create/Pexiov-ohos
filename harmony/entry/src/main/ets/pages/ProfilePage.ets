@@ -3,12 +3,15 @@ import { Route, ROUTE_DOWNLOADS, ROUTE_FAVORITES, ROUTE_HIDDEN, ROUTE_HISTORY, R
 import { AuthService } from '../services/AuthService';
 import { Theme } from '../components/Glass';
 import { I18n } from '../common/I18n';
-import { Icon, ICON_DOWNLOAD, ICON_FAVORITES_FILL, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_REFRESH, ICON_SETTINGS } from '../components/Icon';
+import { Icon, ICON_DOWNLOAD, ICON_FAVORITES_FILL, ICON_FORWARD, ICON_HIDE, ICON_PROFILE, ICON_REFRESH, ICON_SETTINGS, ICON_THEME_DARK, ICON_THEME_LIGHT, ICON_THEME_SYSTEM } from '../components/Icon';
+import { ThemeMode } from '../infra/theme/ThemeModeController';
+
 import { Radius } from '../common/Radius';
 import { DockMotion } from '../common/DockMotion';
 import { dockContentInset } from '../components/Glass';
 import { HiddenMediaStore } from 'hidden_media';
 import { safeToast, safeAlert, safeActionSheet } from '../common/Toast';
+import { Haptics } from '../common/Haptics';
 
 interface ProfileEntry {
   icon: string;
@@ -39,9 +42,28 @@ export struct ProfilePage {
   @State hiddenEnabled: boolean = false;
   @State version: string = '1.6.119';
   @Prop @Watch('onActiveTick') activeTick: number = 0;
+  @StorageProp('themeMode') themeMode: string = 'system';
+  @State themeA11y: string = '';
+  @State themeToast: string = '';
 
   aboutToAppear(): void {
     this.reload();
+    this.syncThemeUi();
+  }
+
+  private syncThemeUi(): void {
+    this.themeMode = AppState.get().theme;
+    this.themeA11y = I18n.tf('theme_mode_a11y', '主题：%s', AppState.get().themeLabel());
+    this.themeToast = I18n.tf('theme_mode_toast', '主题：%s', AppState.get().themeLabel());
+  }
+
+  /** 三态循环：跟随系统 → 浅色 → 深色 → 跟随系统（底层 ThemeModeController 持久化）。 */
+  private async cycleThemeMode(): Promise<void> {
+    Haptics.light();
+    const next: ThemeMode = this.themeMode === 'system' ? 'light' : (this.themeMode === 'light' ? 'dark' : 'system');
+    await AppState.get().setTheme(next);
+    this.syncThemeUi();
+    safeToast(this.getUIContext(), this.themeToast);
   }
 
   onActiveTick(): void {
@@ -84,7 +106,7 @@ export struct ProfilePage {
     const settings: ProfileEntry = {
       icon: ICON_SETTINGS,
       title: I18n.t('profile_entry_settings', '设置'),
-      subtitle: I18n.t('profile_entry_settings_sub', '内容过滤、外观、下载、AI 翻译'),
+      subtitle: I18n.t('profile_entry_settings_sub', '内容过滤、显示、下载、AI 翻译'),
       action: ROUTE_SETTINGS,
       badge: '',
     };
@@ -213,14 +235,32 @@ export struct ProfilePage {
         .backgroundColor(Theme.bgPage)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       Column() {
-        Text(I18n.t('profile_title', '我的'))
-          .fontSize($r('sys.float.ohos_id_text_size_headline6'))
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Theme.textPrimary)
-          .width('100%')
-          // 标题与下方 680vp 居中的列表同宽同左缘：窄屏铺满，横屏随列表一起收窄居中。
-          .constraintSize({ maxWidth: 680 })
-          .padding({ left: 16, right: 16, top: 12, bottom: 8 })
+        Row() {
+          Text(I18n.t('profile_title', '我的'))
+            .fontSize($r('sys.float.ohos_id_text_size_headline6'))
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Theme.textPrimary)
+            .layoutWeight(1)
+          // 主题三态开关（唯一入口）：浅色 / 深色 / 跟随系统；紧凑图标控件，避让状态栏与挖孔。
+          Row() {
+            Icon({ name: this.themeMode === 'light' ? ICON_THEME_LIGHT : (this.themeMode === 'dark' ? ICON_THEME_DARK : ICON_THEME_SYSTEM), iconSize: 18, color: Theme.accent })
+          }
+          .width(40)
+          .height(40)
+          .justifyContent(FlexAlign.Center)
+          .alignItems(VerticalAlign.Center)
+          .borderRadius(Radius.capsule)
+          .border({ width: 1, color: Theme.cardBorder })
+          .backgroundColor(Theme.glass)
+          .accessibilityText(this.themeA11y)
+          .onClick(() => {
+            this.cycleThemeMode();
+          })
+        }
+        .width('100%')
+        // 标题与下方 680vp 居中的列表同宽同左缘：窄屏铺满，宽窗口随列表一起收窄居中。
+        .constraintSize({ maxWidth: 680 })
+        .padding({ left: 16, right: 16, top: 12, bottom: 8 })
 
         List() {
           // ---- Large user profile card (24vp) ----

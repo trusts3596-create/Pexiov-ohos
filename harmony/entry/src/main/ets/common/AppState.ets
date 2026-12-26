@@ -3,15 +3,33 @@ import { ConfigurationConstant } from '@kit.AbilityKit';
 import { core, parseContentSettings, parseIllusts, parseJson } from './Bridge';
 import { Prefs } from './Prefs';
 import { I18n } from './I18n';
+import { ThemeModeController, ThemeMode, ThemeStorage } from '../infra/theme/ThemeModeController';
+
 import { ImageLoader } from './ImageLoader';
 import { ContentSettings, Illust, MuteEntryJson } from './Types';
 import { AuthService } from '../services/AuthService';
 import { Theme } from '../components/Glass';
 
+/** Prefs 适配：ThemeStorage 具体实现（ArkTS 要求显式类型）。 */
+class PrefsThemeStorage implements ThemeStorage {
+  getString(key: string, def: string): Promise<string> {
+    return Prefs.getString(key, def);
+  }
+
+  putString(key: string, value: string): Promise<void> {
+    return Prefs.putString(key, value);
+  }
+
+  remove(key: string): Promise<void> {
+    return Prefs.remove(key);
+  }
+}
+
 const KEY_R18: string = 'content.r18';
 const KEY_R18G: string = 'content.r18g';
 const KEY_AI_CONTENT: string = 'content.showAi';
 const KEY_COLUMNS: string = 'ui.columns';
+// 旧键仅由 ThemeModeController.init 读取做一次性迁移，本文件不再写入。
 const KEY_THEME: string = 'ui.theme';
 const KEY_RENAME: string = 'download.renamed';
 const KEY_BY_TYPE: string = 'download.byType';
@@ -50,7 +68,7 @@ export class AppState {
   r18g: boolean = false;
   showAi: boolean = true;
   columns: number = 2;
-  theme: string = 'dark';
+  theme: string = 'system';
   downloadRenamed: boolean = true;
   downloadByType: boolean = true;
   aiEnabled: boolean = false;
@@ -90,7 +108,7 @@ export class AppState {
     this.r18g = await Prefs.getBool(KEY_R18G, false);
     this.showAi = await Prefs.getBool(KEY_AI_CONTENT, true);
     this.columns = await Prefs.getInt(KEY_COLUMNS, 2);
-    this.theme = await Prefs.getString(KEY_THEME, 'dark');
+    this.theme = await AppState.themeStorageInit();
     this.downloadRenamed = await Prefs.getBool(KEY_RENAME, true);
     this.downloadByType = await Prefs.getBool(KEY_BY_TYPE, true);
     this.aiEnabled = await Prefs.getBool(KEY_AI_ENABLED, false);
@@ -156,13 +174,23 @@ export class AppState {
   }
 
   async updateAppearance(columns: number, theme: string): Promise<void> {
+    // 外观仅剩「作品列数」；主题三态已由「我的」右上角开关经 ThemeModeController 管理。
     this.columns = Math.max(1, Math.min(5, Math.round(columns)));
-    this.theme = theme;
     await Prefs.putInt(KEY_COLUMNS, this.columns);
-    await Prefs.putString(KEY_THEME, this.theme);
   }
 
   // ---------- theme (dark / light / follow system) ----------
+
+  /** 旧偏好迁移 + 由底层 ThemeModeController 读取三态（system 为默认，COLOR_MODE_NOT_SET）。 */
+  private static async themeStorageInit(): Promise<string> {
+    try {
+      const storage: ThemeStorage = new PrefsThemeStorage();
+      const mode: ThemeMode = await ThemeModeController.init(storage);
+      return mode;
+    } catch (e) {
+      return 'system';
+    }
+  }
 
   private resolveIsDark(): boolean {
     if (this.theme === 'light') {
@@ -212,28 +240,35 @@ export class AppState {
   applyTheme(): void {
     this.applyResourceColorMode();
     Theme.setLight(!this.resolveIsDark());
+    // 发布当前三态到 AppStorage：「我的」右上角开关与其所有权重共用同一来源。
+    AppStorage.setOrCreate<string>('themeMode', this.theme);
     const current = AppStorage.get<number>('themeTick');
     AppStorage.setOrCreate('themeTick', (current === undefined ? 0 : current) + 1);
   }
 
   async setTheme(mode: string): Promise<void> {
-    this.theme = mode === 'light' || mode === 'system' ? mode : 'dark';
-    await Prefs.putString(KEY_THEME, this.theme);
+    // 三态统一交给底层 ThemeModeController：只接受 system / light / dark，非法值回退 system。
+    let next: ThemeMode = 'system';
+    if (mode === 'light' || mode === 'dark' || mode === 'system') {
+      next = mode;
+    }
+    try {
+      const applied: ThemeMode = await ThemeModeController.set(next);
+      this.theme = applied;
+    } catch (e) {
+      this.theme = next;
+    }
+    AppStorage.setOrCreate<string>('themeMode', this.theme);
     this.applyTheme();
   }
 
   themeLabel(): string {
-    if (this.theme === 'light') {
-      return I18n.t('settings_theme_light', '浅色');
-    }
-    if (this.theme === 'system') {
-      return I18n.t('settings_theme_system', '跟随系统');
-    }
-    return I18n.t('settings_theme_dark', '深色');
+    return I18n.t(ThemeModeController.labelKey(this.theme as ThemeMode), this.theme === 'light' ? '浅色' : (this.theme === 'dark' ? '深色' : '跟随系统'));
   }
 
   /** Called when the system configuration changes (e.g. system dark mode toggled). */
   refreshSystemTheme(): void {
+    ThemeModeController.onSystemChange(this.resolveIsDark());
     if (this.theme === 'system') {
       this.applyTheme();
     }

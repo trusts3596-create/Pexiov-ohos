@@ -26,6 +26,9 @@ export const ICON_CLOSE: string = 'xmark';
 export const ICON_EXPAND_LESS: string = 'chevron_up';
 export const ICON_EXPAND_MORE: string = 'chevron_down';
 export const ICON_PLAY: string = 'play_fill';
+export const ICON_THEME_SYSTEM: string = 'circle_lefthalf_inset_filled';
+export const ICON_THEME_LIGHT: string = 'sun_max';
+export const ICON_THEME_DARK: string = 'moon';
 
 /** Maps an icon key to its official system symbol resource. */
 export function symbolOf(name: string): Resource {
@@ -68,6 +71,12 @@ export function symbolOf(name: string): Resource {
       return $r('sys.symbol.chevron_down');
     case ICON_PLAY:
       return $r('sys.symbol.play_fill');
+    case ICON_THEME_SYSTEM:
+      return $r('sys.symbol.circle_lefthalf_inset_filled');
+    case ICON_THEME_LIGHT:
+      return $r('sys.symbol.sun_max');
+    case ICON_THEME_DARK:
+      return $r('sys.symbol.moon');
     default:
       return $r('sys.symbol.xmark');
   }

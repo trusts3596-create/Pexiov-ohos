@@ -35,7 +35,6 @@ export struct SettingsPage {
   @State r18g: boolean = false;
   @State showAi: boolean = true;
   @State columns: number = 2;
-  @State theme: string = 'dark';
   @State downloadRenamed: boolean = true;
   @State downloadByType: boolean = true;
 
@@ -67,7 +66,6 @@ export struct SettingsPage {
     this.r18g = this.state.r18g;
     this.showAi = this.state.showAi;
     this.columns = this.state.columns;
-    this.theme = this.state.theme;
     this.downloadRenamed = this.state.downloadRenamed;
     this.downloadByType = this.state.downloadByType;
     this.aiEnabled = this.state.aiEnabled;
@@ -120,7 +118,7 @@ export struct SettingsPage {
   }
 
   private async applyColumns(delta: number): Promise<void> {
-    await this.state.updateAppearance(this.columns + delta, this.theme);
+    await this.state.updateAppearance(this.columns + delta, this.state.theme);
     this.columns = this.state.columns;
     safeToast(this.getUIContext(), I18n.tf('settings_columns_changed', '列数：%d（重新进入列表页生效）', this.columns));
   }
@@ -199,14 +197,6 @@ export struct SettingsPage {
     });
   }
 
-  private async cycleTheme(): Promise<void> {
-    const order: string[] = ['dark', 'light', 'system'];
-    const idx = order.indexOf(this.state.theme);
-    const next = order[(idx + 1) % order.length];
-    await this.state.setTheme(next);
-    this.theme = this.state.theme;
-    safeToast(this.getUIContext(), I18n.tf('settings_theme_toast', '主题：%s', this.state.themeLabel()));
-  }
 
   private async setDockBlurMode(mode: string): Promise<void> {
     const normalized = normalizeDockBlurMode(mode);
@@ -354,9 +344,9 @@ export struct SettingsPage {
       .clip(true)
       .divider(this.groupDivider())
 
-      // ================= 外观 =================
+      // ================= 显示（仅作品列数；主题已迁到「我的」右上角） =================
       ListItem() {
-        this.sectionTitle(I18n.t('settings_section_appearance', '外观'))
+        this.sectionTitle(I18n.t('settings_section_display', '显示'))
       }
       ListItemGroup() {
         ListItem() {
@@ -382,11 +372,7 @@ export struct SettingsPage {
           .width('100%')
           .padding({ left: 16, right: 10, top: 11, bottom: 11 })
         }
-        ListItem() {
-          this.linkRow(I18n.t('settings_theme', '主题'), I18n.t('settings_theme_sub', '点击切换：深色 → 浅色 → 跟随系统'), () => {
-            this.cycleTheme();
-          })
-        }
+
         ListItem() {
           Row() {
             Column({ space: 4 }) {

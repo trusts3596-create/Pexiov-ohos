@@ -107,7 +107,7 @@
     { "name": "profile_entry_downloads", "value": "下载队列" },
     { "name": "profile_entry_downloads_sub", "value": "批量保存原图、暂停与重试" },
     { "name": "profile_entry_settings", "value": "设置" },
-    { "name": "profile_entry_settings_sub", "value": "内容过滤、外观、下载、AI 翻译" },
+    { "name": "profile_entry_settings_sub", "value": "内容过滤、显示、下载、AI 翻译" },
     { "name": "profile_entry_history", "value": "浏览历史" },
     { "name": "profile_entry_history_sub", "value": "最近浏览的作品，点击查看详情" },
     { "name": "profile_entry_hidden", "value": "隐藏媒体" },
@@ -134,15 +134,8 @@
     { "name": "settings_r18g_sub", "value": "开启 G 会自动开启 R-18；关闭 R-18 会自动关闭 G" },
     { "name": "settings_show_ai", "value": "显示 AI 生成内容" },
     { "name": "settings_show_ai_sub", "value": "关闭后过滤 AI 标记作品" },
-    { "name": "settings_section_appearance", "value": "外观" },
     { "name": "settings_columns", "value": "作品列数" },
     { "name": "settings_columns_changed", "value": "列数：%d（重新进入列表页生效）" },
-    { "name": "settings_theme", "value": "主题" },
-    { "name": "settings_theme_sub", "value": "点击切换：深色 → 浅色 → 跟随系统" },
-    { "name": "settings_theme_toast", "value": "主题：%s" },
-    { "name": "settings_theme_dark", "value": "深色" },
-    { "name": "settings_theme_light", "value": "浅色" },
-    { "name": "settings_theme_system", "value": "跟随系统" },
     { "name": "settings_dock_blur", "value": "Dock 模糊度" },
     { "name": "settings_dock_blur_sub", "value": "官方 backgroundBlurStyle 档位：关闭 / 均衡(默认) / 磨砂" },
     { "name": "settings_dock_blur_off", "value": "关闭" },
@@ -354,6 +347,12 @@
     { "name": "search_history_delete_a11y", "value": "删除 %s" },
     { "name": "type_illust", "value": "插画" },
     { "name": "type_manga", "value": "漫画" },
-    { "name": "type_ugoira", "value": "动图" }
+    { "name": "type_ugoira", "value": "动图" },
+    { "name": "theme_mode_light", "value": "浅色" },
+    { "name": "theme_mode_dark", "value": "深色" },
+    { "name": "theme_mode_system", "value": "跟随系统" },
+    { "name": "theme_mode_a11y", "value": "主题：%s" },
+    { "name": "theme_mode_toast", "value": "主题：%s" },
+    { "name": "settings_section_display", "value": "显示" }
   ]
 }

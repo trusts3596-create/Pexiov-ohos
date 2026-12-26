@@ -2,6 +2,24 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-26（第五十九轮）— 收口：底部 infra 四库 + Profile 右上角主题三态 + Settings 去 Theme + 词条治理
+
+- **前置**：读本地 `.codex/skills/harmonyos-agent-skills`（`00-rules/rules.md`：ArkTS 严格类型 / 状态代际 / 路由 / 组件属性约束）+ 克隆并读三个社区 skills 仓库（GitCode harmonyos-agent-skills、GitHub linhay/harmony-next.skills、CoreyLyn/harmonyos-skills）；检索仓库既有约束（`common/Prefill.ets` 的 MAX_VALUE_LEN=200、白名单、占位符、锁定字段、不覆盖用户内容；`I18n.ets` 回退口径；`AppState` 的 COLOR_MODE_NOT_SET 语义）；上游 `Rinrroy/Pexiov` 只读对齐。
+- **底层库 `harmony/entry/src/main/ets/infra/`（新增，含 FILL 占位）**：
+  - `extensions/GripCapabilityGuard.ets`：运行时能力探测、120ms 防抖、辅助高亮（`shouldHighlight(scope)`）、永不吞点击、失败一律回落到 holdingHand=0；已接管 `Index` 的 start/stop（不再与光感材质开关耦合）。
+  - `extensions/PrefillConstraintEngine.ets`：`PrefillProvider` + 本地约束校验器（白名单 / 占位符 / 长度 200 / 控制字符 / 裸 key / 锁定字段保护 / 失败回退基准值）+ `PrefillSourceRegistry`。
+  - `theme/ThemeModeController.ets`：三态 `system | light | dark`、持久化键 `infra.theme.mode`、旧 `ui.theme` 一次性迁移（仅 light 迁移，默认保持 `system`/COLOR_MODE_NOT_SET）、`onSystemChange` 同步、异常回退 system。
+  - `i18n/I18nRegistry.ets`：统一解析、占位符一致性、缺失/孤儿 key 审计、长词截断（MAX 200 + …）、受控预填补全（走 PrefillConstraintEngine）、主题三态词条与已移除 settings_theme* 孤儿清单。
+  - `media-net/MediaNetClient.ets`：URL 规范化（thumb/detail/original）、内存 LRU + 磁盘 + in-flight 合并、API/CDN 通道隔离（CDN_CHANNEL_ID）、滑动暂停预取、并发上限 6、单卡重试 1、熔断（3 连失败/30s）、缓存兜底、宽高比锁占位 `aspectPlaceholderHeight`。
+  - `FeatureSlots.ets`：`FEATURE_SLOT` 模板 + 已登记扩展位（i18nNamespace / prefillProviderId / gripEnabled / themeModeSupport / mediaTier / allowFallbackCache）。
+- **「我的 / Profile」**：右上角新增紧凑三态主题开关（`circle_lefthalf_inset_filled` / `sun_max` / `moon`，SDK 真实符号并已注册 `Icon.ets` 映射；无文字，40vp 圆角按钮，避让状态栏/挖孔），点按走 `AppState.setTheme → ThemeModeController`，带 toast 与无障碍文案。设置卡片副标题「外观」→「显示」。
+- **「设置 / Settings」**：移除 Theme 行、`cycleTheme` 方法与 `theme` state；段名「外观」→「显示」（新 key `settings_section_display`）；`AppState.updateAppearance` 不再写旧 `ui.theme`。
+- **词条治理（base/zh_CN/en_US 各 354 条）**：删 6 个孤儿 `settings_theme*` + `settings_section_appearance`；新增 `theme_mode_light/dark/system/a11y/toast` 与 `settings_section_display`；`profile_entry_settings_sub` 改为「内容过滤、显示、下载、AI 翻译」/「Content filter, display, downloads, AI translation」；保持原单行 JSON 格式（diff 最小）。
+- **播放器残留**：隐藏媒体来源页占位文案「播放列表地址」→「HLS 地址」；词条已是「独立媒体库 / 媒体源管理」，无「播放器」字样。
+- **默认主题**：`AppState.theme` 字段默认 `'dark'` → `'system'`；`applyTheme` 发布 `themeMode` 到 AppStorage 供 Profile 开关同步。
+- **验证**：`hvigorw assembleHap`（debug）BUILD SUCCESSFUL；装模拟器 LMR-AL00 实测：Profile 右上角 sun→moon→half 循环切换（浅/深/system 三态，整页即时换色）、设置页无 Theme 行且段名为 Display、推荐页无文字刷新图标与 4 槽 Dock 正常。截图 `D:\12.21\.shots\r59_profile.jpeg`、`r59_theme_next.jpeg`、`r59_theme_system.jpeg`、`r59_settings.jpeg`。
+- **未触及**：`shared/` FFI（libkn.so 保持 12-22 版）；搜索分段/Dock 收敛为既有实现（双分段已 `clip(true)`+`flexShrink(1)`，编辑态已 `layoutWeight(1)` + Cancel `flexShrink(0)` + 省略号）。
+
 ## 2026-12-26（第五十八轮）— 审查 + 本地化填充/翻译预留下沉共享层 + 横屏弃用标记
 
 - **横屏适配：完全放弃并标记**。代码审查确认活动代码已无横屏分支（`module.json5` 锁定 `orientation: portrait`，无 `landscape`/`sideRail`/600vp 切换）；仅剩 3 处注释仍提 Side Rail，已统一改为「已弃用（不维护、不复测）」（`DockSwitch.ets`、`DockHdsNative.ets`、`Glass.ets`）。`windowWidthVp` 保留作竖屏容器宽度/网格列数用途。

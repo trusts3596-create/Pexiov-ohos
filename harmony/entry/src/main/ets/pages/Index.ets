@@ -20,7 +20,7 @@ import {
 import { HeroAnchor } from '../common/Hero';
 import { Motion } from '../common/Motion';
 import { AmbientLight } from '../common/AmbientLight';
-import { AdaptiveHand } from '../common/AdaptiveHand';
+import { GripCapabilityGuard } from '../infra/extensions/GripCapabilityGuard';
 import { Prefs } from '../common/Prefs';
 import { normalizeDockBlurMode } from '../common/DockBlur';
 import { DownloadManager } from '../services/DownloadManager';
@@ -143,8 +143,9 @@ struct Index {
       AppStorage.setOrCreate('showMineFavorites', showMineFavorites ? 1 : 0);
       if (ambientOn) {
         AmbientLight.start();
-        AdaptiveHand.start();
       }
+      // 智感握持：独立于光感材质开关，仅做辅助高亮（能力不支持时自动旁路）。
+      GripCapabilityGuard.start();
       AppState.get().applyTheme();
       await DownloadManager.init(this.context);
       await HiddenMediaStore.get().init(this.context);
@@ -160,7 +161,7 @@ struct Index {
 
   aboutToDisappear(): void {
     AmbientLight.stop();
-    AdaptiveHand.stop();
+    GripCapabilityGuard.stop();
     if (this.mainWindow !== undefined) {
       try {
         this.mainWindow.off('avoidAreaChange');

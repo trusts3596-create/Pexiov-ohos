@@ -107,7 +107,7 @@
     { "name": "profile_entry_downloads", "value": "Download queue" },
     { "name": "profile_entry_downloads_sub", "value": "Batch-save originals, pause and retry" },
     { "name": "profile_entry_settings", "value": "Settings" },
-    { "name": "profile_entry_settings_sub", "value": "Content filter, appearance, downloads, AI translation" },
+    { "name": "profile_entry_settings_sub", "value": "Content filter, display, downloads, AI translation" },
     { "name": "profile_entry_history", "value": "History" },
     { "name": "profile_entry_history_sub", "value": "Recently viewed artworks, tap to open details" },
     { "name": "profile_entry_hidden", "value": "Hidden media" },
@@ -134,15 +134,8 @@
     { "name": "settings_r18g_sub", "value": "Enabling R-18G enables R-18; disabling R-18 disables R-18G" },
     { "name": "settings_show_ai", "value": "Show AI-generated content" },
     { "name": "settings_show_ai_sub", "value": "When off, AI-tagged artworks are filtered" },
-    { "name": "settings_section_appearance", "value": "Appearance" },
     { "name": "settings_columns", "value": "Grid columns" },
     { "name": "settings_columns_changed", "value": "Columns: %d (takes effect on re-entering list pages)" },
-    { "name": "settings_theme", "value": "Theme" },
-    { "name": "settings_theme_sub", "value": "Tap to cycle: Dark → Light → Follow system" },
-    { "name": "settings_theme_toast", "value": "Theme: %s" },
-    { "name": "settings_theme_dark", "value": "Dark" },
-    { "name": "settings_theme_light", "value": "Light" },
-    { "name": "settings_theme_system", "value": "Follow system" },
     { "name": "settings_dock_blur", "value": "Dock blur" },
     { "name": "settings_dock_blur_sub", "value": "Official backgroundBlurStyle steps: Off / Balanced (default) / Frosted" },
     { "name": "settings_dock_blur_off", "value": "Off" },
@@ -354,6 +347,12 @@
     { "name": "search_history_delete_a11y", "value": "Remove %s" },
     { "name": "type_illust", "value": "Illustration" },
     { "name": "type_manga", "value": "Manga" },
-    { "name": "type_ugoira", "value": "Ugoira" }
+    { "name": "type_ugoira", "value": "Ugoira" },
+    { "name": "theme_mode_light", "value": "Light" },
+    { "name": "theme_mode_dark", "value": "Dark" },
+    { "name": "theme_mode_system", "value": "Follow system" },
+    { "name": "theme_mode_a11y", "value": "Theme: %s" },
+    { "name": "theme_mode_toast", "value": "Theme: %s" },
+    { "name": "settings_section_display", "value": "Display" }
   ]
 }
