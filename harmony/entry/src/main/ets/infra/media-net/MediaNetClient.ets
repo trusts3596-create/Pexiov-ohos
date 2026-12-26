@@ -162,6 +162,14 @@ export class MediaNetClient {
    */
   static async load(raw: string, tier: MediaTier, allowFallbackCache: boolean = true): Promise<ArrayBuffer | undefined> {
     const key: string = normalizeMediaUrl(raw, tier);
+    return MediaNetClient.loadWithKey(key, allowFallbackCache);
+  }
+
+  /**
+   * 以调用方已规范化的 key 直接拉取（不重写 CDN 路径）：供 ImageLoader 接线复用，
+   * 保证已由 ImageLoader 规范化过的完整 URL（含真实尺寸段）原样请求，只共享缓存/并发/重试/熔断管线。
+   */
+  static async loadWithKey(key: string, allowFallbackCache: boolean = true): Promise<ArrayBuffer | undefined> {
     if (key.length === 0) {
       return undefined;
     }

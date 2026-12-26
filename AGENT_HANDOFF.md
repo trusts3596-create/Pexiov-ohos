@@ -49,6 +49,7 @@
 - 第五十八轮（2026-12-26，审查 + 底层下沉，`4c35c3f`）：活动代码无横屏分支、3 处 Side Rail 注释改「已弃用」；`shared/translation/Prefill.kt` 新增 Kotlin 底层 `PrefillGuard`/`Prefill`/`TranslationBatch`（翻译批处理预留），JVM 单测 4/4 通过；**FFI 暴露未完成**：akinterop 1.2.0 KSP 生成源集在清 bridge build 目录后无法进入编译（原始桥接同样复现），`libkn.so` 保持 12-22 版；ArkTS 侧仍用同口径 `Prefill.ets`。鸿蒙 debug 构建通过。
 - 第五十九轮（2026-12-26，收口）：新增 `harmony/entry/src/main/ets/infra/{extensions,theme,i18n,media-net}` 四库 + `FeatureSlots.ets`（FILL 模板）；「我的」右上角三态主题开关为唯一主题入口（Profile `themeMode`/`themeA11y`/`themeToast`，AppState 默认 `system`），Settings 移除 Theme 并改「显示」段；词条治理删 7 孤儿加 6 新（各 354 条）；`Index` 握持改走 `GripCapabilityGuard`；隐藏媒体占位文案去播放器字样；`hvigorw assembleHap` 通过并模拟器实测三态切换/设置页正常（`r59_*.jpeg`）。`shared/` FFI 未动。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
+- 第六十轮（2026-12-27）：MediaNetClient→ImageLoader 最小接线（wireMediaNet 适配器 + loadWithKey 直通，不改写 CDN 路径；ImageLoader 保留 PixelMap/pin/状态）；GlassBackground/Index/Navigation 背景改 bgPage 统一状态栏安全区底色，header/dock scrim 深色对齐 Profile 卡片表面族（#A6202224 / 202224）；Kotlin Prefill/TranslationBatch 的 FFI 暴露与 KSP 源集修复按要求暂缓（libkn.so 保持 12-22）；hvigor debug 构建通过，模拟器四页浅/深色实测（r60_*.jpeg）。
 - 下一步任务：见 E 节
 
 > 接手 Agent 必须先读 `HARMONYOS_MIGRATION.md`，再读本文件，然后检查 Git 状态并按 E 节继续。发现文档与代码不一致时，以实际代码和构建结果为准，并更新本文件。

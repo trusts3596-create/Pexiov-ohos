@@ -934,7 +934,7 @@ struct Index {
             .mode(NavigationMode.Stack)
             .hideTitleBar(true)
             .navDestination(this.destinationBuilder)
-            .backgroundColor(Theme.bgPrimary)
+            .backgroundColor(Theme.bgPage)
             .width('100%')
             .height('100%')
           }
@@ -946,7 +946,8 @@ struct Index {
     }
     .width('100%')
     .height('100%')
-    // 根容器铺与页面一致的官方背景色：状态栏避让区与主体同色，消除浅色顶部白条割裂。
-    .backgroundColor(Theme.bgPrimary)
+    // 统一状态栏安全区：根容器 = 页面底色（bgPage，与「我的」页底同色），
+    // 顶部 padding=topInset 让内容避让状态栏/挖孔，而其外露出的状态栏区域与页面底同色，消除顶栏割裂。
+    .backgroundColor(Theme.bgPage)
   }
 }

@@ -533,3 +533,11 @@
 ## 2026-12-21（第一~三轮）— 审计、工程搭建、核心功能
 - 共享层 KMP（core/models/pixiv-api/repository/translation/download/ohos-bridge，`PexiovCore` FFI）；ArkTS 客户端与隐藏媒体 HAR；签名 HAP 上模拟器首页渲染；见 `docs/dependency-audit.md`、`docs/architecture.md`、`docs/migration-status.md`。
 - 横屏详情收口（`r26`）：详情主图改适配框（宽上限 760vp 居中、横屏保底高 250vp、高上限 520 或 `windowHeightVp*0.62`），Image `100%×100% ImageFit.Cover` 填充外层单次 `Radius.medium + clip`（新增 `coverRatio/coverWidth/coverHeight`，`initCoverRatio` 在 seed 与 merged 更新）；底部内容 padding 提至 `72 + max(ind,16)` 保留相关推荐与手势条间距；侧栏保持透明沉浸、底部手势条避让已含于列表 `dockContentInset` 与侧栏 bottom padding。
+## 2026-12-27（第六十轮）— 最小接线 MediaNetClient + 状态栏/Dock 视觉统一
+
+- **MediaNetClient → ImageLoader 最小接线**（`common/ImageLoader.ets`，+96/−64）：`init` 调 `wireMediaNet()`，注入 `ImageMediaFetcher`（复用 `ImageLoader.imageHeaders()` 并合并 MediaNetClient 的 Referer/超时）与 `ImageDiskAdapter`（复用既有 cacheDir 读写）；`loadScoped` 改为 `MediaNetClient.loadWithKey(key, true)`（内存字节 LRU → 磁盘 → in-flight 合并 → 网络，含重试/并发上限 6/熔断/`allowFallbackCache`），ImageLoader 仍负责 PixelMap 解码、pin/unpin、状态机与 `tierOf`/`normalizedKeyOf` 辅助。
+- `infra/media-net/MediaNetClient.ets` 增 `loadWithKey(key, allowFallbackCache)`：不重写 CDN 路径（ImageLoader 已规范化的真实尺寸 URL 原样请求），只复用缓存/并发/重试/熔断管线；`load(raw, tier)` 仍保留规范化入口。
+- **状态栏安全区 + Dock 材质统一（对齐 Profile 层级）**：`GlassBackground`/`Index` 根与 `Navigation` 背景 `bgPrimary` → `bgPage`（`sys.color.background_secondary`，与「我的」页底同色）——顶部 padding=topInset 外露的状态栏区域与页面底同色，消除顶栏割裂；`Theme.headerScrim`/`Theme.dockScrim` 深色 `#A6000000` → `#A6202224`，`DockBlur.dockScrimFor/dockSurfaceFor` 深色 hex `000000` → `202224`（与 Profile 卡片表面 `comp_background_primary` 同族），浅色保持白；Dock 仍 capsule 圆角、0.5vp 发丝边。
+- **暂不合并（按要求）**：Kotlin `Prefill`/`TranslationBatch` 的 FFI 暴露与 `akinterop` KSP 源集修复；`libkn.so` 保持 12-22 版本不动。本地约束兜底（ArkTS `PrefillConstraintEngine`/`Prefill.ets` 与 `PrefillGuard` 校验）保持可用。
+- **Profile 副标题核对**：Settings 副标题中英均不含 theme/外观；`theme_mode_*` 与 `settings_section_display` 词条三语齐全；en_US 无 CJK 混排（0 条）。
+- **验证**：`hvigorw assembleHap`（debug）BUILD SUCCESSFUL；模拟器 LMR-AL00 实测：Feed/Ranking/Search/Profile 四页在浅色/深色下渲染正常，Feed 图片经新管线加载成功，主题开关三态循环正常，设置页无 Theme 入口（截图 `D:\12.21\.shots\r60_*.jpeg`）。

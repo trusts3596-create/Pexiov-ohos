@@ -135,7 +135,8 @@ export class Theme {
 
   /** Dock 轻量同色系兜底：与页面底色一致（浅白/暗黑）的低不透明度着色，配合官方 backgroundBlurStyle。 */
   static get dockScrim(): string {
-    return Theme.light ? '#A6FFFFFF' : '#A6000000';
+    // 与「我的」卡片表面同族：浅色白 / 深色 comp_background_primary 近似 #202224（65% 透明度）。
+    return Theme.light ? '#A6FFFFFF' : '#A6202224';
   }
 
   /** Dock 边缘边界：压卡时收一点边（避免硬边），浅色半透明深边 / 暗色半透明亮边各降一档。 */
@@ -173,7 +174,8 @@ export class Theme {
 
   /** 顶栏材质兜底色：与页面底色同色系（浅白/暗黑）的低不透明度着色，消除顶栏与内容色差。 */
   static get headerScrim(): string {
-    return Theme.light ? '#A6FFFFFF' : '#A6000000';
+    // 顶栏与 Dock 同 scrim 规范：浅色白 / 深色表面族（与底部胶囊一致，消除顶/底割裂）。
+    return Theme.light ? '#A6FFFFFF' : '#A6202224';
   }
 
   /** 顶栏下缘羽化渐变终点（同 RGB 全透明，实现自然渐隐过渡）。 */
@@ -200,7 +202,7 @@ export struct GlassBackground {
     Column()
       .width('100%')
       .height('100%')
-      .backgroundColor(Theme.bgPrimary)
+      .backgroundColor(Theme.bgPage)
       // Extend the page background into the system status bar / gesture-navigation areas
       // (immersive layout); layout of interactive content stays inside the safe area.
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])

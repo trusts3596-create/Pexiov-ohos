@@ -100,7 +100,9 @@ export function dockScrimFor(mode: string, light: boolean, ambientOn: boolean, a
     }
   }
   alpha = Math.max(92, Math.min(235, Math.round(alpha)));
-  const hex = light ? 'FFFFFF' : '000000';
+  // 深色底取「我的」页卡片表面同色系（comp_background_primary ≈ #202224），使 Dock 与 Profile 层级同族；
+  // 浅色保持白色（Profile 卡片/页面同为白系）。
+  const hex = light ? 'FFFFFF' : '202224';
   return '#' + alpha.toString(16).padStart(2, '0').toUpperCase() + hex;
 }
 
@@ -123,6 +125,6 @@ export function dockSurfaceFor(mode: string, light: boolean, ambientOn: boolean,
     }
   }
   alpha = Math.max(56, Math.min(200, Math.round(alpha)));
-  const hex = light ? 'FFFFFF' : '000000';
+  const hex = light ? 'FFFFFF' : '202224';
   return '#' + alpha.toString(16).padStart(2, '0').toUpperCase() + hex;
 }

@@ -4,6 +4,7 @@ import { fileIo as fs } from '@kit.CoreFileKit';
 import { fetchBytesWithStatus, FetchOutcome } from './Http';
 import { core } from './Bridge';
 import { HttpRequestSpec } from './Types';
+import { MediaDiskCache, MediaFetchOutcome, MediaFetcher, MediaNetClient, MediaTier, normalizeMediaUrl } from '../infra/media-net/MediaNetClient';
 
 /**
  * Image loader: normalized-URL memory LRU + disk cache + in-flight request coalescing.
@@ -57,6 +58,43 @@ export class ImageLoader {
     } catch (e) {
       ImageLoader.diskDir = undefined;
     }
+    ImageLoader.wireMediaNet();
+  }
+
+  /** 最小接线：网络取字节/磁盘/内存字节缓存/并发重试交底层 MediaNetClient（ImageLoader 仍负责 PixelMap 解码与 pin/状态）。 */
+  private static wireMediaNet(): void {
+    MediaNetClient.init(new ImageMediaFetcher(), new ImageDiskAdapter());
+  }
+
+  static async mediaFetch(url: string, headers: Record<string, string>, timeoutMs: number): Promise<MediaFetchOutcome> {
+    const merged: Record<string, string> = ImageLoader.imageHeaders();
+    Object.keys(headers).forEach((k: string) => {
+      if (merged[k] === undefined) {
+        merged[k] = headers[k];
+      }
+    });
+    const outcome: FetchOutcome = await fetchBytesWithStatus(url, merged, timeoutMs);
+    const ok: boolean = outcome.bytes !== undefined && outcome.bytes.byteLength > 0;
+    return { ok: ok, bytes: outcome.bytes, status: outcome.status, error: outcome.error };
+  }
+
+  /** 从 URL 推断档位（thumb 小图 / detail 中图 / original 原图）；无法判断按 thumb。 */
+  static tierOf(url: string): MediaTier {
+    const u: string = url.trim().toLowerCase();
+    if (u.indexOf('/img-original/') >= 0) {
+      return 'original';
+    }
+    if (u.indexOf('/img-master/') >= 0 && u.indexOf('/c/') < 0) {
+      return 'detail';
+    }
+    return 'thumb';
+  }
+
+  /** 规范化 key：按档位对齐 MediaNetClient 的 URL 规范化（保证与底层缓存键一致）。 */
+  static normalizedKeyOf(url: string): string {
+    const t: MediaTier = ImageLoader.tierOf(url);
+    const norm: string = normalizeMediaUrl(url, t);
+    return ImageLoader.keyOf(norm.length > 0 ? norm : url);
   }
 
   static pin(url: string): void {
@@ -186,66 +224,28 @@ export class ImageLoader {
   }
 
   private static async loadScoped(key: string): Promise<image.PixelMap | undefined> {
-    // 1) 磁盘缓存命中（避免弱网/旋转后重复打网）。
-    const fromDisk = await ImageLoader.readDisk(key);
-    if (fromDisk !== undefined) {
-      const pm = await ImageLoader.decodeBytes(fromDisk, key);
+    // 沿用既有 PixelMap 解码与状态机；取字节统一走底层 MediaNetClient：
+    // 规范化 URL 缓存（内存字节 LRU → 磁盘 → in-flight 合并 → 网络，含重试/并发上限/熔断）+ 弱网降级（allowFallbackCache）。
+    const bytes: ArrayBuffer | undefined = await MediaNetClient.loadWithKey(key, true);
+    if (bytes !== undefined && bytes.byteLength > 0) {
+      const pm = await ImageLoader.decodeBytes(bytes, key);
       if (pm !== undefined) {
+        const fails = ImageLoader.failures.get(key) ?? 0;
+        if (fails > 0) {
+          ImageLoader.failures.delete(key);
+        }
         ImageLoader.states.set(key, 'loaded');
+        ImageLoader.lastError = '';
         return pm;
       }
-    }
-    // 2) 网络（带并发上限与重试）。
-    let attempt = 0;
-    let lastStatus = 0;
-    while (attempt <= RETRY_COUNT) {
-      if (attempt > 0) {
-        await ImageLoader.sleep(RETRY_BACKOFF_MS);
-      }
-      attempt += 1;
-      const ok = await ImageLoader.acquire();
-      if (!ok) {
-        ImageLoader.lastError = 'cancelled';
-        ImageLoader.states.set(key, 'failed');
-        return undefined;
-      }
-      let outcome: FetchOutcome = { status: 0, bytes: undefined, error: '' };
-      try {
-        outcome = await fetchBytesWithStatus(key, ImageLoader.imageHeaders(), TIMEOUT_MS);
-      } finally {
-        ImageLoader.release();
-      }
-      lastStatus = outcome.status;
-      if (outcome.bytes !== undefined && outcome.bytes.byteLength > 0) {
-        const pm = await ImageLoader.decodeBytes(outcome.bytes, key);
-        if (pm !== undefined) {
-          const fails = ImageLoader.failures.get(key) ?? 0;
-          // 成功：清失败计数 + 写磁盘缓存（异步，不阻塞上屏）。
-          if (fails > 0) {
-            ImageLoader.failures.delete(key);
-          }
-          ImageLoader.states.set(key, 'loaded');
-          ImageLoader.lastError = '';
-          ImageLoader.writeDisk(key, outcome.bytes);
-          return pm;
-        }
-        // 下载成功但解码失败：不再重试（内容/格式问题）。
-        break;
-      }
-      if (outcome.error.length > 0) {
-        ImageLoader.lastError = outcome.error;
-      }
-      // 4xx（除 429）：不必重试；5xx/超时/网络错误可退避重试一次。
-      if (outcome.status >= 400 && outcome.status < 500 && outcome.status !== 429) {
-        break;
-      }
+      // 下载成功但解码失败：内容/格式问题，不再重试。
+      ImageLoader.lastError = 'decode-failed';
+    } else {
+      ImageLoader.lastError = 'media-net-unavailable';
     }
     const fails = (ImageLoader.failures.get(key) ?? 0) + 1;
     ImageLoader.failures.set(key, fails);
     ImageLoader.states.set(key, 'failed');
-    if (lastStatus > 0 && ImageLoader.lastError.length === 0) {
-      ImageLoader.lastError = 'HTTP ' + lastStatus;
-    }
     return undefined;
   }
 
@@ -301,7 +301,7 @@ export class ImageLoader {
     return 'img_' + hash.toString(16) + '_' + key.length.toString(16) + '.bin';
   }
 
-  private static async readDisk(key: string): Promise<ArrayBuffer | undefined> {
+  static async readDisk(key: string): Promise<ArrayBuffer | undefined> {
     const dir = ImageLoader.diskDir;
     if (dir === undefined) {
       return undefined;
@@ -328,7 +328,7 @@ export class ImageLoader {
     }
   }
 
-  private static writeDisk(key: string, bytes: ArrayBuffer): void {
+  static writeDisk(key: string, bytes: ArrayBuffer): void {
     const dir = ImageLoader.diskDir;
     if (dir === undefined || bytes.byteLength === 0) {
       return;
@@ -403,6 +403,25 @@ interface DiskEntry {
   path: string;
   size: number;
   mtime: number;
+}
+
+/** MediaNetClient 的取字节适配器（带 ImageLoader 的 Referer/鉴权头与超时）。 */
+class ImageMediaFetcher implements MediaFetcher {
+  fetch(url: string, headers: Record<string, string>, timeoutMs: number): Promise<MediaFetchOutcome> {
+    return ImageLoader.mediaFetch(url, headers, timeoutMs);
+  }
+}
+
+/** MediaNetClient 的磁盘缓存适配器（复用 ImageLoader 既有 cacheDir 读写）。 */
+class ImageDiskAdapter implements MediaDiskCache {
+  read(key: string): Promise<ArrayBuffer | undefined> {
+    return ImageLoader.readDisk(key);
+  }
+
+  write(key: string, bytes: ArrayBuffer): Promise<void> {
+    ImageLoader.writeDisk(key, bytes);
+    return Promise.resolve();
+  }
 }
 
 /** 文件系统小工具（避免在不同页面重复写目录创建逻辑）。 */
