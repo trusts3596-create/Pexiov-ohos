@@ -3,7 +3,7 @@
 非官方 **HarmonyOS NEXT（API 26 / ArkTS / ArkUI）** pixiv 客户端，基于上游 [Rinrroy/Pexiov](https://github.com/Rinrroy/Pexiov) v1.6.119 移植：界面与平台能力使用 ArkTS/ArkUI 原生实现，不搬运 Compose 布局层级。
 
 - **维护者**：`trusts3596-create`；上游 Android 实现版权归 **Rinrroy 与 Pexiov 贡献者** 所有（AGPL-3.0，见 [LICENSE](LICENSE) / [NOTICE](NOTICE)）。
-- **双参考分工**：壳层/窗口/安全区/转场借鉴 [dev4harmony/PiliNara](https://github.com/dev4harmony/PiliNara) 的 `ohos` 分支思路；业务与全媒体契约对齐 [Rinrroy/Pexiov](https://github.com/Rinrroy/Pexiov) Android 上游（只读契约，不改上游工程）。
+- **实现说明**：鸿蒙原生 ArkUI 界面；壳层/窗口/安全区/转场参考 [dev4harmony/PiliNara](https://github.com/dev4harmony/PiliNara) 的 `ohos` 做法，业务、接口与图片加载规则对齐 [Rinrroy/Pexiov](https://github.com/Rinrroy/Pexiov) Android 上游（不改上游工程）。
 - **当前状态与遗留项**：见 [docs/harmony-ohos-closeout.md](docs/harmony-ohos-closeout.md)；与 Android 原版差异见 [DIFFERENCES.md](DIFFERENCES.md)。
 - 本项目与 pixiv 官方无关。数据来自 pixiv 公开网页接口与 app-api，请遵守 pixiv 服务条款并控制请求频率。
 
@@ -27,12 +27,6 @@ hvigorw.bat assembleHap --mode module -p product=default -p module=entry@default
 ```
 
 签名配置在 `harmony/.sign/` 本地生成且不入库。
-
-## 界面截图
-
-| 推荐 | 排行 | 搜索 | 我的 |
-| --- | --- | --- | --- |
-| <img src="docs/assets/ohos/arkui_portrait_recommend.jpg" width="180"> | <img src="docs/assets/ohos/arkui_portrait_ranking.jpg" width="180"> | <img src="docs/assets/ohos/arkui_portrait_search.jpg" width="180"> | <img src="docs/assets/ohos/arkui_portrait_profile.jpg" width="180"> |
 
 ## 功能
 
