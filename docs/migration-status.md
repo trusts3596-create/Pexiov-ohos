@@ -1,6 +1,6 @@
 # 迁移状态与阶段记录
 
-- 最近更新：2026-12-21（第十轮：最终收尾——Dock 滑块对齐修复、上游桌面图标转换、启动主题递归崩溃修复、弃用/未捕获调用清零；Clean + Debug 构建 0 error / 0 warning，Release 构建签名成功；详见 docs/final-wrapup.md）
+- 最近更新：2026-12-27（第六十三轮双参考分工收口：壳层借鉴 PiliNara / 业务媒体契约对齐 Rinrroy/Pexiov；安全区契约、刷新契约、Search/详情媒体修复；已知遗留：状态栏真透明暂缓、搜索页全媒体/暗色截图待补齐。详见 docs/harmony-ohos-closeout.md）
 - 上游基线：`Rinrroy/Pexiov` `2f335c9`（v1.6.119）
 - 当前分支：`harmony`
 

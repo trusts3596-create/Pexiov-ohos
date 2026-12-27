@@ -1,6 +1,7 @@
 # AGENT_HANDOFF — Pexiov → HarmonyOS 移植交接文档
 
 - 交接时间：2026-12-21（Asia/Shanghai）
+- **当前收口（2026-12-27 第六十三轮）**：双参考分工收口（壳层借鉴 `PiliNara` ohos、业务/媒体契约对齐 `Rinrroy/Pexiov` Android）；完成统一安全区契约、透明系统栏/全屏容器、顶栏内容避让、转场隐藏一级壳层与路由镜像校正、`FeedQuery` 刷新契约、Search 画师/小说 URL 补齐与 `ImageLoader.trim` 保护、详情主图恢复；真机浅/暗双态顶栏零重叠与滚动/详情复测通过。**已知遗留（非阻塞）**：状态栏真透明沉浸式形态暂缓至后续沉浸式/看图页迭代；搜索页全媒体/暗色完整截图与最终版转场逐帧录屏待补齐。详见 `docs/harmony-ohos-closeout.md`。
 - 原 Agent 平台：TraeCode（本地 Windows 开发环境，模型 DeepSeek-V4.1-Flash-1214）
 - 当前完成阶段（2026-12-22 00:45 更新，第十四轮）：**浅色修复 + 共享元素转场 + 看图手势/分享/触感 + 断点避让联动**——根容器/窗口底色取官方背景值消除浅色白条，Dock `COMPONENT_ULTRA_THICK`+75% 中性底，浅色卡片 `cardBorder` 分层；`helper Hero.ets` 实现 `hero_<tab>_<id>` 计数锚点、四板块卡片→详情→看图共享元素 `geometryTransition` 与回收兜底；看图下滑退场、`systemShare` 图片文件分享（回退链接）、页码 Prefs 持久化恢复；`Haptics.light()` 星标/刷新/下载/移除；`gridMargin()/gridGap()` ≥840vp 24vp 与 `syncInsets()`。x64 解锁已回滚（`039afcf`，配方留 `6fa7be6`，候选库 `artifacts/x64_candidate/`）。Clean 0/0，最新包 16,653,053 B / `24277ed8…` 已发布；**真机观感验收（浅色三项/hero/下滑/分享/横屏）仍待实测**。详见 `CHANGELOG_AGENT.md` 第十四轮与 docs/multi-form-dock-contrast.md。上一轮（第十三轮）为 Dock 防透字+卡片对比度+多形态断点；第十二轮为 Dock 动态模糊（docs/dock-dynamic-blur.md）；第十一轮为卡片网格统一（docs/grid-landscape-fix.md）
 - 第十五轮（2026-12-22 00:34 收尾打磨）：`common/Motion.ets` 统一时长档位；open 防连点；详情/看图首帧缓存接力+换图淡入；看图按真实比例居中适配（宽屏退场锚点不偏）；≥1200vp 边距/间距 32 + 内容列 maxWidth 1280 居中；代码无 Side Rail，保持底部居中 Dock。Clean 0/0，HAP 16,664,752 B / `62b93813…`。
@@ -50,7 +51,7 @@
 - 第五十九轮（2026-12-26，收口）：新增 `harmony/entry/src/main/ets/infra/{extensions,theme,i18n,media-net}` 四库 + `FeatureSlots.ets`（FILL 模板）；「我的」右上角三态主题开关为唯一主题入口（Profile `themeMode`/`themeA11y`/`themeToast`，AppState 默认 `system`），Settings 移除 Theme 并改「显示」段；词条治理删 7 孤儿加 6 新（各 354 条）；`Index` 握持改走 `GripCapabilityGuard`；隐藏媒体占位文案去播放器字样；`hvigorw assembleHap` 通过并模拟器实测三态切换/设置页正常（`r59_*.jpeg`）。`shared/` FFI 未动。
 - 交接原因：阶段性交付 + 用户切换 Agent；任务仍很大，需后续 Agent 继续
 - 第六十轮（2026-12-27）：MediaNetClient→ImageLoader 最小接线（wireMediaNet 适配器 + loadWithKey 直通，不改写 CDN 路径；ImageLoader 保留 PixelMap/pin/状态）；GlassBackground/Index/Navigation 背景改 bgPage 统一状态栏安全区底色，header/dock scrim 深色对齐 Profile 卡片表面族（#A6202224 / 202224）；Kotlin Prefill/TranslationBatch 的 FFI 暴露与 KSP 源集修复按要求暂缓（libkn.so 保持 12-22）；hvigor debug 构建通过，模拟器四页浅/深色实测（r60_*.jpeg）。
-- 第六十一轮（2026-12-27）：删 Hidden media 全链路（HAR 目录/模块/依赖/ROUTE_HIDDEN/Profile 入口/Settings 区块与 7 连击解锁/19×3 hidden 词条 → 335 key）；状态栏无缝修复（windowBgColor→background_secondary、ThemeModeController.setApplier + IndexSystemBarApplier 同帧刷系统栏、headerScrim/headerFade=bgPage RGB、浅色 GlassHeader 去 COMPONENT_REGULAR 白调）；详见 docs/handoff-2026-12-27-round61.md。
+- 第六十一轮（2026-12-27）：删 Hidden media 全链路（HAR 目录/模块/依赖/ROUTE_HIDDEN/Profile 入口/Settings 区块与 7 连击解锁/19×3 hidden 词条 → 335 key）；状态栏无缝修复（windowBgColor→background_secondary、ThemeModeController.setApplier + IndexSystemBarApplier 同帧刷系统栏、headerScrim/headerFade=bgPage RGB、浅色 GlassHeader 去 COMPONENT_REGULAR 白调）；详见 docs/harmony-ohos-closeout.md。
 - 下一步任务：见 E 节
 
 > 接手 Agent 必须先读 `HARMONYOS_MIGRATION.md`，再读本文件，然后检查 Git 状态并按 E 节继续。发现文档与代码不一致时，以实际代码和构建结果为准，并更新本文件。

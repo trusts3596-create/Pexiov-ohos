@@ -2,6 +2,17 @@
 
 > 按任务书执行纪律记录每一轮改动；详细说明见各轮文档与 `AGENT_HANDOFF.md`。
 
+## 2026-12-27（第六十三轮）— 双参考分工收口：壳层/状态栏/转场 + 刷新契约 + Search/详情全媒体修复
+
+- **口径**：壳层/窗口/安全区/转场借鉴 `dev4harmony/PiliNara`（ohos 分支）；业务/全媒体契约对齐 `Rinrroy/Pexiov` Android 上游（只读契约，不搬 View/Compose 层级）。详见 `docs/harmony-ohos-closeout.md`。
+- **壳层/状态栏/转场**：`WindowSafeArea` 统一 `topInsetVp` 契约（兜底 48vp）并在 `loadContent` 前发布；全屏沉浸 + 透明系统栏 + 主题前景反色；移除 `setWindowBackgroundColor` 同色硬盖；页面/顶栏容器延伸至状态栏后方、顶栏内容槽位按契约避让（`GlassHeader.insetTop`、Search/Profile 标题 padding、`NavDestination` padding）；转场隐藏一级壳层 + `onShown/onHidden` 校正 `routes` 镜像消除旧页/Dock 侧边残影与回退空白。
+- **刷新契约**：新增 `services/FeedQuery.ets`（`QuerySpec` 全字段入 `cacheKey`、按完整键隔离 in-flight、独立取消令牌、`latestSeq` 校验、四态与重试、`FEED_QUERY` 日志）；Ranking 刷新槽位对齐 For you 并绑定统一入口；`IllustGrid.items` 改 `@Prop`；Ranking 切周期/刷新清旧列表进 loading，翻页成功才提交页码。
+- **搜索/详情媒体**：ArkTS 原始响应补齐画师 `profile_image_urls.medium`（旧解析按 `px_170x170` 为空）与小说 `body.novel.data[].url`；`ImageLoader.trim(protectKey)` 防误释放未 pin 的新 PixelMap；`UserRow/NovelRow/TagTile` 补 peek + pin/unpin + active；详情主图恢复渲染（IMG_LOAD success bytes 662783）。
+- **真机复测**：浅/暗双态一级页顶栏边界均在状态栏下方零重叠，状态栏边缘浅 `(242,243,245)` / 暗 `(0,0,0)` 无白边；For you 滚动后标题 `y=192` 稳定；设备主题恢复 `system`。
+- **已知遗留（不编造 PASS）**：状态栏“真透明”沉浸式形态（内容穿状态栏滚动）暂缓至后续沉浸式/看图页迭代，本轮不再回改壳层；搜索页全媒体/暗色完整截图与最终版转场逐帧录屏待补齐（截图不入 Git）。
+- **红线复核**：未改 `shared/` Kotlin FFI 与 `akinterop` KSP；`libkn.so` 保持 `13,581,360 B`；未提交截图/录屏/临时产物；无新增模糊/遮罩/硬编码主题色；保持竖屏单轨、单一 `Stack` 根与 `COLOR_MODE_NOT_SET`。
+- **文档**：删除 5 份临时 handoff/probe/readout 草稿，合并口径到 `docs/harmony-ohos-closeout.md`。
+
 ## 2026-12-26（第五十九轮）— 收口：底部 infra 四库 + Profile 右上角主题三态 + Settings 去 Theme + 词条治理
 
 - **前置**：读本地 `.codex/skills/harmonyos-agent-skills`（`00-rules/rules.md`：ArkTS 严格类型 / 状态代际 / 路由 / 组件属性约束）+ 克隆并读三个社区 skills 仓库（GitCode harmonyos-agent-skills、GitHub linhay/harmony-next.skills、CoreyLyn/harmonyos-skills）；检索仓库既有约束（`common/Prefill.ets` 的 MAX_VALUE_LEN=200、白名单、占位符、锁定字段、不覆盖用户内容；`I18n.ets` 回退口径；`AppState` 的 COLOR_MODE_NOT_SET 语义）；上游 `Rinrroy/Pexiov` 只读对齐。
