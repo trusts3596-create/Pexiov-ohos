@@ -9,10 +9,10 @@
 
 ## 下载与构建
 
-- **Releases**：https://github.com/trusts3596-create/Pexiov-ohos/releases
-  - 最新收口说明：`ohos-v1.6.119-closeout-1227`
-  - 已发布 HAP 归档（Debug 签名，`arm64-v8a`）：`ohos-v1.6.119-debug-1222`
+- **最新安装包（Debug 签名，`arm64-v8a`）**：[Pexiov-1.6.119-closeout-1227-harmony-arm64-debug-signed.hap](https://github.com/trusts3596-create/Pexiov-ohos/releases/download/ohos-v1.6.119-closeout-1227/Pexiov-1.6.119-closeout-1227-harmony-arm64-debug-signed.hap)（16,885,219 字节，SHA-256 `79f38297e828d65eb4e74bb21ede2b954415931c762e58ce1fb171c51808725b`）
+- **全部版本**：https://github.com/trusts3596-create/Pexiov-ohos/releases
 - 平台：HarmonyOS NEXT API 26 / HarmonyOS 6.x 真机；仅 `arm64-v8a` Debug 签名包，可侧载调试，不可上架。
+- 安装命令：`hdc install -r Pexiov-1.6.119-closeout-1227-harmony-arm64-debug-signed.hap`
 - 本地构建：
 
 ```bash
