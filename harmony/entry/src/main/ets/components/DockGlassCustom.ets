@@ -379,6 +379,7 @@ export struct DockGlassCustom {
     .padding({ bottom: Math.max(this.bottomIndicatorHeight - 8, 12) })
     .translate({ y: this.hideShift * (DOCK_HEIGHT + Math.max(this.bottomIndicatorHeight - 8, 12) + 16) })
     .opacity(1 - this.hideShift)
-    .hitTestBehavior(this.hideShift > 0.5 ? HitTestMode.None : HitTestMode.Transparent)
+    .hitTestBehavior(this.hideShift > 0.5 ? HitTestMode.None : HitTestMode.Default)
+    .zIndex(20)
   }
 }

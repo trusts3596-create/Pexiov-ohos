@@ -1,4 +1,5 @@
 import { AppState } from '../common/AppState';
+import { TOP_INSET_FALLBACK_VP } from '../common/WindowSafeArea';
 import { Route, ROUTE_DOWNLOADS, ROUTE_FAVORITES, ROUTE_HISTORY, ROUTE_LOGIN, ROUTE_SETTINGS } from '../common/Router';
 import { AuthService } from '../services/AuthService';
 import { Theme } from '../components/Glass';
@@ -29,6 +30,7 @@ export struct ProfilePage {
   onOpen: (route: Route) => void = () => {
   };
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
+  @StorageProp('topInsetVp') topInset: number = TOP_INSET_FALLBACK_VP;
   @StorageProp('showMineFavorites') showMineFavorites: number = 1;
 
   @State loggedIn: boolean = false;
@@ -230,6 +232,7 @@ export struct ProfilePage {
           }
           .width(40)
           .height(40)
+          .flexShrink(0)
           .justifyContent(FlexAlign.Center)
           .alignItems(VerticalAlign.Center)
           .borderRadius(Radius.capsule)
@@ -243,7 +246,7 @@ export struct ProfilePage {
         .width('100%')
         // 标题与下方 680vp 居中的列表同宽同左缘：窄屏铺满，宽窗口随列表一起收窄居中。
         .constraintSize({ maxWidth: 680 })
-        .padding({ left: 16, right: 16, top: 12, bottom: 8 })
+        .padding({ left: 16, right: 16, top: 12 + this.topInset, bottom: 8 })
 
         List() {
           // ---- Large user profile card (24vp) ----

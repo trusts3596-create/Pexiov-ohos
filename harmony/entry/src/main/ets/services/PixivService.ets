@@ -48,16 +48,70 @@ export interface SearchFilteredResult {
   error: string;
 }
 
+/** 搜索画师原始响应（仅取头像字段，规避共享解析层字段缺失导致头像 URL 为空）。 */
+interface RawSearchUserProfileImages {
+  medium?: string;
+  large?: string;
+  px_170x170?: string;
+  px_128x128?: string;
+  px_50x50?: string;
+  profile_image_url?: string;
+}
+
+interface RawSearchUserNode {
+  id?: string | number;
+  profile_image_urls?: RawSearchUserProfileImages;
+  profile_image_url?: string;
+}
+
+interface RawSearchUserPreview {
+  user?: RawSearchUserNode;
+}
+
+interface RawSearchUsersPayload {
+  user_previews?: RawSearchUserPreview[];
+}
+
+/** 小说搜索原始响应（仅取封面字段：兼容 url / coverUrl / cover / image 等命名）。 */
+interface RawNovelItem {
+  id?: string | number;
+  url?: string;
+  coverUrl?: string;
+  cover?: string;
+  image?: string;
+  imageUrl?: string;
+  thumbnailUrl?: string;
+}
+
+interface RawNovelSearchPayload {
+  body?: RawNovelBody;
+}
+
+interface RawNovelBody {
+  novel?: RawNovelData;
+}
+
+interface RawNovelData {
+  data?: RawNovelItem[];
+}
+
 function emptyBatch(): IllustBatch {
   const b: IllustBatch = { items: [], nextUrl: null, total: 0 };
   return b;
 }
 
-async function runSpec(specJson: string, op: string, argsJson: string = '{}', timeoutMs: number = 20000): Promise<string> {
+async function runSpec(specJson: string, op: string, argsJson: string = '{}', timeoutMs: number = 20000, forceRefresh: boolean = false, refreshNonce: number = 0): Promise<string> {
   if (specJson.length === 0) {
     return 'null';
   }
   const spec = JSON.parse(specJson) as HttpRequestSpec;
+  if (forceRefresh) {
+    spec.headers['Cache-Control'] = 'no-cache';
+    spec.headers['Pragma'] = 'no-cache';
+  }
+  if (refreshNonce > 0) {
+    spec.headers['X-Refresh-Nonce'] = '' + refreshNonce;
+  }
   // GET 走带弱网保护的执行器（短暂失败退避重试一次）；POST 仍直接执行，避免重复提交。
   const response = await executeRequestWithRetry(spec, timeoutMs);
   if (!response.ok) {
@@ -77,7 +131,7 @@ function stripError(text: string): string {
 export class PixivService {
   static lastError: string = '';
 
-  static async ranking(mode: string, page: number, date: string = ''): Promise<Illust[]> {
+  static async ranking(mode: string, page: number, date: string = '', forceRefresh: boolean = false, refreshNonce: number = 0): Promise<Illust[]> {
     PixivService.lastError = '';
     const isR18 = mode.endsWith('_r18');
     let specJson = '';
@@ -91,7 +145,7 @@ export class PixivService {
     } else {
       specJson = core().rankingRequest(mode, page, date.length > 0 ? date : '');
     }
-    const text = await runSpec(specJson, isR18 ? 'ranking_r18' : 'ranking');
+    const text = await runSpec(specJson, isR18 ? 'ranking_r18' : 'ranking', '{}', 20000, forceRefresh, refreshNonce);
     if (text.startsWith('ERR:')) {
       PixivService.lastError = text.substring(4);
       return [];
@@ -99,7 +153,7 @@ export class PixivService {
     return AppState.get().filterIllusts(parseIllusts(text));
   }
 
-  static async recommended(nextUrl: string): Promise<IllustBatch> {
+  static async recommended(nextUrl: string, forceRefresh: boolean = false, refreshNonce: number = 0): Promise<IllustBatch> {
     PixivService.lastError = '';
     const token = await AuthService.ensureAccessToken();
     if (token.length === 0) {
@@ -107,7 +161,7 @@ export class PixivService {
       return emptyBatch();
     }
     const specJson = core().recommendedRequest(nextUrl, token);
-    const text = await runSpec(specJson, 'recommended');
+    const text = await runSpec(specJson, 'recommended', '{}', 20000, forceRefresh, refreshNonce);
     if (text.startsWith('ERR:')) {
       PixivService.lastError = text.substring(4);
       return emptyBatch();
@@ -132,7 +186,7 @@ export class PixivService {
     return AppState.get().filterIllusts(parseIllusts(text));
   }
 
-  static async search(query: string, page: number, sort: number, startDate: string, endDate: string, nextUrl: string = ''): Promise<IllustBatch> {
+  static async search(query: string, page: number, sort: number, startDate: string, endDate: string, nextUrl: string = '', forceRefresh: boolean = false, refreshNonce: number = 0): Promise<IllustBatch> {
     PixivService.lastError = '';
     const token = await AuthService.ensureAccessToken();
     const isPremium = AuthService.premiumKnown && AuthService.isPremium;
@@ -141,7 +195,7 @@ export class PixivService {
       // 非会员热度翻页已到底（与上游 appSearch 返回 null 的语义一致）。
       return emptyBatch();
     }
-    const text = await runSpec(specJson, 'search', '{}', 25000);
+    const text = await runSpec(specJson, 'search', '{}', 25000, forceRefresh, refreshNonce);
     if (text.startsWith('ERR:')) {
       PixivService.lastError = text.substring(4);
       return emptyBatch();
@@ -157,7 +211,7 @@ export class PixivService {
    * Search with local threshold filters (min bookmarks / views) plus mixed-input tag filtering,
    * auto-paging up to the shared SearchRules budget (mirrors upstream PixivRepository.searchFiltered).
    */
-  static async searchFiltered(query: string, startPage: number, sort: number, startDate: string, endDate: string, startNextUrl: string, target: number = 20, pageBudget: number = 6): Promise<SearchFilteredResult> {
+  static async searchFiltered(query: string, startPage: number, sort: number, startDate: string, endDate: string, startNextUrl: string, target: number = 20, pageBudget: number = 6, forceRefresh: boolean = false, refreshNonce: number = 0): Promise<SearchFilteredResult> {
     const state = AppState.get();
     const loggedIn = AuthService.loggedIn;
     const minBookmarks = loggedIn ? state.minBookmarks : 0;
@@ -180,7 +234,7 @@ export class PixivService {
           setTimeout(() => resolve(), 120);
         });
       }
-      const batch = await PixivService.search(query, page, sort, startDate, endDate, cursor);
+      const batch = await PixivService.search(query, page, sort, startDate, endDate, cursor, forceRefresh && used === 0, refreshNonce);
       if (PixivService.lastError.length > 0 && batch.items.length === 0) {
         if (used === 0) {
           return { items: out, nextPage: page, nextUrl: '', endReached: true, error: PixivService.lastError };
@@ -232,23 +286,131 @@ export class PixivService {
       return [];
     }
     const specJson = core().searchUsersRequest(query, token);
-    const text = await runSpec(specJson, 'search_users');
-    if (text.startsWith('ERR:')) {
-      PixivService.lastError = text.substring(4);
+    if (specJson.length === 0) {
       return [];
     }
-    return parseUsers(text);
+    const spec = JSON.parse(specJson) as HttpRequestSpec;
+    const response = await executeRequestWithRetry(spec, 20000);
+    if (!response.ok) {
+      PixivService.lastError = response.status > 0 ? 'HTTP ' + response.status : response.error;
+      return [];
+    }
+    const users = parseUsers(core().parseResponse('search_users', response.body, '{}'));
+    const avatarMap = PixivService.rawSearchUserAvatars(response.body);
+    users.forEach((u: PixivUser) => {
+      if (u.avatarUrl.length === 0) {
+        const raw = avatarMap.get(u.userId);
+        if (raw !== undefined && raw.length > 0) {
+          u.avatarUrl = raw;
+        }
+      }
+    });
+    return users;
+  }
+
+  private static rawSearchUserAvatars(body: string): Map<number, string> {
+    const out: Map<number, string> = new Map<number, string>();
+    try {
+      const payload = JSON.parse(body) as RawSearchUsersPayload;
+      const previews: RawSearchUserPreview[] = payload.user_previews === undefined ? [] : payload.user_previews;
+      previews.forEach((preview: RawSearchUserPreview) => {
+        const user = preview.user;
+        if (user === undefined) {
+          return;
+        }
+        const rawId = user.id;
+        if (rawId === undefined) {
+          return;
+        }
+        const uid: number = typeof rawId === 'string' ? Number(rawId) : rawId;
+        if (uid <= 0) {
+          return;
+        }
+        let url = '';
+        const images = user.profile_image_urls;
+        if (images !== undefined) {
+          if (images.medium !== undefined && images.medium.length > 0) {
+            url = images.medium;
+          } else if (images.large !== undefined && images.large.length > 0) {
+            url = images.large;
+          } else if (images.px_170x170 !== undefined && images.px_170x170.length > 0) {
+            url = images.px_170x170;
+          } else if (images.px_128x128 !== undefined && images.px_128x128.length > 0) {
+            url = images.px_128x128;
+          } else if (images.px_50x50 !== undefined && images.px_50x50.length > 0) {
+            url = images.px_50x50;
+          } else if (images.profile_image_url !== undefined && images.profile_image_url.length > 0) {
+            url = images.profile_image_url;
+          }
+        }
+        if (url.length === 0 && user.profile_image_url !== undefined) {
+          url = user.profile_image_url;
+        }
+        if (url.length > 0) {
+          out.set(uid, url);
+        }
+      });
+    } catch (e) {
+    }
+    return out;
   }
 
   static async novelSearch(query: string, page: number): Promise<Novel[]> {
     PixivService.lastError = '';
     const specJson = core().novelSearchRequest(query, page);
-    const text = await runSpec(specJson, 'novel_search');
-    if (text.startsWith('ERR:')) {
-      PixivService.lastError = text.substring(4);
+    if (specJson.length === 0) {
       return [];
     }
-    return parseNovels(text);
+    const spec = JSON.parse(specJson) as HttpRequestSpec;
+    const response = await executeRequestWithRetry(spec, 20000);
+    if (!response.ok) {
+      PixivService.lastError = response.status > 0 ? 'HTTP ' + response.status : response.error;
+      return [];
+    }
+    const novels = parseNovels(core().parseResponse('novel_search', response.body, '{}'));
+    const coverMap = PixivService.rawNovelCovers(response.body);
+    novels.forEach((n: Novel) => {
+      if (n.coverUrl.length === 0) {
+        const raw = coverMap.get(n.id);
+        if (raw !== undefined && raw.length > 0) {
+          n.coverUrl = raw;
+        }
+      }
+    });
+    return novels;
+  }
+
+  private static rawNovelCovers(body: string): Map<number, string> {
+    const out: Map<number, string> = new Map<number, string>();
+    try {
+      const payload = JSON.parse(body) as RawNovelSearchPayload;
+      const inner = payload.body;
+      const novel = inner === undefined ? undefined : inner.novel;
+      const data: RawNovelItem[] = novel === undefined || novel.data === undefined ? [] : novel.data;
+      data.forEach((item: RawNovelItem) => {
+        const rawId = item.id;
+        if (rawId === undefined) {
+          return;
+        }
+        const id: number = typeof rawId === 'string' ? Number(rawId) : rawId;
+        if (id <= 0) {
+          return;
+        }
+        const candidates: Array<string | undefined> = [item.url, item.coverUrl, item.cover, item.image, item.imageUrl, item.thumbnailUrl];
+        let cover = '';
+        for (const c of candidates) {
+          if (c !== undefined && c.length > 0) {
+            cover = c;
+            break;
+          }
+        }
+        if (cover.length > 0) {
+          out.set(id, cover);
+        }
+      });
+    } catch (e) {
+    }
+    return out;
   }
 
   static async illustDetail(illustId: number): Promise<Illust | undefined> {

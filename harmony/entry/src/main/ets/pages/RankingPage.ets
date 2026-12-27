@@ -5,6 +5,8 @@ import { Route } from '../common/Router';
 import { heroIdFor } from '../common/Hero';
 import { Haptics } from '../common/Haptics';
 import { PixivService } from '../services/PixivService';
+import { TOP_INSET_FALLBACK_VP } from '../common/WindowSafeArea';
+import { FeedFetchResult, FeedQueryRunner, FeedRunOutcome, FeedStatus, nextFeedNonce, QuerySpec } from '../services/FeedQuery';
 import { AuthService } from '../services/AuthService';
 import { GRID_MAX_WIDTH, GlassBackground, GlassHeader, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
@@ -84,9 +86,13 @@ export struct RankingPage {
   @State page: number = 1;
   @State loading: boolean = false;
   @State error: string = '';
+  @State feedStatus: FeedStatus = 'loading';
   @State loggedIn: boolean = false;
   @State r18Allowed: boolean = false;
-  @State headerH: number = 44;
+  @StorageProp('topInsetVp') topInset: number = TOP_INSET_FALLBACK_VP;
+  @State headerH: number = 56;
+  /** 鸿蒙 7 智感握持：右上角刷新槽位与 For you 保持一致的高亮反馈。 */
+  @StorageProp('holdingHand') holdingHand: number = 0;
   @State ballX: number = 0;
   @State ballW: number = 40;
   @State ballPulse: boolean = false;
@@ -94,7 +100,8 @@ export struct RankingPage {
   @StorageProp('ambientDock') ambientDock: number = 1;
   @StorageProp('ambientLevel') ambientLevel: number = 1;
   @StorageProp('ambientBlend') ambientBlend: number = 0.5;
-  private loadToken: number = 0;
+  private queryRunner: FeedQueryRunner = new FeedQueryRunner();
+  private retryReset: boolean = true;
   private chipCenters: Map<string, Array<number>> = new Map<string, Array<number>>();
   private ballDragging: boolean = false;
   private ballDragStartX: number = 0;
@@ -240,7 +247,7 @@ export struct RankingPage {
 
   /** 断点切换后重置顶栏实测高度，等待新宽度下 GlassHeader 重新测量，清除横屏残留留白。 */
   onWindowWidthChanged(): void {
-    this.headerH = 44;
+    this.headerH = 56;
   }
 
   @Builder
@@ -248,9 +255,10 @@ export struct RankingPage {
     // 紧凑单行：标题 + 横向滚动分类条 + 刷新，压缩顶栏高度让首屏多显示一行卡片。
     Row() {
       Text(I18n.t('ranking_title', '排行'))
-        .fontSize(20)
+        .fontSize(24)
         .fontWeight(FontWeight.Bold)
         .fontColor(Theme.textPrimary)
+        .flexShrink(0)
       Scroll() {
         Stack({ alignContent: Alignment.Start }) {
           Row({ space: 6 }) {
@@ -311,34 +319,47 @@ export struct RankingPage {
       .edgeEffect(EdgeEffect.Spring)
       .align(Alignment.Start)
       .layoutWeight(1)
+      .clip(true)
       .padding({ left: 4, right: 4, top: 3, bottom: 3 })
       .borderRadius(Radius.capsule)
       .border({ width: 1, color: Theme.cardBorder })
       .backgroundBlurStyle(this.boardBlurStyle(), { adaptiveColor: AdaptiveColor.DEFAULT, scale: this.boardBlurScale() })
       .backgroundColor(this.boardScrim())
       .animation({ duration: Motion.MATERIAL_EASE_MS, curve: Curve.EaseOut })
-      .margin({ left: 10, right: 14 })
-      Row({ space: 3 }) {
-        Icon({ name: ICON_REFRESH, iconSize: 14, color: Theme.accent })
-        Text(I18n.t('ranking_refresh', '刷新'))
-          .fontSize(12)
-          .fontColor(Theme.accent)
+      .margin({ left: 10, right: 10 })
+      // 右上角刷新槽位与 For you 对齐：同 40x40 圆形描边按钮 + 同点击事件口径。
+      Row() {
+        Icon({ name: ICON_REFRESH, iconSize: 16, color: Theme.accent })
       }
-      .padding({ left: 6, right: 4, top: 4, bottom: 4 })
+      .id('ranking_refresh_btn')
+      .width(40)
+      .height(40)
+      .flexShrink(0)
+      .justifyContent(FlexAlign.Center)
+      .alignItems(VerticalAlign.Center)
+      .borderRadius(Radius.capsule)
+      .border({ width: 1, color: this.holdingHand > 0 ? Theme.accent : Theme.cardBorder })
+      .backgroundColor(this.holdingHand > 0 ? Theme.bgControl : Theme.glass)
+      .accessibilityText(I18n.t('ranking_refresh', '刷新'))
       .onClick(() => {
-        Haptics.light();
-        this.pulseBall();
-        this.load(true);
+        this.onRefreshTap();
       })
     }
     .width('100%')
     // 与下方网格同一最大宽度并居中：横屏/超宽屏时标题左缘与网格左缘严格对齐。
     .constraintSize({ maxWidth: GRID_MAX_WIDTH })
-    .padding({ left: gridMargin(), right: gridMargin(), top: 8, bottom: 4 })
+    .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 8 })
   }
 
   aboutToAppear(): void {
     this.syncFlags();
+    this.load(true);
+  }
+
+  /** 统一刷新入口：切周期与右上角刷新按钮都走 load(true) → 新 refreshNonce/新 cacheKey/新 seq。 */
+  private onRefreshTap(): void {
+    Haptics.light();
+    this.pulseBall();
     this.load(true);
   }
 
@@ -349,47 +370,78 @@ export struct RankingPage {
 
   async load(reset: boolean): Promise<void> {
     this.syncFlags();
-    const token = ++this.loadToken;
-    const modeAt = this.mode;
-    const pageAt = reset ? 1 : this.page;
+    const modeAt: string = this.mode;
+    const pageAt: number = reset ? 1 : this.page + 1;
+    const spec: QuerySpec = {
+      scope: 'ranking',
+      query: '',
+      rankingMode: modeAt,
+      date: '',
+      sort: 0,
+      filters: 'loggedIn=' + (this.loggedIn ? '1' : '0') + '&r18Allowed=' + (this.r18Allowed ? '1' : '0'),
+      page: pageAt,
+      cursor: '',
+      forceRefresh: reset,
+      refreshNonce: nextFeedNonce(),
+    };
+    const seqAt: number = this.queryRunner.latestSeq + 1;
+    this.retryReset = reset;
     this.loading = true;
     this.error = '';
     if (reset) {
-      this.page = 1;
+      this.items = [];
+    }
+    if (reset || this.items.length === 0) {
+      this.feedStatus = 'loading';
     }
     try {
-      const list = await PixivService.ranking(modeAt, pageAt, '');
-      if (token !== this.loadToken) {
+      const out: FeedRunOutcome = await this.queryRunner.run(spec, async (): Promise<FeedFetchResult> => {
+        const list = await PixivService.ranking(spec.rankingMode, spec.page, spec.date, spec.forceRefresh, spec.refreshNonce);
+        const errText: string = PixivService.lastError;
+        return {
+          items: list,
+          nextUrl: '',
+          nextPage: spec.page,
+          endReached: list.length < 30,
+          error: list.length === 0 ? errText : '',
+        };
+      });
+      if (out.seq !== this.queryRunner.latestSeq || out.stale) {
         return;
       }
-      if (list.length === 0 && PixivService.lastError.length > 0) {
-        this.error = PixivService.lastError;
+      if (out.error.length > 0) {
+        this.error = out.error;
         if (reset) {
           this.items = [];
         }
-      } else if (reset) {
-        // 切换分段时保留旧列表节点直到新数据到达，避免整页列表销毁重建。
-        this.items = list;
+        this.feedStatus = 'error';
       } else {
-        const known = new Set<number>(this.items.map((i: Illust) => i.id));
-        const merged: Illust[] = this.items.slice();
-        list.forEach((item: Illust) => {
-          if (!known.has(item.id)) {
-            merged.push(item);
-            known.add(item.id);
-          }
-        });
-        this.items = merged;
+        if (reset) {
+          this.items = out.items;
+        } else {
+          const known = new Set<number>(this.items.map((i: Illust) => i.id));
+          const merged: Illust[] = this.items.slice();
+          out.items.forEach((item: Illust) => {
+            if (!known.has(item.id)) {
+              merged.push(item);
+              known.add(item.id);
+            }
+          });
+          this.items = merged;
+        }
+        this.page = out.nextPage;
+        this.feedStatus = this.items.length === 0 ? 'empty' : 'success';
       }
     } catch (e) {
-      if (token === this.loadToken) {
-        this.error = I18n.t('ranking_failed', '排行加载失败，请重试');
+      if (seqAt === this.queryRunner.latestSeq) {
+        this.error = e instanceof Error && e.message.length > 0 ? e.message : I18n.t('ranking_failed', '排行加载失败，请重试');
         if (reset) {
           this.items = [];
         }
+        this.feedStatus = 'error';
       }
     } finally {
-      if (token === this.loadToken) {
+      if (seqAt === this.queryRunner.latestSeq) {
         this.loading = false;
       }
     }
@@ -401,6 +453,10 @@ export struct RankingPage {
     }
     this.syncFlags();
     if (r18 && (!this.loggedIn || !this.r18Allowed)) {
+      this.queryRunner.invalidate();
+      this.loading = false;
+      this.retryReset = true;
+      this.feedStatus = 'error';
       this.error = I18n.t('ranking_r18_need_login', '成人排行需要登录并在「设置 → 内容过滤」中手动开启 R-18 显示');
       this.items = [];
       return;
@@ -414,17 +470,17 @@ export struct RankingPage {
     Stack({ alignContent: Alignment.TopStart }) {
       GlassBackground()
       Column() {
-        if (this.loading && this.items.length === 0) {
+        if (this.feedStatus === 'loading' && this.items.length === 0) {
           StatusHint({ text: I18n.t('ranking_loading', '正在加载排行…'), loading: true })
-        } else if (this.error.length > 0 && this.items.length === 0) {
+        } else if (this.feedStatus === 'error') {
           StatusHint({
-            text: this.error,
+            text: this.error.length > 0 ? this.error : I18n.t('ranking_failed', '排行加载失败，请重试'),
             loading: false,
             onRetry: () => {
-              this.load(true);
+              this.load(this.retryReset);
             },
           })
-        } else if (this.items.length === 0) {
+        } else if (this.feedStatus === 'empty') {
           StatusHint({
             text: I18n.t('ranking_empty', '暂无排行内容'),
             loading: false,
@@ -451,7 +507,6 @@ export struct RankingPage {
                   .fontColor(Theme.textPrimary)
                   .enabled(!this.loading)
                   .onClick(() => {
-                    this.page++;
                     this.load(false);
                   })
               }
@@ -477,6 +532,7 @@ export struct RankingPage {
       .width('100%')
       .height('100%')
     GlassHeader({
+      insetTop: this.topInset,
       onHeight: (h: number) => {
         this.headerH = h;
       },

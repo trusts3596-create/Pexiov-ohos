@@ -5,6 +5,8 @@ import { Route, ROUTE_LOGIN } from '../common/Router';
 import { heroIdFor } from '../common/Hero';
 import { Haptics } from '../common/Haptics';
 import { PixivService } from '../services/PixivService';
+import { TOP_INSET_FALLBACK_VP } from '../common/WindowSafeArea';
+import { FeedFetchResult, FeedQueryRunner, FeedRunOutcome, FeedStatus, nextFeedNonce, QuerySpec } from '../services/FeedQuery';
 import { AuthService } from '../services/AuthService';
 import { GRID_MAX_WIDTH, GlassBackground, GlassHeader, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
 import { DockMotion } from '../common/DockMotion';
@@ -24,12 +26,15 @@ export struct RecommendPage {
   @State loading: boolean = false;
   @State loadingMore: boolean = false;
   @State error: string = '';
+  @State feedStatus: FeedStatus = 'loading';
   @State loggedIn: boolean = false;
+  @StorageProp('topInsetVp') topInset: number = TOP_INSET_FALLBACK_VP;
   @State headerH: number = 56;
   @Prop @Watch('onActiveTick') activeTick: number = 0;
   /** 鸿蒙 7 智感握持：0 未握持 / 1 左手 / 2 右手 / 3 双手（辅助高亮，不支持时保持 0）。 */
   @StorageProp('holdingHand') holdingHand: number = 0;
   private loadedOnce: boolean = false;
+  private queryRunner: FeedQueryRunner = new FeedQueryRunner();
 
   /** 断点切换后重置顶栏实测高度，等待新宽度下 GlassHeader 重新测量，清除横屏残留留白。 */
   onWindowWidthChanged(): void {
@@ -92,40 +97,117 @@ export struct RecommendPage {
   }
 
   async reload(): Promise<void> {
+    const spec: QuerySpec = {
+      scope: 'recommend',
+      query: '',
+      rankingMode: '',
+      date: '',
+      sort: 0,
+      filters: 'loggedIn=' + (this.loggedIn ? '1' : '0'),
+      page: 1,
+      cursor: '',
+      forceRefresh: true,
+      refreshNonce: nextFeedNonce(),
+    };
+    const seqAt: number = this.queryRunner.latestSeq + 1;
     this.loading = true;
     this.error = '';
-    this.items = [];
-    this.nextUrl = '';
+    this.feedStatus = 'loading';
     try {
-      const batch = await PixivService.recommended('');
-      this.items = batch.items;
-      this.nextUrl = batch.nextUrl === null ? '' : batch.nextUrl;
-      if (this.items.length === 0 && PixivService.lastError.length > 0) {
-        this.error = PixivService.lastError;
+      const out: FeedRunOutcome = await this.queryRunner.run(spec, async (): Promise<FeedFetchResult> => {
+        const batch = await PixivService.recommended(spec.cursor, spec.forceRefresh, spec.refreshNonce);
+        const errText: string = PixivService.lastError;
+        const next: string = batch.nextUrl === null ? '' : batch.nextUrl;
+        return {
+          items: batch.items,
+          nextUrl: next,
+          nextPage: 1,
+          endReached: next.length === 0,
+          error: batch.items.length === 0 ? errText : '',
+        };
+      });
+      if (out.seq !== this.queryRunner.latestSeq || out.stale) {
+        return;
+      }
+      this.nextUrl = out.nextUrl;
+      if (out.error.length > 0) {
+        this.items = [];
+        this.error = out.error;
+        this.feedStatus = 'error';
+      } else {
+        this.items = out.items;
+        this.feedStatus = out.items.length === 0 ? 'empty' : 'success';
       }
       this.loadedOnce = true;
+    } catch (e) {
+      this.items = [];
+      this.error = e instanceof Error ? e.message : I18n.t('recommend_failed', '推荐加载失败，请重试');
+      this.feedStatus = 'error';
+      this.loadedOnce = true;
     } finally {
-      this.loading = false;
+      if (seqAt === this.queryRunner.latestSeq) {
+        this.loading = false;
+      }
     }
   }
 
   async loadMore(): Promise<void> {
-    if (this.nextUrl.length === 0 || this.loadingMore) {
+    if (this.nextUrl.length === 0 || this.loadingMore || this.loading) {
       return;
     }
+    const spec: QuerySpec = {
+      scope: 'recommend',
+      query: '',
+      rankingMode: '',
+      date: '',
+      sort: 0,
+      filters: 'loggedIn=' + (this.loggedIn ? '1' : '0'),
+      page: 1,
+      cursor: this.nextUrl,
+      forceRefresh: false,
+      refreshNonce: nextFeedNonce(),
+    };
+    const seqAt: number = this.queryRunner.latestSeq + 1;
     this.loadingMore = true;
     try {
-      const batch = await PixivService.recommended(this.nextUrl);
-      const known = new Set<number>(this.items.map((i: Illust) => i.id));
-      batch.items.forEach((item: Illust) => {
-        if (!known.has(item.id)) {
-          this.items = this.items.concat([item]);
-          known.add(item.id);
-        }
+      const out: FeedRunOutcome = await this.queryRunner.run(spec, async (): Promise<FeedFetchResult> => {
+        const batch = await PixivService.recommended(spec.cursor, spec.forceRefresh, spec.refreshNonce);
+        const errText: string = PixivService.lastError;
+        const next: string = batch.nextUrl === null ? '' : batch.nextUrl;
+        return {
+          items: batch.items,
+          nextUrl: next,
+          nextPage: 1,
+          endReached: next.length === 0,
+          error: batch.items.length === 0 ? errText : '',
+        };
       });
-      this.nextUrl = batch.nextUrl === null ? '' : batch.nextUrl;
+      if (out.seq !== this.queryRunner.latestSeq || out.stale) {
+        return;
+      }
+      if (out.error.length > 0) {
+        this.error = out.error;
+        this.feedStatus = 'error';
+      } else {
+        const known = new Set<number>(this.items.map((i: Illust) => i.id));
+        const merged: Illust[] = this.items.slice();
+        out.items.forEach((item: Illust) => {
+          if (!known.has(item.id)) {
+            merged.push(item);
+            known.add(item.id);
+          }
+        });
+        this.items = merged;
+        this.nextUrl = out.nextUrl;
+        this.feedStatus = this.items.length === 0 ? 'empty' : 'success';
+      }
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : I18n.t('recommend_failed', '推荐加载失败，请重试');
+      this.feedStatus = 'error';
     } finally {
-      this.loadingMore = false;
+      if (seqAt === this.queryRunner.latestSeq) {
+        this.loadingMore = false;
+      }
     }
   }
 
@@ -155,17 +237,17 @@ export struct RecommendPage {
           .borderRadius(Radius.medium)
           .backgroundColor(Theme.glass)
           .border({ width: 1, color: Theme.glassBorder })
-        } else if (this.loading) {
+        } else if (this.feedStatus === 'loading') {
           StatusHint({ text: I18n.t('recommend_loading', '正在加载推荐…'), loading: true })
-        } else if (this.error.length > 0 && this.items.length === 0) {
+        } else if (this.feedStatus === 'error') {
           StatusHint({
-            text: this.error,
+            text: this.error.length > 0 ? this.error : I18n.t('recommend_failed', '推荐加载失败，请重试'),
             loading: false,
             onRetry: () => {
               this.reload();
             },
           })
-        } else if (this.items.length === 0) {
+        } else if (this.feedStatus === 'empty') {
           StatusHint({
             text: I18n.t('recommend_empty', '暂无推荐内容'),
             loading: false,
@@ -225,6 +307,7 @@ export struct RecommendPage {
       .width('100%')
       .height('100%')
     GlassHeader({
+      insetTop: this.topInset,
       onHeight: (h: number) => {
         this.headerH = h;
       },

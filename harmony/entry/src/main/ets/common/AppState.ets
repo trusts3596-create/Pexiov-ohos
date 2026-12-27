@@ -234,12 +234,25 @@ export class AppState {
     }
   }
 
-  /** Apply the current theme to the Theme tokens, resource color mode and bump the remount tick. */
-  applyTheme(): void {
-    this.applyResourceColorMode();
-    Theme.setLight(!this.resolveIsDark());
+  /** 同步语义色模式与 Theme.light（不 bump tick）；供切态链路在通知系统栏前先落定新 Theme。 */
+  private syncThemeState(): void {
+    let dark: boolean;
+    if (this.theme === 'light') {
+      dark = false;
+    } else if (this.theme === 'dark') {
+      dark = true;
+    } else {
+      dark = this.resolveIsDark();
+    }
+    Theme.setLight(!dark);
     // 发布当前三态到 AppStorage：「我的」右上角开关与其所有权重共用同一来源。
     AppStorage.setOrCreate<string>('themeMode', this.theme);
+    this.applyResourceColorMode();
+  }
+
+  /** Apply the current theme to the Theme tokens, resource color mode and bump the remount tick. */
+  applyTheme(): void {
+    this.syncThemeState();
     const current = AppStorage.get<number>('themeTick');
     AppStorage.setOrCreate('themeTick', (current === undefined ? 0 : current) + 1);
   }
@@ -250,14 +263,15 @@ export class AppState {
     if (mode === 'light' || mode === 'dark' || mode === 'system') {
       next = mode;
     }
+    this.theme = next;
+    // 先同步 colorMode / Theme.light，再由 ThemeModeController.set 同步 emit 写系统栏与窗口底色并刷新 UI。
+    this.syncThemeState();
     try {
       const applied: ThemeMode = await ThemeModeController.set(next);
       this.theme = applied;
     } catch (e) {
       this.theme = next;
     }
-    AppStorage.setOrCreate<string>('themeMode', this.theme);
-    this.applyTheme();
   }
 
   themeLabel(): string {
@@ -265,11 +279,12 @@ export class AppState {
   }
 
   /** Called when the system configuration changes (e.g. system dark mode toggled). */
-  refreshSystemTheme(): void {
-    ThemeModeController.onSystemChange(this.resolveIsDark());
-    if (this.theme === 'system') {
-      this.applyTheme();
+  refreshSystemTheme(systemDark: boolean): void {
+    if (this.theme !== 'system') {
+      return;
     }
+    Theme.setLight(!systemDark);
+    ThemeModeController.onSystemChange(systemDark);
   }
 
   async updateDownloadSettings(renamed: boolean, byType: boolean): Promise<void> {

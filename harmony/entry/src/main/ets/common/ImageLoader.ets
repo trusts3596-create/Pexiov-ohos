@@ -146,19 +146,20 @@ export class ImageLoader {
     }
   }
 
-  private static trim(): void {
+  private static trim(protectKey: string = ''): void {
     if (ImageLoader.cache.size <= MAX_MEMORY_ITEMS) {
       return;
     }
     const keys = ImageLoader.cache.keys();
-    // 淘汰最久未使用条目直到回到上限；正在显示（pinned）的跳过。
+    // 淘汰最久未使用条目直到回到上限；正在显示（pinned）与刚解码待调用方上屏（protectKey）的跳过。
+    // 若活跃 pinned 已超上限，宁可软超限也不得释放尚未 pin 的新 PixelMap（否则返回已释放对象渲染白图）。
     while (ImageLoader.cache.size > MAX_MEMORY_ITEMS) {
       const first = keys.next();
       if (first.done) {
         return;
       }
       const key = first.value as string;
-      if ((ImageLoader.pinned.get(key) ?? 0) > 0) {
+      if (key === protectKey || (ImageLoader.pinned.get(key) ?? 0) > 0) {
         continue;
       }
       const old = ImageLoader.cache.get(key);
@@ -283,7 +284,7 @@ export class ImageLoader {
       await source.release();
       ImageLoader.cache.set(key, pixelMap);
       ImageLoader.states.set(key, 'loaded');
-      ImageLoader.trim();
+      ImageLoader.trim(key);
       return pixelMap;
     } catch (e) {
       return undefined;

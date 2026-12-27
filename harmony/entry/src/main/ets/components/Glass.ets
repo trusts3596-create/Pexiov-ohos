@@ -172,18 +172,6 @@ export class Theme {
     return Theme.light ? 1 : 0;
   }
 
-  /** 顶栏材质兜底色：与页面底色同色系（浅白/暗黑）的低不透明度着色，消除顶栏与内容色差。 */
-  static get headerScrim(): string {
-    // 顶栏 scrim 取页面底色（Theme.bgPage）同 RGB：浅色 #F2F3F5 / 深色 #000000，
-    // 与透明状态栏露出的窗口底色（同 bgPage）完全同色，消除状态栏与顶栏之间的色带宽度的割裂。
-    return Theme.light ? '#A6F2F3F5' : '#A6000000';
-  }
-
-  /** 顶栏下缘羽化渐变终点（同 RGB 全透明，实现自然渐隐过渡）。 */
-  static get headerFade(): string {
-    return Theme.light ? '#00F2F3F5' : '#00000000';
-  }
-
   static get panel(): Resource {
     return Theme.bgCard;
   }
@@ -217,6 +205,8 @@ export struct GlassBackground {
 @Component
 export struct GlassHeader {
   @BuilderParam content: () => void = this.empty;
+  /** 顶部安全区（vp）：一级页只读壳层契约；二级页由 NavDestination padding 承担时传 0。 */
+  @Prop insetTop: number = 0;
   onHeight: (height: number) => void = () => {
   };
 
@@ -230,16 +220,16 @@ export struct GlassHeader {
         this.content()
       }
       .width('100%')
-      // 浅色下 COMPONENT_REGULAR 材质自带白色调，会在灰白页底上形成一条白带；
-      // 浅色用纯 scrim（= 页底同色）保持与状态栏/页面底色无缝，深色保留实时模糊。
-      .backgroundBlurStyle(Theme.isLight() ? BlurStyle.NONE : BlurStyle.COMPONENT_REGULAR, { adaptiveColor: AdaptiveColor.DEFAULT })
-      .backgroundColor(Theme.headerScrim)
-      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
+      // 一级页整页延伸到状态栏后方：本层实色 bgPage 覆盖状态栏区域，内容槽位用 insetTop 避让。
+      .padding({ top: this.insetTop })
+      .backgroundBlurStyle(BlurStyle.NONE)
+      .backgroundColor(Theme.bgPage)
       .hitTestBehavior(HitTestMode.Transparent)
+      // 保留 14vp 占位以维持既有顶栏高度；用同一 bgPage 实色，杜绝透明渐变插值产生的灰带。
       Row()
         .width('100%')
         .height(14)
-        .linearGradient({ angle: 180, colors: [[Theme.headerScrim, 0], [Theme.headerFade, 1]] })
+        .backgroundColor(Theme.bgPage)
         .hitTestBehavior(HitTestMode.None)
     }
     .width('100%')
@@ -610,7 +600,7 @@ export function dockContentInset(bottomIndicatorHeight: number): number {
 /** 等高网格（按 columns 分行，保持稳定布局与滚动性能）。 */
 @Component
 export struct IllustGrid {
-  items: Illust[] = [];
+  @Prop items: Illust[] = [];
   /** 用户设置的基准列数（未按断点展开）；断点展开统一由 effectiveColumns() 按当前窗口宽实时计算。 */
   @Prop columns: number = 2;
   /** 来源板块标识（recommend/ranking/favorites/search），用于生成带前缀的共享元素 ID。 */

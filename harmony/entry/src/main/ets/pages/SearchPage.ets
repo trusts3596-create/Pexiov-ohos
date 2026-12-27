@@ -9,6 +9,8 @@ import { NavManager } from '../common/NavManager';
 import { Motion } from '../common/Motion';
 import { dockBlurScale, dockBlurStyle, dockScrimFor, dockSurfaceFor, normalizeDockBlurMode } from '../common/DockBlur';
 import { PixivService } from '../services/PixivService';
+import { TOP_INSET_FALLBACK_VP } from '../common/WindowSafeArea';
+import { FeedFetchResult, FeedQueryRunner, FeedRunOutcome, FeedStatus, nextFeedNonce, QuerySpec } from '../services/FeedQuery';
 import { RecommendedTagItem, TagWallService } from '../services/TagWallService';
 import { core } from '../common/Bridge';
 import { GRID_MAX_WIDTH, GlassBackground, gridMargin, IllustGrid, StatusHint, Theme } from '../components/Glass';
@@ -50,14 +52,44 @@ struct UserRow {
   onTap: (user: PixivUser) => void = () => {
   };
   @State avatar: image.PixelMap | undefined = undefined;
+  private pinnedUrl: string = '';
+  private active: boolean = true;
 
   aboutToAppear(): void {
-    if (this.user.avatarUrl.length > 0) {
-      ImageLoader.load(this.user.avatarUrl).then((pm: image.PixelMap | undefined) => {
-        if (pm !== undefined) {
+    this.active = true;
+    const url = this.user.avatarUrl;
+    if (url.length > 0) {
+      const cached = ImageLoader.peek(url);
+      if (cached !== undefined) {
+        this.avatar = cached;
+        this.switchPin(url);
+        return;
+      }
+      ImageLoader.load(url).then((pm: image.PixelMap | undefined) => {
+        if (pm !== undefined && this.active) {
           this.avatar = pm;
+          this.switchPin(url);
         }
       });
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.active = false;
+    this.switchPin('');
+  }
+
+  private switchPin(url: string): void {
+    if (url === this.pinnedUrl) {
+      return;
+    }
+    if (url.length > 0) {
+      ImageLoader.pin(url);
+    }
+    const old = this.pinnedUrl;
+    this.pinnedUrl = url;
+    if (old.length > 0) {
+      ImageLoader.unpin(old);
     }
   }
 
@@ -98,14 +130,44 @@ struct NovelRow {
   onTap: (novel: Novel) => void = () => {
   };
   @State cover: image.PixelMap | undefined = undefined;
+  private pinnedUrl: string = '';
+  private active: boolean = true;
 
   aboutToAppear(): void {
-    if (this.novel.coverUrl.length > 0) {
-      ImageLoader.load(this.novel.coverUrl).then((pm: image.PixelMap | undefined) => {
-        if (pm !== undefined) {
+    this.active = true;
+    const url = this.novel.coverUrl;
+    if (url.length > 0) {
+      const cached = ImageLoader.peek(url);
+      if (cached !== undefined) {
+        this.cover = cached;
+        this.switchPin(url);
+        return;
+      }
+      ImageLoader.load(url).then((pm: image.PixelMap | undefined) => {
+        if (pm !== undefined && this.active) {
           this.cover = pm;
+          this.switchPin(url);
         }
       });
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.active = false;
+    this.switchPin('');
+  }
+
+  private switchPin(url: string): void {
+    if (url === this.pinnedUrl) {
+      return;
+    }
+    if (url.length > 0) {
+      ImageLoader.pin(url);
+    }
+    const old = this.pinnedUrl;
+    this.pinnedUrl = url;
+    if (old.length > 0) {
+      ImageLoader.unpin(old);
     }
   }
 
@@ -143,14 +205,44 @@ struct TagTile {
   onTap: (tag: string) => void = () => {
   };
   @State cover: image.PixelMap | undefined = undefined;
+  private pinnedUrl: string = '';
+  private active: boolean = true;
 
   aboutToAppear(): void {
-    if (this.item.coverUrl.length > 0) {
-      ImageLoader.load(this.item.coverUrl).then((pm: image.PixelMap | undefined) => {
-        if (pm !== undefined) {
+    this.active = true;
+    const url = this.item.coverUrl;
+    if (url.length > 0) {
+      const cached = ImageLoader.peek(url);
+      if (cached !== undefined) {
+        this.cover = cached;
+        this.switchPin(url);
+        return;
+      }
+      ImageLoader.load(url).then((pm: image.PixelMap | undefined) => {
+        if (pm !== undefined && this.active) {
           this.cover = pm;
+          this.switchPin(url);
         }
       });
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.active = false;
+    this.switchPin('');
+  }
+
+  private switchPin(url: string): void {
+    if (url === this.pinnedUrl) {
+      return;
+    }
+    if (url.length > 0) {
+      ImageLoader.pin(url);
+    }
+    const old = this.pinnedUrl;
+    this.pinnedUrl = url;
+    if (old.length > 0) {
+      ImageLoader.unpin(old);
     }
   }
 
@@ -209,6 +301,7 @@ struct TagTile {
 @Component
 export struct SearchPage {
   @StorageProp('bottomIndicatorHeight') bottomIndicatorHeight: number = 0;
+  @StorageProp('topInsetVp') topInset: number = TOP_INSET_FALLBACK_VP;
   @StorageProp('windowWidthVp') windowWidthVp: number = 0;
   onOpen: (route: Route) => void = () => {
   };
@@ -229,6 +322,7 @@ export struct SearchPage {
   @State loading: boolean = false;
   @State loadingMore: boolean = false;
   @State error: string = '';
+  @State feedStatus: FeedStatus = 'loading';
   @State searched: boolean = false;
   @State history: string[] = [];
   @State endReached: boolean = false;
@@ -288,6 +382,7 @@ export struct SearchPage {
   private suggestTimer: number = -1;
   private tagsGuardTimer: number = -1;
   private searchToken: number = 0;
+  private queryRunner: FeedQueryRunner = new FeedQueryRunner();
   private suggestCache: Map<string, string[]> = new Map<string, string[]>();
   /** 预填候选（仅填补缺失词条，不覆盖用户输入；校验失败回退既有 I18n 文案）。 */
   @State prefillPlaceholder: string = '';
@@ -644,37 +739,65 @@ export struct SearchPage {
     const modeAt = this.mode;
     const sortAt = this.sort;
     const queryAt = this.query.trim();
+    let seqAt: number = 0;
+    if (modeAt !== 'works') {
+      this.queryRunner.invalidate();
+    } else {
+      this.feedStatus = 'loading';
+    }
     this.loading = true;
     try {
       if (modeAt === 'works') {
-        const result = await PixivService.searchFiltered(queryAt, reset ? 1 : this.page, sortAt, '', '', reset ? '' : this.nextUrl);
-        if (token !== this.searchToken) {
+        const spec: QuerySpec = {
+          scope: 'search',
+          query: queryAt,
+          rankingMode: '',
+          date: '',
+          sort: sortAt,
+          filters: 'minBookmarks=' + this.minBookmarks + '&minViews=' + this.minViews,
+          page: reset ? 1 : this.page,
+          cursor: reset ? '' : this.nextUrl,
+          forceRefresh: reset,
+          refreshNonce: nextFeedNonce(),
+        };
+        seqAt = this.queryRunner.latestSeq + 1;
+        const out: FeedRunOutcome = await this.queryRunner.run(spec, async (): Promise<FeedFetchResult> => {
+          const result = await PixivService.searchFiltered(spec.query, spec.page, spec.sort, spec.date, '', spec.cursor, 20, 6, spec.forceRefresh, spec.refreshNonce);
+          return {
+            items: result.items,
+            nextUrl: result.nextUrl,
+            nextPage: result.nextPage,
+            endReached: result.endReached,
+            error: result.error.length > 0 && result.items.length === 0 ? result.error : '',
+          };
+        });
+        if (token !== this.searchToken || out.seq !== this.queryRunner.latestSeq || out.stale) {
           return;
         }
-        if (result.error.length > 0 && result.items.length === 0) {
-          this.error = result.error;
+        if (out.error.length > 0) {
+          this.error = out.error;
           if (reset) {
             this.items = [];
           }
-        } else if (reset) {
-          // 仅更新数据，不让整页列表在切换排序/重搜时销毁。
-          this.items = result.items;
-          this.page = result.nextPage;
-          this.nextUrl = result.nextUrl;
-          this.endReached = result.endReached;
+          this.feedStatus = 'error';
         } else {
-          const known = new Set<number>(this.items.map((i: Illust) => i.id));
-          const merged: Illust[] = this.items.slice();
-          result.items.forEach((item: Illust) => {
-            if (!known.has(item.id)) {
-              merged.push(item);
-              known.add(item.id);
-            }
-          });
-          this.items = merged;
-          this.page = result.nextPage;
-          this.nextUrl = result.nextUrl;
-          this.endReached = result.endReached;
+          if (reset) {
+            this.items = out.items;
+          } else {
+            const known = new Set<number>(this.items.map((i: Illust) => i.id));
+            const merged: Illust[] = this.items.slice();
+            out.items.forEach((item: Illust) => {
+              if (!known.has(item.id)) {
+                merged.push(item);
+                known.add(item.id);
+              }
+            });
+            this.items = merged;
+          }
+          this.page = out.nextPage;
+          this.nextUrl = out.nextUrl;
+          this.endReached = out.endReached;
+          this.feedStatus = this.items.length === 0 ? 'empty' : 'success';
         }
       } else if (modeAt === 'users') {
         const users = await PixivService.searchUsers(queryAt);
@@ -696,10 +819,11 @@ export struct SearchPage {
         }
       }
     } catch (e) {
-      if (token === this.searchToken) {
+      if (token === this.searchToken && (modeAt !== 'works' || seqAt === 0 || seqAt === this.queryRunner.latestSeq)) {
         this.error = I18n.t('search_failed', '搜索失败，请检查网络后重试');
         if (modeAt === 'works') {
           this.items = [];
+          this.feedStatus = 'error';
         } else if (modeAt === 'users') {
           this.users = [];
         } else {
@@ -707,7 +831,7 @@ export struct SearchPage {
         }
       }
     } finally {
-      if (token === this.searchToken) {
+      if (token === this.searchToken && (modeAt !== 'works' || seqAt === 0 || seqAt === this.queryRunner.latestSeq)) {
         this.loading = false;
       }
     }
@@ -958,8 +1082,22 @@ export struct SearchPage {
         },
       })
     } else if (this.mode === 'works') {
-      if (this.items.length === 0) {
-        StatusHint({ text: I18n.t('search_empty_works', '没有找到相关作品，换个关键词试试'), loading: false })
+      if (this.feedStatus === 'error') {
+        StatusHint({
+          text: this.error.length > 0 ? this.error : I18n.t('search_failed', '搜索失败，请检查网络后重试'),
+          loading: false,
+          onRetry: () => {
+            this.doSearch(true);
+          },
+        })
+      } else if (this.feedStatus === 'empty' || this.items.length === 0) {
+        StatusHint({
+          text: I18n.t('search_empty_works', '没有找到相关作品，换个关键词试试'),
+          loading: false,
+          onRetry: () => {
+            this.doSearch(true);
+          },
+        })
       } else {
         Column({ space: 10 }) {
           IllustGrid({
@@ -1061,7 +1199,7 @@ export struct SearchPage {
               .fontColor(Theme.textPrimary)
           }
           .width('100%')
-          .padding({ left: gridMargin(), right: gridMargin(), top: 14, bottom: 8 })
+          .padding({ left: gridMargin(), right: gridMargin(), top: 14 + this.topInset, bottom: 8 })
           // 出场一律 IDENTITY 瞬时移除：防止退出编辑态时标题/历史/取消残留半透叠影；
           // 进场仅位移不叠透明度，避免恢复浏览态时整页被淡入「洗白」。
           .transition(TransitionEffect.asymmetric(
@@ -1139,7 +1277,7 @@ export struct SearchPage {
               })
           }
         }
-        .padding({ left: gridMargin(), right: gridMargin(), top: this.editing ? 14 : 0, bottom: 8 })
+        .padding({ left: gridMargin(), right: gridMargin(), top: this.editing ? 14 + this.topInset : 0, bottom: 8 })
         .width('100%')
         .animation({ duration: SEARCH_TRANSITION_MS, curve: Curve.EaseOut })
 

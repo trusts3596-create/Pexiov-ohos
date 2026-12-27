@@ -100,17 +100,18 @@ export class ThemeModeController {
     return ThemeModeController.initialized;
   }
 
-  /** 切换（写入 + 应用 + 通知）；不合法值回退 system。 */
+  /** 切换（应用 + 通知 + 持久化）；不合法值回退 system。
+   *  同步先 emit 再异步落盘，保证切态同帧重绘系统栏/窗口底色，不让持久化 await 拖到下一帧。 */
   static async set(mode: ThemeMode): Promise<ThemeMode> {
     const next: ThemeMode = normalizeMode(mode as string);
     ThemeModeController.mode = next;
+    ThemeModeController.emit();
     try {
       if (ThemeModeController.storage !== undefined) {
         await ThemeModeController.storage.putString(THEME_STORAGE_KEY, next);
       }
     } catch (e) {
     }
-    ThemeModeController.emit();
     return next;
   }
 
@@ -162,17 +163,17 @@ export class ThemeModeController {
     return 'theme_mode_system';
   }
 
-  /** 通知：bump tick + 应用器。 */
+  /** 通知：先同步应用器（同帧写系统栏/窗口底色），再 bump tick 触发 UI 重新取值。 */
   private static emit(): void {
-    try {
-      const cur: number = AppStorage.get<number>(THEME_TICK_KEY) ?? 0;
-      AppStorage.setOrCreate<number>(THEME_TICK_KEY, cur + 1);
-    } catch (e) {
-    }
     try {
       if (ThemeModeController.applier !== undefined) {
         ThemeModeController.applier.apply(ThemeModeController.mode, ThemeModeController.isDark());
       }
+    } catch (e) {
+    }
+    try {
+      const cur: number = AppStorage.get<number>(THEME_TICK_KEY) ?? 0;
+      AppStorage.setOrCreate<number>(THEME_TICK_KEY, cur + 1);
     } catch (e) {
     }
   }

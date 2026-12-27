@@ -6,6 +6,7 @@ import { hdsMaterial } from '@kit.UIDesignKit';
 import uiMaterial from '@ohos.arkui.uiMaterial';
 import { AppState } from '../common/AppState';
 import { I18n } from '../common/I18n';
+import { WindowSafeArea } from '../common/WindowSafeArea';
 
 const DOMAIN = 0x0000;
 
@@ -48,8 +49,17 @@ export default class EntryAbility extends UIAbility {
       // ArkUI's safe-area machinery keeps interactive content (and the dock) clear of the system bars.
       const mainWindow = windowStage.getMainWindowSync();
       this.mainWindow = mainWindow;
+      // 首帧前先发布统一顶部安全区契约（读取失败回退兜底值），一级/二级页顶栏统一只读该值。
+      WindowSafeArea.publishFromWindow(mainWindow, display.getDefaultDisplaySync().densityPixels);
       mainWindow.setWindowLayoutFullScreen(true).catch((err: Error) => {
         hilog.warn(DOMAIN, 'testTag', 'Failed to set full screen layout: %{public}s', JSON.stringify(err));
+      });
+      // 对齐 PiliNara：全屏沉浸 + 透明状态栏/导航栏；不写窗口底色同色硬盖，由全屏页面容器背景延伸至状态栏后方。
+      mainWindow.setWindowSystemBarProperties({
+        statusBarColor: '#00000000',
+        navigationBarColor: '#00000000',
+      }).catch((err: Error) => {
+        hilog.warn(DOMAIN, 'testTag', 'Failed to set transparent system bars: %{public}s', JSON.stringify(err));
       });
       this.trackBottomIndicator(mainWindow);
     } catch (err) {
@@ -81,26 +91,12 @@ export default class EntryAbility extends UIAbility {
   }
 
   onConfigurationUpdate(newConfig: Configuration): void {
-    // Re-resolve the theme when the app follows the system color mode, then sync the status bar
-    // content color so it stays legible against the official sys.color background.
-    AppState.get().refreshSystemTheme();
+    // Re-resolve the theme when the app follows the system color mode (theme/storage persistence no longer
+    // delays setWindowSystemBarProperties: ThemeModeController emit drives same-frame sync in Index).
+    const systemDark: boolean = newConfig.colorMode !== ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
+    AppState.get().refreshSystemTheme(systemDark);
     // 系统语言变化同样重新解析多语言词条（跟随系统，不做应用内切换）。
     I18n.refresh();
-    this.applyStatusBarContentColor(AppState.get().isEffectiveLight());
-  }
-
-  private applyStatusBarContentColor(light: boolean): void {
-    if (this.mainWindow === undefined) {
-      return;
-    }
-    const content = light ? '#000000' : '#FFFFFF';
-    this.mainWindow.setWindowSystemBarProperties({
-      statusBarContentColor: content,
-      navigationBarContentColor: content,
-      statusBarColor: '#00000000',
-      navigationBarColor: '#00000000',
-    }).catch((err: Error) => {
-    });
   }
 
   /** Publishes the gesture-navigation-indicator height (vp) to AppStorage for the floating Dock. */

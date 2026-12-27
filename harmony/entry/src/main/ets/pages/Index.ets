@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { display, KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { vibrator } from '@kit.SensorServiceKit';
 import { AppState } from '../common/AppState';
+import { WindowSafeArea, TOP_INSET_FALLBACK_VP } from '../common/WindowSafeArea';
 import { NavManager, routeIdentity } from '../common/NavManager';
 import { DockMotion } from '../common/DockMotion';
 import {
@@ -115,14 +116,15 @@ struct Index {
   @State visibleTick: number = 0;
   @State keyboardShown: boolean = false;
   @State searchEditing: boolean = false;
-  // Status-bar inset (vp) while in immersive full-screen layout.
-  @State topInset: number = 0;
+  // 顶部安全区（vp）：仅只读壳层/窗口统一契约（含兜底），一级页与二级页顶栏共用，禁止单页覆写。
+  @StorageProp('topInsetVp') topInset: number = TOP_INSET_FALLBACK_VP;
   // 窗口尺寸（vp）：仅用于宽屏容器内 maxWidth 居中兜底与网格列数，不再驱动侧栏形态。
   @State windowWidthVp: number = 0;
   @State windowHeightVp: number = 0;
+  /** 完整窗口高度（vp，含状态栏）：根容器显式铺满并 ignoreLayoutSafeArea 到状态栏后方。 */
+  @State rootHeightVp: number = 0;
   // 环境光档位（AmbientLight 发布）：0 弱光 / 1 正常 / 2 强光；NORMAL 档 scrim 与旧值一致。
   @StorageProp('ambientDock') @Watch('onAmbientDock') ambientDock: number = 1;
-  private topInsetPx: number = 0;
   private tabHistory: number[] = [];
   private context: common.UIAbilityContext | undefined = undefined;
   private mainWindow: window.Window | undefined = undefined;
@@ -193,9 +195,7 @@ struct Index {
       return;
     }
     try {
-      const sys = this.mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
-      this.topInsetPx = sys.topRect.height;
-      this.topInset = this.getUIContext().px2vp(this.topInsetPx);
+      WindowSafeArea.publishFromWindow(this.mainWindow, display.getDefaultDisplaySync().densityPixels);
     } catch (e) {
     }
     try {
@@ -237,37 +237,22 @@ struct Index {
     this.applySystemBarStyle();
   };
 
-  private async applySystemBarStyle(): Promise<void> {
+  private applySystemBarStyle(): void {
     if (this.mainWindow === undefined) {
       return;
     }
     const content = Theme.isLight() ? '#000000' : '#FFFFFF';
+    // 真透明系统栏：状态栏/导航栏背景透明，由全屏页面容器自身背景延伸到状态栏后方；仅同步前景图标反色。
     try {
-      await this.mainWindow.setWindowSystemBarProperties({
+      this.mainWindow.setWindowSystemBarProperties({
         statusBarColor: '#00000000',
         navigationBarColor: '#00000000',
         statusBarContentColor: content,
         navigationBarContentColor: content,
+      }).catch((err: Error) => {
       });
     } catch (e) {
     }
-    try {
-      this.mainWindow.setWindowBackgroundColor(this.windowBgColor());
-    } catch (e) {
-    }
-  }
-
-  /** 窗口底色与页面底色同源：sys.color.background_secondary（= Theme.bgPage），状态栏透明区域与页面无缝衔接。 */
-  private windowBgColor(): string {
-    try {
-      if (this.context !== undefined) {
-        const res = $r('sys.color.background_secondary');
-        const c = this.context.resourceManager.getColorSync(res.id);
-        return '#' + (((c | 0xFF000000) >>> 0).toString(16).padStart(8, '0')).toUpperCase();
-      }
-    } catch (e) {
-    }
-    return Theme.isLight() ? '#F1F3F5' : '#0D0D0F';
   }
 
   private setupKeyboardObserver(): void {
@@ -279,9 +264,14 @@ struct Index {
         this.mainWindow = win;
         this.applySystemBarStyle();
         try {
-          const sys = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
-          this.topInsetPx = sys.topRect.height;
-          this.topInset = this.getUIContext().px2vp(this.topInsetPx);
+          const rect = win.getWindowProperties().windowRect;
+          if (rect.height > 0) {
+            this.rootHeightVp = this.getUIContext().px2vp(rect.height);
+          }
+        } catch (e) {
+        }
+        try {
+          WindowSafeArea.publishFromWindow(win, display.getDefaultDisplaySync().densityPixels);
         } catch (e) {
         }
         try {
@@ -298,8 +288,7 @@ struct Index {
               NavManager.setKeyboardVisible(shown);
               this.keyboardShown = shown;
             } else if (options.type === window.AvoidAreaType.TYPE_SYSTEM) {
-              this.topInsetPx = options.area.topRect.height;
-              this.topInset = this.getUIContext().px2vp(this.topInsetPx);
+              WindowSafeArea.publishPx(options.area.topRect.height, display.getDefaultDisplaySync().densityPixels);
             }
           });
         } catch (e) {
@@ -655,17 +644,32 @@ struct Index {
     }
     .mode(NavDestinationMode.STANDARD)
     .hideTitleBar(false)
-    .title(this.titleFor(name))
+    .title(this.titleFor(name), {
+      backgroundColor: Theme.bgPrimary,
+      backgroundBlurStyle: BlurStyle.NONE,
+    })
     .backgroundColor(Theme.bgPrimary)
+    // Navigation 全屏后由自带顶部安全区 padding 避让状态栏；背景随整个 NavDestination 一起参与转场。
+    .padding({ top: this.topInset })
     // 所有二级页统一使用原生 NavDestination 进退场，不再绑定 geometryTransition 共享元素。
     .systemTransition(NavigationSystemTransitionType.DEFAULT)
     .onShown(() => {
       // 进场完成：统一复位导航锁并执行排队点击（含被系统打断的转场）。
       this.endNavLock();
+      this.reconcileRoutesMirror();
     })
     .onHidden(() => {
       // 退场/被覆盖：同样复位锁，避免锁悬空吞掉后续点击。
       this.endNavLock();
+      // 系统返回/标题栏返回时 push 的 onPop 回调可能滞后或未触发：用真实 NavPathStack 校正 routes 镜像，
+      // 否则 routes.length 残留会让被隐藏的一级页壳层无法恢复。
+      this.reconcileRoutesMirror();
+      setTimeout(() => {
+        this.reconcileRoutesMirror();
+      }, 120);
+      setTimeout(() => {
+        this.reconcileRoutesMirror();
+      }, 360);
     })
     .onBackPressed(() => {
       if (NavManager.closeTopOverlay()) {
@@ -789,6 +793,7 @@ struct Index {
         .width('100%')
         .height('100%')
         .visibility(this.tab === 0 ? Visibility.Visible : Visibility.Hidden)
+        .hitTestBehavior(this.tab === 0 ? HitTestMode.Default : HitTestMode.None)
       }
       if (this.visitedTabs.indexOf(1) >= 0) {
         Column() {
@@ -801,6 +806,7 @@ struct Index {
         .width('100%')
         .height('100%')
         .visibility(this.tab === 1 ? Visibility.Visible : Visibility.Hidden)
+        .hitTestBehavior(this.tab === 1 ? HitTestMode.Default : HitTestMode.None)
       }
       if (this.visitedTabs.indexOf(2) >= 0) {
         Column() {
@@ -816,6 +822,7 @@ struct Index {
         .width('100%')
         .height('100%')
         .visibility(this.tab === 2 ? Visibility.Visible : Visibility.Hidden)
+        .hitTestBehavior(this.tab === 2 ? HitTestMode.Default : HitTestMode.None)
       }
       if (this.visitedTabs.indexOf(3) >= 0) {
         Column() {
@@ -829,6 +836,7 @@ struct Index {
         .width('100%')
         .height('100%')
         .visibility(this.tab === 3 ? Visibility.Visible : Visibility.Hidden)
+        .hitTestBehavior(this.tab === 3 ? HitTestMode.Default : HitTestMode.None)
       }
     }
     .width('100%')
@@ -853,22 +861,26 @@ struct Index {
             Navigation(this.navStack) {
               Stack({ alignContent: Alignment.Bottom }) {
                 if (USE_HDS_DOCK) {
-                  // 备用原生轨道：DockHdsNative.ets（HdsTabs，开关默认 false）。
-                  DockHdsNative({
-                    activeTab: this.tab,
-                    onSelect: (id: number) => {
-                      this.switchTab(id);
-                    },
-                    onOpen: (r: Route) => {
-                      this.open(r);
-                    },
-                    onEditingChange: (editing: boolean) => {
-                      this.searchEditing = editing;
-                    },
-                    activeTickFor: (tab: number) => {
-                      return this.activeTickFor(tab);
-                    },
-                  })
+                  // 官方 HdsTabs 轨道：整页延伸到状态栏后方，各页顶栏内容只读 topInset 契约避让。
+                  Column() {
+                    DockHdsNative({
+                      activeTab: this.tab,
+                      onSelect: (id: number) => {
+                        this.switchTab(id);
+                      },
+                      onOpen: (r: Route) => {
+                        this.open(r);
+                      },
+                      onEditingChange: (editing: boolean) => {
+                        this.searchEditing = editing;
+                      },
+                      activeTickFor: (tab: number) => {
+                        return this.activeTickFor(tab);
+                      },
+                    })
+                  }
+                  .width('100%')
+                  .height('100%')
                 } else {
                   // 竖屏单态（无侧栏）：单一固定 Stack 根，主内容常驻，Dock 作为底部兄弟层。
                   Stack({ alignContent: Alignment.Top }) {
@@ -889,6 +901,7 @@ struct Index {
                   }
                   .width('100%')
                   .height('100%')
+                  .zIndex(1)
                 }
 
                 if (!USE_HDS_DOCK && !this.searchEditing && !this.keyboardShown) {
@@ -898,10 +911,14 @@ struct Index {
                       this.switchTab(id);
                     },
                   })
+                    .zIndex(20)
                 }
               }
               .width('100%')
               .height('100%')
+              // 二级页转场期间隐藏一级页壳层（含 Dock），只保留统一壳底色，消除旧页胶囊/卡片侧边残影。
+              .visibility(this.routes.length > 0 ? Visibility.Hidden : Visibility.Visible)
+              .hitTestBehavior(this.routes.length > 0 ? HitTestMode.None : HitTestMode.Default)
               .onAreaChange((oldValue: Area, newValue: Area) => {
                 const w = Number(newValue.width);
                 const h = Number(newValue.height);
@@ -926,13 +943,13 @@ struct Index {
         }
         .width('100%')
         .height('100%')
-        .padding({ top: this.topInset })
       }, (tick: number) => 'theme_' + tick)
     }
     .width('100%')
-    .height('100%')
-    // 统一状态栏安全区：根容器 = 页面底色（bgPage，与「我的」页底同色），
-    // 顶部 padding=topInset 让内容避让状态栏/挖孔，而其外露出的状态栏区域与页面底同色，消除顶栏割裂。
+    .height(this.rootHeightVp > 0 ? this.rootHeightVp : '100%')
+    // 对齐 PiliNara：根容器按完整窗口高度 + ignoreLayoutSafeArea(TOP) 真正延伸到状态栏后方（非窗口底色同色硬盖），
+    // 状态栏/导航栏保持透明；一级页内容与二级页标题栏由壳层 topInset padding 严格避让。
     .backgroundColor(Theme.bgPage)
+    .ignoreLayoutSafeArea([LayoutSafeAreaType.SYSTEM], [LayoutSafeAreaEdge.TOP])
   }
 }

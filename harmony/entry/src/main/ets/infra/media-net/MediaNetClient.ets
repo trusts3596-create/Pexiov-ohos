@@ -33,7 +33,7 @@ export interface TierPolicy {
 export const TIER_POLICIES: TierPolicy[] = [
   { tier: 'thumb', segment: 'c/360x360_70/img-master/' },
   { tier: 'detail', segment: 'c/1200x1200_70/img-master/' },
-  { tier: 'original', segment: 'img-master/' },
+  { tier: 'original', segment: 'img-original/' },
 ];
 
 /** [FILL: retry-budget] 重试与熔断预算。 */
@@ -91,9 +91,11 @@ export function normalizeMediaUrl(raw: string, tier: MediaTier): string {
   const policy: TierPolicy | undefined = TIER_POLICIES.find((p: TierPolicy) => p.tier === tier);
   if (policy !== undefined && url.indexOf('pximg.net') >= 0) {
     // 去掉已有缩放段（c/xxx_xxx/img-master/ 或 img-original/）后按档位替换
-    url = url.replace(/\/c\/[^/]+\/img-master\//, '/img-master/').replace('/img-original/', '/img-master/');
-    if (policy.tier !== 'original') {
-      url = url.replace('/img-master/', '/' + policy.segment);
+    url = url.replace(/\/c\/[^/]+\/img-master\//, '/img-master/');
+    if (policy.tier === 'original') {
+      url = url.replace('/img-master/', '/img-original/');
+    } else {
+      url = url.replace('/img-original/', '/img-master/').replace('/img-master/', '/' + policy.segment);
     }
   }
   return url;
