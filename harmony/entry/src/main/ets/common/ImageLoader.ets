@@ -308,22 +308,19 @@ export class ImageLoader {
       return undefined;
     }
     try {
-      const path = dir + '/' + ImageLoader.diskFileName(key);
-      if (!fs.accessSync(path)) {
-        return undefined;
-      }
-      const stat = fs.statSync(path);
-      if (stat.size <= 0) {
-        return undefined;
-      }
-      const buf = new ArrayBuffer(stat.size);
-      const file = fs.openSync(path, fs.OpenMode.READ_ONLY);
+      const path: string = dir + '/' + ImageLoader.diskFileName(key);
+      const file: fs.File = await fs.open(path, fs.OpenMode.READ_ONLY);
       try {
-        fs.readSync(file.fd, buf);
+        const stat: fs.Stat = await fs.stat(file.fd);
+        if (stat.size <= 0) {
+          return undefined;
+        }
+        const buf: ArrayBuffer = new ArrayBuffer(stat.size);
+        const bytesRead: number = await fs.read(file.fd, buf);
+        return bytesRead === stat.size ? buf : undefined;
       } finally {
-        fs.closeSync(file);
+        await fs.close(file);
       }
-      return buf;
     } catch (e) {
       return undefined;
     }
